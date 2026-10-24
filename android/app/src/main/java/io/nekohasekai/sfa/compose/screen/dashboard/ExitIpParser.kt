@@ -1,8 +1,10 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
 import java.net.InetAddress
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
-// Kept free of Android imports so the parser can be unit-tested on a plain JVM.
+// Kept free of Android imports so the parser and retry policy can be unit-tested on a plain JVM.
 internal fun parseExitIp(response: String): String? {
     val value = response.trim()
     if (value.isEmpty() || value.length > 45) return null
@@ -28,4 +30,28 @@ internal fun parseExitIp(response: String): String? {
         if (a == 0 || a >= 240 || (a == 100 && b in 64..127)) return null
     }
     return value
+}
+
+/** Pauses before each retry: the VPN network can appear before the tunnel carries traffic. */
+internal val EXIT_IP_RETRY_DELAYS_MS = longArrayOf(1_500, 4_000)
+
+/** Runs [attempt] until it yields an address, once more after each delay; failures count as no address. */
+internal suspend fun detectWithRetry(
+    delays: LongArray = EXIT_IP_RETRY_DELAYS_MS,
+    pause: suspend (Long) -> Unit = { delay(it) },
+    attempt: suspend () -> String?,
+): String? {
+    suspend fun once() = try {
+        attempt()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
+    }
+    once()?.let { return it }
+    for (wait in delays) {
+        pause(wait)
+        once()?.let { return it }
+    }
+    return null
 }
