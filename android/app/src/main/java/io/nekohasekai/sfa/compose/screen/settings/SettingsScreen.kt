@@ -59,7 +59,7 @@ internal val accountAvailable: Boolean get() = BuildConfig.KONE_ACTIVATION && Ma
 fun SettingsScreen(navController: NavController) {
     OverrideTopBar {
         TopAppBar(
-            title = { Text(stringResource(R.string.title_settings)) },
+            title = { io.nekohasekai.sfa.compose.component.KonePageTitle(stringResource(R.string.title_settings)) },
         )
     }
 

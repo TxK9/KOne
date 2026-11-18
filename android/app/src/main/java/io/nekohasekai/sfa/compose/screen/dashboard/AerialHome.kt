@@ -1,0 +1,410 @@
+package io.nekohasekai.sfa.compose.screen.dashboard
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
+import io.nekohasekai.sfa.compose.theme.BackdropText as BText
+import io.nekohasekai.sfa.compose.theme.CityWallpapers
+import io.nekohasekai.sfa.compose.theme.WallpaperCatalog
+import io.nekohasekai.sfa.compose.theme.WallpaperMode
+import io.nekohasekai.sfa.constant.Status
+import io.nekohasekai.sfa.compose.util.FlagGlyph
+import io.nekohasekai.sfa.compose.util.FlagIcons
+import kotlinx.coroutines.delay
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/*
+ * The home page as the city's own: each scene shows as it was painted, its name and local time
+ * in the sky like a gallery label, and in the plain band the artwork leaves at its foot one ring
+ * to connect, one line of state and the node in use. Nodes and modes rise in a sheet on demand.
+ */
+
+/** The city on screen, by name, with its own local time and country. Nothing when no city shows. */
+@Composable
+internal fun CityCaption(modifier: Modifier = Modifier) {
+    if (WallpaperCatalog.mode != WallpaperMode.City) return
+    val context = LocalContext.current
+    val scene = CityWallpapers.selected
+    val choice = remember(scene) { CityWallpapers.choices(context).firstOrNull { it.id == scene } } ?: return
+    val zone = remember(choice.zone) { runCatching { ZoneId.of(choice.zone) }.getOrDefault(ZoneId.systemDefault()) }
+    var now by remember(zone) { mutableStateOf(ZonedDateTime.now(zone)) }
+    LaunchedEffect(zone) {
+        while (true) {
+            now = ZonedDateTime.now(zone)
+            delay(60_000L - System.currentTimeMillis() % 60_000L)
+        }
+    }
+    val locale = LocalConfiguration.current.locales[0]
+    val time = remember(now.hour, now.minute, locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(now) }
+    // A new city settles in over the old one rather than jumping.
+    AnimatedContent(
+        targetState = choice,
+        transitionSpec = { fadeIn(tween(600, delayMillis = 120)) togetherWith fadeOut(tween(320)) },
+        contentKey = { it.id },
+        label = "cityCaption",
+        modifier = modifier,
+    ) { shown -> CityLabel(shown.city, shown.country, time) }
+}
+
+/** The city's name in the serif, and under it its local time and country in small capitals. */
+@Composable
+internal fun CityLabel(city: String, country: String, time: String, modifier: Modifier = Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        FitText(
+            city,
+            TextStyle(fontFamily = FontFamily.Serif, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.4).sp),
+            minSp = 28f,
+            lines = 2,
+        )
+        BText(
+            "$time · $country".uppercase(locale),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.graphicsLayer { alpha = 0.8f },
+        )
+    }
+}
+
+/**
+ * One ring to connect. At rest a hairline circle with the power glyph; while the connection is
+ * made or taken down an arc runs round it; connected, the ring turns the city's green and a soft
+ * halo breathes behind it. With the phone's animations off the arc and the breath stand still.
+ */
+@Composable
+internal fun AerialConnect(status: Status, onStart: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalContentColor.current
+    val ok = okColor(ink)
+    val tone = knineTone()
+    val moving = rememberMotionOn()
+    val started = status == Status.Started
+    val busy = status == Status.Starting || status == Status.Stopping
+    val label = stringResource(
+        when (status) {
+            Status.Stopped -> R.string.knine_connect
+            Status.Starting -> R.string.status_starting
+            Status.Started -> R.string.knine_disconnect
+            Status.Stopping -> R.string.status_stopping
+        },
+    )
+    val ring by animateColorAsState(if (started) ok else ink.copy(alpha = 0.55f), tween(480), label = "ring")
+    val glyph by animateColorAsState(if (started) ok else ink, tween(480), label = "glyph")
+    val ringWidth by animateDpAsState(if (started) 2.dp else 1.dp, tween(480), label = "ringWidth")
+    val halo by animateFloatAsState(if (started) 1f else 0f, tween(700), label = "halo")
+    val transition = rememberInfiniteTransition(label = "connect")
+    val sweep by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "sweep")
+    val breath by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    Box(modifier.size(112.dp), contentAlignment = Alignment.Center) {
+        if (halo > 0f) {
+            Canvas(Modifier.size(112.dp)) {
+                val pulse = if (moving) 0.65f + 0.35f * breath else 1f
+                drawCircle(ok.copy(alpha = 0.13f * halo * pulse), radius = size.minDimension / 2f)
+            }
+        }
+        Box(
+            Modifier
+                .size(88.dp)
+                .clip(CircleShape)
+                .background(tone.copy(alpha = 0.34f))
+                .border(ringWidth, ring, CircleShape)
+                .clickable(onClickLabel = label, role = Role.Button) {
+                    when (status) {
+                        Status.Stopped -> onStart()
+                        Status.Started -> onStop()
+                        else -> Unit
+                    }
+                }
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (busy) {
+                Canvas(Modifier.size(88.dp)) {
+                    val stroke = 2.dp.toPx()
+                    drawArc(
+                        color = ink,
+                        startAngle = if (moving) sweep - 90f else -90f,
+                        sweepAngle = 72f,
+                        useCenter = false,
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
+                        style = Stroke(stroke, cap = StrokeCap.Round),
+                    )
+                }
+            }
+            Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = glyph, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+/** One line of state under the ring: an invitation at rest, the clock once connected. */
+@Composable
+internal fun AerialStatus(status: Status, startTime: Long?, modifier: Modifier = Modifier) {
+    val ink = LocalContentColor.current
+    val uptime = rememberUptime(if (status == Status.Started) startTime else null)
+    val style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum", letterSpacing = 0.2.sp)
+    AnimatedContent(
+        targetState = status,
+        transitionSpec = { fadeIn(tween(260, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
+        label = "aerialStatus",
+        modifier = modifier,
+    ) { shown ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when (shown) {
+                Status.Started -> {
+                    BText(stringResource(R.string.kone_dashboard_connected), style = style, color = okColor(ink), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (uptime.isNotEmpty()) {
+                        BText(uptime, style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.72f })
+                    }
+                }
+                Status.Starting -> BText(stringResource(R.string.kone_dashboard_connecting), style = style, maxLines = 1)
+                Status.Stopping -> BText(stringResource(R.string.kone_dashboard_disconnecting), style = style, maxLines = 1)
+                Status.Stopped -> BText(stringResource(R.string.kone_home_tap_to_connect), style = style, fontWeight = FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
+/**
+ * The node in use as one pill: its flag, its whole name and its latency. Tapping it raises the
+ * node sheet; with no node yet it opens the ways to import, from where it was tapped.
+ */
+@Composable
+internal fun NodePill(uiState: DashboardUiState, onChoose: () -> Unit, onImport: (Offset) -> Unit, modifier: Modifier = Modifier) {
+    val selected = uiState.profiles.firstOrNull { it.id == uiState.selectedProfileId }
+    val empty = uiState.profiles.isEmpty() && !uiState.isLoading
+    NodePillContent(
+        name = selected?.name ?: stringResource(R.string.kone_dashboard_no_node),
+        flag = selected?.let { FlagIcons.codeFor(it.icon, it.name) },
+        reading = selected?.let { NodeLatency[it.id] },
+        empty = empty,
+        onClick = { at -> if (empty) onImport(at) else onChoose() },
+        modifier = modifier,
+    )
+}
+
+/** The pill itself: [onClick] gets where it was tapped, for the import fan to open from. */
+@Composable
+internal fun NodePillContent(name: String, flag: String?, reading: NodeReading?, empty: Boolean, onClick: (Offset) -> Unit, modifier: Modifier = Modifier) {
+    val ink = LocalContentColor.current
+    val tone = knineTone()
+    var center by remember { mutableStateOf(Offset.Zero) }
+    val shape = RoundedCornerShape(24.dp)
+    val action = stringResource(if (empty) R.string.kone_dashboard_import else R.string.kone_dashboard_choose_node)
+    Row(
+        modifier
+            .widthIn(max = 320.dp)
+            .heightIn(min = 48.dp)
+            .onGloballyPositioned { center = it.boundsInRoot().center }
+            .clip(shape)
+            .background(tone.copy(alpha = 0.34f))
+            .border(0.8.dp, ink.copy(alpha = 0.2f), shape)
+            .clickable(onClickLabel = action, role = Role.Button) { onClick(center) }
+            .padding(start = 14.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        when {
+            empty -> Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+            flag != null -> FlagGlyph(flag, size = 18.dp)
+            else -> Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(18.dp))
+        }
+        FitText(
+            if (empty) action else name,
+            MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+            minSp = 12f,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (reading != null && !empty) HealthLabel(reading)
+        if (!empty) Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp).graphicsLayer { alpha = 0.7f })
+    }
+}
+
+/**
+ * The nodes and the routing mode, in a sheet that rises from the foot of the page with a real
+ * surface in the city's own tone. A tap outside, Back or a pull down puts it away.
+ */
+@Composable
+internal fun BoxScope.NodeSheet(
+    visible: Boolean,
+    onDismiss: () -> Unit,
+    bottomInset: Dp,
+    modes: List<String>,
+    selectedMode: String,
+    onMode: (String) -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val tone = knineTone()
+    val ink = LocalContentColor.current
+    val density = LocalDensity.current
+    AnimatedVisibility(visible, enter = fadeIn(tween(240)), exit = fadeOut(tween(200)), modifier = Modifier.matchParentSize()) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(tone.copy(alpha = 0.32f))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
+        )
+    }
+    AnimatedVisibility(
+        visible,
+        enter = slideInVertically(tween(380, easing = KnineArrive)) { it } + fadeIn(tween(200)),
+        exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+        modifier = Modifier.align(Alignment.BottomCenter),
+    ) {
+        var pulled by remember { mutableFloatStateOf(0f) }
+        val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = pulled.coerceAtLeast(0f) }
+                .clip(shape)
+                .background(tone.copy(alpha = 0.97f))
+                .border(0.7.dp, ink.copy(alpha = 0.1f), shape)
+                // Swallow taps so they never reach the scrim behind.
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (pulled > with(density) { 96.dp.toPx() }) onDismiss()
+                            pulled = 0f
+                        },
+                        onDragCancel = { pulled = 0f },
+                    ) { _, drag -> pulled = (pulled + drag).coerceAtLeast(0f) }
+                }
+                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomInset + 16.dp),
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 36.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(ink.copy(alpha = 0.26f)),
+            )
+            Spacer(Modifier.height(12.dp))
+            content()
+            if (modes.size > 1) {
+                Spacer(Modifier.height(16.dp))
+                ModeSegments(modes, selectedMode, onMode)
+            }
+        }
+    }
+}
+
+/** The routing modes side by side; the one in use is filled. */
+@Composable
+private fun ModeSegments(modes: List<String>, selected: String, onMode: (String) -> Unit) {
+    val ink = LocalContentColor.current
+    val context = LocalContext.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(ink.copy(alpha = 0.06f))
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        modes.forEach { mode ->
+            val on = mode == selected
+            val fill by animateColorAsState(if (on) ink.copy(alpha = 0.12f) else Color.Transparent, tween(220), label = "mode")
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(fill)
+                    .clickable(role = Role.Tab) { onMode(mode) }
+                    .semantics { this.selected = on },
+                contentAlignment = Alignment.Center,
+            ) {
+                BText(
+                    routeModeLabel(mode, context),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer { alpha = if (on) 1f else 0.68f },
+                )
+            }
+        }
+    }
+}
+

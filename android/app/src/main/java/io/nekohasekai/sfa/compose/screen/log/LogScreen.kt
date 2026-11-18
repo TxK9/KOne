@@ -53,7 +53,7 @@ fun LogScreen(
 ) {
     OverrideTopBar {
         TopAppBar(
-            title = { Text(stringResource(R.string.knine_connection_status)) },
+            title = { io.nekohasekai.sfa.compose.component.KonePageTitle(stringResource(R.string.knine_connection_status)) },
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {

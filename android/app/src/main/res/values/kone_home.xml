@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The city-first home page (AerialHome.kt). -->
+    <string name="kone_home_tap_to_connect">Tap to connect</string>
+    <string name="kone_tab_home">Home</string>
+</resources>

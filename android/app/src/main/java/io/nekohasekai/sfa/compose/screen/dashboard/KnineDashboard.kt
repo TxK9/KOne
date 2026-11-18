@@ -394,45 +394,53 @@ internal fun KnineDashboard(
         val veilShown by animateFloatAsState(if ((clear && !collapsed) || shelfShown) 1f else 0f, tween(260), label = "veil")
 
         Box(Modifier.fillMaxSize()) {
-            if (veilShown > 0f && blockHeight > 0) {
-                // No card: a soft veil reaches in from the panel's edge just behind the text.
-                // The folded line alone keeps only the text glow.
-                val veil = support.coerceIn(0.28f, 0.8f)
-                val veilHeight = with(density) { blockHeight.toDp() } + edgeInset + 102.dp
-                val soft = (90f / veilHeight.value).coerceIn(0f, 1f)
-                Box(
-                    Modifier
-                        .align(if (panelOnTop) Alignment.TopCenter else Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(veilHeight)
-                        .graphicsLayer { alpha = panelAlpha * veilShown }
-                        .background(
-                            if (panelOnTop) {
-                                Brush.verticalGradient(
-                                    0f to surface.copy(alpha = veil),
-                                    (1f - soft) to surface.copy(alpha = veil * 0.8f),
-                                    1f to Color.Transparent,
-                                )
-                            } else {
-                                Brush.verticalGradient(
-                                    0f to Color.Transparent,
-                                    soft to surface.copy(alpha = veil * 0.8f),
-                                    1f to surface.copy(alpha = veil),
-                                )
-                            },
-                        ),
-                )
-            }
             CompositionLocalProvider(LocalBackdropHalo provides halo) {
-                val deck: @Composable (Boolean, Modifier) -> Unit = { floating, modifier ->
+                // The city is the page (AerialHome): its name in the sky; at its foot, in the plain band
+                // the artwork leaves, one ring, one line of state and the node in use.
+                CityCaption(
+                    Modifier
+                        .align(Alignment.TopStart)
+                        .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
+                        .graphicsLayer { alpha = panelAlpha },
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, bottom = navInset + 24.dp)
+                        .graphicsLayer { alpha = panelAlpha },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    AerialConnect(serviceStatus, actions.start, actions.stop)
+                    AerialStatus(serviceStatus, uiState.serviceStartTime)
+                    Spacer(Modifier.height(4.dp))
+                    NodePill(
+                        uiState = uiState,
+                        onChoose = { shelfOpen = true },
+                        onImport = { at ->
+                            importFrom = at
+                            actions.import()
+                        },
+                    )
+                }
+                // The nodes and the modes rise together in one sheet, only when asked for.
+                NodeSheet(
+                    visible = shelfOpen,
+                    onDismiss = ::closeShelf,
+                    bottomInset = navInset,
+                    modes = uiState.clashModes,
+                    selectedMode = uiState.selectedClashMode,
+                    onMode = { mode -> if (mode != uiState.selectedClashMode) actions.selectMode(mode) },
+                ) {
                     NodeDeck(
                         groups = groups,
                         pagerState = pagerState,
                         selectedId = selectedId,
-                        clear = clear,
+                        clear = true,
                         editing = editing,
                         onEditingChange = { editing = it },
-                        floating = floating,
+                        floating = true,
                         onSelect = ::pick,
                         onEdit = ::edit,
                         onDelete = { id ->
@@ -443,93 +451,9 @@ internal fun KnineDashboard(
                             }
                         },
                         onOpenDial = { dialAnchor = it },
-                        modifier = modifier,
+                        modifier = Modifier.fillMaxWidth(),
                         onImport = if (profiles.isEmpty()) ({ at -> importFrom = at; actions.import() }) else null,
                     )
-                }
-                val panel: @Composable (Modifier) -> Unit = { modifier ->
-                    if (collapsed) {
-                        CollapsedPanel(
-                            uiState = uiState,
-                            serviceStatus = serviceStatus,
-                            host = host,
-                            onSwitch = { if (shelfOpen) closeShelf() else shelfOpen = true },
-                            modifier = modifier,
-                        )
-                    } else {
-                        ExpandedPanel(
-                            uiState = uiState,
-                            serviceStatus = serviceStatus,
-                            host = host,
-                            clear = clear,
-                            atTop = atTop,
-                            statusOpen = statusOpen,
-                            onToggleStatus = { statusOpen = !statusOpen },
-                            actions = actions,
-                            onOpenModes = { modeAnchor = it },
-                            onJumpToSelected = { scope.launch { pagerState.animateScrollToPage(selectedGroupIndex, animationSpec = PAGE_GLIDE) } },
-                            onCollapse = { setCollapsed(true) },
-                            deck = { deck(false, Modifier.fillMaxWidth()) },
-                            modifier = modifier,
-                        )
-                    }
-                }
-                // The original start action: no underlay, alone in the bottom corner.
-                val startAction: @Composable () -> Unit = {
-                    KnineConnectAction(serviceStatus, actions.start, actions.stop, glass = false)
-                }
-                if (panelOnTop) {
-                    panel(
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(start = 14.dp, end = 14.dp, top = topInset + 8.dp)
-                            .fillMaxWidth()
-                            .onGloballyPositioned { blockHeight = it.size.height }
-                            .graphicsLayer { alpha = panelAlpha }
-                            .then(panelSurface),
-                    )
-                    Box(
-                        Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp, bottom = navInset + 16.dp)
-                            .graphicsLayer { alpha = panelAlpha },
-                    ) { startAction() }
-                } else {
-                    Column(
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            // The start action sits exactly where it floats on every other tab.
-                            .padding(start = 14.dp, end = 16.dp, bottom = bottomInset + 16.dp)
-                            .fillMaxWidth()
-                            .onGloballyPositioned { blockHeight = it.size.height }
-                            .graphicsLayer { alpha = panelAlpha },
-                    ) {
-                        if (!collapsed) {
-                            panel(Modifier.fillMaxWidth().then(panelSurface))
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        // Tapping the folded line lifts the nodes out of it, right above it.
-                        AnimatedVisibility(
-                            visible = shelfShown,
-                            enter = expandVertically(spring(stiffness = Spring.StiffnessMediumLow), expandFrom = Alignment.Bottom) + fadeIn(),
-                            exit = shrinkVertically(spring(stiffness = Spring.StiffnessMediumLow), shrinkTowards = Alignment.Bottom) + fadeOut(),
-                        ) {
-                            Column {
-                                deck(true, Modifier.fillMaxWidth().then(shelfSurface))
-                                Spacer(Modifier.height(4.dp))
-                            }
-                        }
-                        // Folded, the line and the start action share one horizontal line.
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (collapsed) {
-                                panel(Modifier.weight(1f).then(panelSurface))
-                                Spacer(Modifier.width(8.dp))
-                            } else {
-                                Spacer(Modifier.weight(1f))
-                            }
-                            startAction()
-                        }
-                    }
                 }
             }
 

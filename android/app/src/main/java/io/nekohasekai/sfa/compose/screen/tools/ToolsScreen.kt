@@ -91,7 +91,7 @@ fun ToolsScreen(
 
     OverrideTopBar {
         TopAppBar(
-            title = { Text(stringResource(R.string.title_tools)) },
+            title = { io.nekohasekai.sfa.compose.component.KonePageTitle(stringResource(R.string.title_tools)) },
             actions = {
                 if (remoteServers.isNotEmpty()) {
                     Box {

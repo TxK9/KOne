@@ -14,7 +14,7 @@ import io.nekohasekai.sfa.R
 sealed class Screen(val route: String, @StringRes val titleRes: Int, val icon: ImageVector) {
     object Dashboard : Screen(
         route = "dashboard",
-        titleRes = R.string.title_dashboard,
+        titleRes = R.string.kone_tab_home,
         icon = Icons.Default.Dashboard,
     )
 

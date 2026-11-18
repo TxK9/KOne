@@ -81,8 +81,9 @@ fun DashboardScreen(
         TopAppBar(
             title = {
                 androidx.compose.foundation.layout.Column {
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    Text(stringResource(R.string.title_dashboard), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.app_name), style = if (kninePanel) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    // Over the city the name alone: the tab already says where this is.
+                    if (!kninePanel) Text(stringResource(R.string.title_dashboard), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             },
             actions = {
