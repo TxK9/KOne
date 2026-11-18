@@ -1,0 +1,495 @@
+# KOne for Windows (docs/windows/README.md): the core (sing-box.exe) and the KOne service, then
+# the desktop app tested, rendered to screenshots and packed into the MSI with WiX, then the MSI
+# tried on a clean runner: installed over an older one, connected through the service on a real
+# TUN with the Claude block checked, and uninstalled. All of it twice, for x64 PCs and for ARM
+# ones (Snapdragon), each on a runner of its own kind; then one website folder with both MSIs.
+# Nothing here publishes anything.
+#
+# Windows runners count double against the account's Actions minutes, and ARM ones are scarce,
+# so a push builds and tries x64 alone, and only when something Windows is built from changed.
+# Started by hand (workflow_dispatch), it builds both architectures and the website folder, as a
+# release needs.
+name: Windows
+
+# Paused while development runs on local checks (the owner's decision): a push starts nothing,
+# so no minutes go before the testing phase. Start a run by hand (Actions -> Run workflow), or
+# bring back the push trigger from git history (commit 65908de) when testing begins.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 1.0.<run>: every build newer than the last, so Windows upgrades in place.
+  KONE_VERSION: 1.0.${{ github.run_number }}
+
+jobs:
+  core:
+    name: sing-box.exe and kone-service.exe (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        # x64 on a push; both when started by hand (see the top).
+        include: ${{ fromJSON(github.event_name == 'push'
+          && '[{"arch":"amd64","runner":"windows-latest"}]'
+          || '[{"arch":"amd64","runner":"windows-latest"},{"arch":"arm64","runner":"windows-11-arm"}]') }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - name: Read the Go version
+        id: go
+        shell: bash
+        run: echo "version=$(python -c "import json; print(json.load(open('docs/CORE_BUILD.json'))['go'])")" >> "$GITHUB_OUTPUT"
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.go.outputs.version }}
+          cache-dependency-path: |
+            core/go.sum
+            desktop/service/go.sum
+      - name: Test client language messages
+        working-directory: core
+        run: go test ./experimental/locale
+        env:
+          GOTOOLCHAIN: local
+      - name: Read the core's version
+        id: core
+        shell: bash
+        run: |
+          commit=$(python -c "import json; print(json.load(open('SNAPSHOT.json'))['upstream_commits']['core'])")
+          echo "version=$(go list -m -f '{{.Version}}' "github.com/sagernet/sing-box@$commit" | sed 's/^v//')" >> "$GITHUB_OUTPUT"
+        env:
+          GOTOOLCHAIN: local
+      - name: Build sing-box.exe
+        working-directory: core
+        run: |
+          $TAGS = Get-Content release/DEFAULT_BUILD_TAGS_WINDOWS
+          $LDFLAGS_SHARED = Get-Content release/LDFLAGS
+          New-Item -ItemType Directory -Force ../dist | Out-Null
+          go build -v -trimpath -o ../dist/sing-box.exe -tags "$TAGS" `
+            -ldflags "-X 'github.com/sagernet/sing-box/constant.Version=${{ steps.core.outputs.version }}' $LDFLAGS_SHARED -s -w -buildid=" `
+            ./cmd/sing-box
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.arch }}
+          GOTOOLCHAIN: local
+      - name: Test and build kone-service.exe
+        working-directory: desktop/service
+        run: |
+          go vet ./...
+          go test ./...
+          go build -trimpath -ldflags "-X main.version=$env:KONE_VERSION -s -w -buildid=" -o ../../dist/kone-service.exe .
+        env:
+          CGO_ENABLED: "0"
+          GOOS: windows
+          GOARCH: ${{ matrix.arch }}
+          GOTOOLCHAIN: local
+          # The category-list check runs against the sing-box.exe just built (native runner for each arch).
+          KONE_SINGBOX: ${{ github.workspace }}\dist\sing-box.exe
+      - name: Check
+        shell: bash
+        run: |
+          ./dist/sing-box.exe version
+          ./dist/sing-box.exe check -c .github/windows/smoke-config.json
+          ./dist/kone-service.exe version
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-windows-${{ matrix.arch }}
+          path: |
+            dist/sing-box.exe
+            dist/kone-service.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  desktop:
+    name: KOne MSI (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: core
+    strategy:
+      matrix:
+        # x64 keeps the names it always had; ARM's MSI and update manifest carry -arm64.
+        # x64 on a push; both when started by hand (see the top).
+        include: ${{ fromJSON(github.event_name == 'push'
+          && '[{"arch":"amd64","runner":"windows-latest","jdk":"temurin","wix":"x64","suffix":""}]'
+          || '[{"arch":"amd64","runner":"windows-latest","jdk":"temurin","wix":"x64","suffix":""},{"arch":"arm64","runner":"windows-11-arm","jdk":"microsoft","wix":"arm64","suffix":"-arm64"}]') }}
+    defaults:
+      run:
+        working-directory: desktop
+    env:
+      # Each of these stays off until the owner sets it up (docs/windows/RELEASE.md): signing
+      # with Azure Artifact Signing, and the signed latest.json that tells KOne of a new version.
+      SIGNING: ${{ vars.KONE_SIGNING_ACCOUNT != '' && secrets.AZURE_CLIENT_SECRET != '' }}
+      MANIFEST: ${{ vars.KONE_DOWNLOADS != '' && vars.KONE_UPDATE_KEY != '' && secrets.KONE_UPDATE_SIGNING_KEY != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - name: Setup Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: ${{ matrix.jdk }}
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            desktop/*.gradle.kts
+            desktop/gradle/wrapper/gradle-wrapper.properties
+      - name: Take the core
+        uses: actions/download-artifact@v5
+        with:
+          name: core-windows-${{ matrix.arch }}
+          path: desktop/build/core
+      - name: Test and render the screens
+        shell: bash
+        run: ./gradlew --no-daemon test "-Pkone.build=${{ github.run_number }}" "-Pkone.live=true"
+      - name: Build the app image and the installer's pictures
+        shell: bash
+        run: |
+          # KOne looks for updates only when the build knows both where and with which key.
+          updates=""
+          if [ "$MANIFEST" = "true" ]; then updates="${KONE_DOWNLOADS%/}/latest${{ matrix.suffix }}.json"; fi
+          ./gradlew --no-daemon createDistributable coreRules installerArt siteArt "-Pkone.build=${{ github.run_number }}" \
+            "-Pkone.console=${{ vars.KONE_CONSOLE }}" "-Pkone.updates=$updates" "-Pkone.updateKey=${{ vars.KONE_UPDATE_KEY }}"
+        env:
+          KONE_DOWNLOADS: ${{ vars.KONE_DOWNLOADS }}
+      - name: Sign KOne.exe
+        if: env.SIGNING == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.KONE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.KONE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.KONE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\desktop\build\compose\binaries\main\app\KOne
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Sign kone-service.exe and sing-box.exe
+        if: env.SIGNING == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.KONE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.KONE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.KONE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\desktop\build\core
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Get WiX 3.14.1
+        run: |
+          $zip = "$env:RUNNER_TEMP\wix.zip"
+          Invoke-WebRequest -Uri https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip -OutFile $zip
+          $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash
+          if ($hash -ne "6AC824E1642D6F7277D0ED7EA09411A508F6116BA6FAE0AA5F2C7DAA2FF43D31") { Write-Error "WiX download has hash $hash"; exit 1 }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP\wix"
+      - name: Build the MSI
+        run: |
+          $common = @{ Wix = "$env:RUNNER_TEMP\wix"; AppDir = (Resolve-Path build/compose/binaries/main/app/KOne).Path
+                       CoreDir = (Resolve-Path build/core).Path; ArtDir = (Resolve-Path build/wix).Path; Site = "${{ vars.KONE_SITE }}" }
+          New-Item -ItemType Directory -Force build/msi, build/msi-old | Out-Null
+          ./packaging/build-msi.ps1 @common -Arch ${{ matrix.wix }} -Version $env:KONE_VERSION -Out "$PWD\build\msi\KOne-$env:KONE_VERSION${{ matrix.suffix }}.msi"
+          # A Chinese-language older MSI verifies upgrading to the English default.
+          ./packaging/build-msi.ps1 @common -Arch ${{ matrix.wix }} -Culture zh-CN -Version 1.0.0 -Out "$PWD\build\msi-old\KOne-1.0.0${{ matrix.suffix }}.msi"
+      - name: Sign the MSI
+        if: env.SIGNING == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          endpoint: ${{ vars.KONE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.KONE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.KONE_SIGNING_PROFILE }}
+          files-folder: ${{ github.workspace }}\desktop\build\msi
+          files-folder-filter: msi
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+      - name: Check the signatures
+        if: env.SIGNING == 'true'
+        run: |
+          $files = @("build/compose/binaries/main/app/KOne/KOne.exe", "build/core/kone-service.exe", "build/core/sing-box.exe", "build/msi/KOne-$env:KONE_VERSION${{ matrix.suffix }}.msi")
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature $file
+            Write-Host "${file}: $($signature.Status) $($signature.SignerCertificate.Subject)"
+            if ($signature.Status -ne "Valid") { Write-Error "$file is not signed"; exit 1 }
+          }
+      - name: Write the MSI's SHA-256 and the update manifest
+        run: |
+          $msi = "KOne-$env:KONE_VERSION${{ matrix.suffix }}.msi"
+          $hash = (Get-FileHash -Algorithm SHA256 "build/msi/$msi").Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Encoding ascii -Path "build/msi/$msi.sha256" -Value "$hash  $msi"
+          Write-Host "$msi sha256 $hash"
+          if ($env:MANIFEST -eq "true") {
+            $base = $env:KONE_DOWNLOADS.TrimEnd("/")
+            ./gradlew.bat --no-daemon updateManifest "-Pkone.build=${{ github.run_number }}" "-Pkone.msi=$PWD\build\msi\$msi" "-Pkone.msiUrl=$base/$msi"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item build/update/latest.json "build/msi/latest${{ matrix.suffix }}.json"
+            Copy-Item build/update/latest.json.sig "build/msi/latest${{ matrix.suffix }}.json.sig"
+            Get-Content "build/msi/latest${{ matrix.suffix }}.json"
+          }
+        env:
+          KONE_DOWNLOADS: ${{ vars.KONE_DOWNLOADS }}
+          KONE_UPDATE_SIGNING_KEY: ${{ secrets.KONE_UPDATE_SIGNING_KEY }}
+      - name: Upload the MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: KOne-msi${{ matrix.suffix }}
+          path: |
+            desktop/build/msi/KOne-*
+            desktop/build/msi/latest*.json*
+          if-no-files-found: error
+          retention-days: 3
+      - name: Upload the older MSI
+        uses: actions/upload-artifact@v4
+        with:
+          name: KOne-msi-older${{ matrix.suffix }}
+          path: desktop/build/msi-old/KOne-1.0.0${{ matrix.suffix }}.msi
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload the website's paintings
+        if: matrix.arch == 'amd64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-art
+          path: desktop/build/site/art/*.jpg
+          if-no-files-found: error
+          retention-days: 1
+      - name: Upload the screenshots
+        # ARM's are drawn by the same code as x64's: kept only when something there failed.
+        if: matrix.arch == 'amd64' && always() || failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots${{ matrix.suffix }}
+          path: desktop/build/screens/*.png
+          if-no-files-found: warn
+          retention-days: 1
+      - name: Upload the test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports${{ matrix.suffix }}
+          path: desktop/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 1
+
+  website:
+    name: Website folder
+    runs-on: windows-latest
+    needs: desktop
+    # Both MSIs are needed: only when started by hand.
+    if: github.event_name != 'push'
+    env:
+      SIGNING: ${{ vars.KONE_SIGNING_ACCOUNT != '' && secrets.AZURE_CLIENT_SECRET != '' }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - name: Take both MSIs and the paintings
+        uses: actions/download-artifact@v5
+        with:
+          pattern: "{KOne-msi,KOne-msi-arm64,site-art}"
+          path: ${{ runner.temp }}/parts
+      - name: Make the website folder
+        run: |
+          # build/website/kone: the download page with both MSIs' details, its paintings, the MSIs,
+          # their SHA-256 and (with updates on) the manifests, ready to put on the owner's website.
+          $parts = "$env:RUNNER_TEMP\parts"
+          $msi = "KOne-$env:KONE_VERSION.msi"
+          $arm = "KOne-$env:KONE_VERSION-arm64.msi"
+          $site = "build/website/kone"
+          New-Item -ItemType Directory -Force "$site/art" | Out-Null
+          Copy-Item "$parts/site-art/*.jpg" "$site/art/"
+          Copy-Item "$parts/KOne-msi/*" $site
+          Copy-Item "$parts/KOne-msi-arm64/*" $site
+          $hash = (Get-FileHash -Algorithm SHA256 "$site/$msi").Hash.ToLowerInvariant()
+          $armHash = (Get-FileHash -Algorithm SHA256 "$site/$arm").Hash.ToLowerInvariant()
+          $size = "{0} MB" -f [math]::Round((Get-Item "$site/$msi").Length / 1MB)
+          $page = (Get-Content -Raw -Encoding utf8 packaging/site/index.html).Replace("__MSI_ARM__", $arm).Replace("__SHA256_ARM__", $armHash).Replace("__MSI__", $msi).Replace("__VERSION__", $env:KONE_VERSION).Replace("__SIZE__", $size).Replace("__SHA256__", $hash)
+          # A signed KOne opens without Windows' warning, so the page stops explaining it.
+          if ($env:SIGNING -eq "true") { $page = [regex]::Replace($page, "(?s)\s*<!--unsigned-->.*?<!--/unsigned-->", "") }
+          if ($page -match "__[A-Z0-9_]+__") { Write-Error "the page still has $($Matches[0])"; exit 1 }
+          [System.IO.File]::WriteAllText((Join-Path $PWD "$site/index.html"), $page, (New-Object System.Text.UTF8Encoding $false))
+          Get-ChildItem -Recurse $site | ForEach-Object { Write-Host $_.FullName.Substring($PWD.Path.Length + 1) }
+      - name: Upload the website folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: KOne-website
+          path: desktop/build/website
+          if-no-files-found: error
+          retention-days: 3
+
+  try:
+    name: Install, connect, uninstall (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    needs: desktop
+    strategy:
+      fail-fast: false
+      matrix:
+        # x64 on a push; both when started by hand (see the top).
+        include: ${{ fromJSON(github.event_name == 'push'
+          && '[{"arch":"amd64","runner":"windows-latest","jdk":"temurin","suffix":""}]'
+          || '[{"arch":"amd64","runner":"windows-latest","jdk":"temurin","suffix":""},{"arch":"arm64","runner":"windows-11-arm","jdk":"microsoft","suffix":"-arm64"}]') }}
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+      - name: Setup Java
+        uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: ${{ matrix.jdk }}
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            desktop/*.gradle.kts
+            desktop/gradle/wrapper/gradle-wrapper.properties
+      - name: Take the MSIs
+        uses: actions/download-artifact@v5
+        with:
+          pattern: "{KOne-msi${{ matrix.suffix }},KOne-msi-older${{ matrix.suffix }}}"
+          path: ${{ runner.temp }}/msi
+          merge-multiple: true
+      - name: Install the older KOne, then upgrade it
+        run: |
+          function Install([string] $Msi, [string] $Log) {
+            $run = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/i `"$Msi`" /qn /l*v `"$Log`""
+            return $run.ExitCode
+          }
+          $old = Install "$env:RUNNER_TEMP\msi\KOne-1.0.0${{ matrix.suffix }}.msi" "$env:RUNNER_TEMP\install-old.log"
+          if ($old -ne 0) { Get-Content "$env:RUNNER_TEMP\install-old.log" -Tail 80; exit 1 }
+          ../.github/windows/installed.ps1 -Version 1.0.0
+          $new = Install "$env:RUNNER_TEMP\msi\KOne-$env:KONE_VERSION${{ matrix.suffix }}.msi" "$env:RUNNER_TEMP\install.log"
+          if ($new -ne 0) { Get-Content "$env:RUNNER_TEMP\install.log" -Tail 80; exit 1 }
+          ../.github/windows/installed.ps1 -Version $env:KONE_VERSION
+          # An older MSI may not replace a newer one.
+          $down = Install "$env:RUNNER_TEMP\msi\KOne-1.0.0${{ matrix.suffix }}.msi" "$env:RUNNER_TEMP\downgrade.log"
+          if ($down -eq 0) { Write-Error "the older MSI installed over the newer one"; exit 1 }
+          ../.github/windows/installed.ps1 -Version $env:KONE_VERSION
+      - name: KOne starts, and what it costs
+        run: |
+          Add-Type -Namespace KOne -Name Window -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(System.IntPtr window, int show); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder name, int size);'
+          function Kind([System.IntPtr] $handle) { $name = New-Object System.Text.StringBuilder 256; [KOne.Window]::GetClassName($handle, $name, 256) | Out-Null; $name.ToString() }
+          $clock = [System.Diagnostics.Stopwatch]::StartNew()
+          $app = Start-Process "$env:ProgramFiles\KOne\KOne.exe" -PassThru
+          # Everything KOne.exe started, however deep (the launcher may hand over to a child): measured together.
+          function Tree([int] $root) {
+            $all = Get-CimInstance Win32_Process
+            $ids = @($root); $added = $true
+            while ($added) {
+              $added = $false
+              foreach ($p in $all) { if ($ids -contains $p.ParentProcessId -and -not ($ids -contains $p.ProcessId)) { $ids += $p.ProcessId; $added = $true } }
+            }
+            return @($ids | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } | Where-Object { $_ })
+          }
+          function Cpu([object[]] $processes) { ($processes | ForEach-Object { $_.Refresh(); $_.TotalProcessorTime.TotalSeconds } | Measure-Object -Sum).Sum }
+          # CPU as a share of one core over [seconds]: shown (drawn in software here, no GPU), then minimised.
+          function Busy([int] $root, [int] $seconds) {
+            $before = Cpu (Tree $root)
+            Start-Sleep -Seconds $seconds
+            $after = Cpu (Tree $root)
+            return [math]::Round(100 * ($after - $before) / $seconds, 1)
+          }
+          # Cold start: from launching KOne.exe to the App's own window (AWT's frame), a minute at most.
+          $started = "n/a"
+          while ($clock.Elapsed.TotalSeconds -lt 60 -and -not $app.HasExited) {
+            if (Tree $app.Id | ForEach-Object { $_.Refresh(); $_ } | Where-Object { $_.MainWindowHandle -ne [System.IntPtr]::Zero -and (Kind $_.MainWindowHandle) -eq "SunAwtFrame" }) {
+              $started = [math]::Round($clock.Elapsed.TotalSeconds, 1); break
+            }
+            Start-Sleep -Milliseconds 250
+          }
+          if ($app.HasExited) { Write-Error "KOne.exe quit by itself with $($app.ExitCode)"; exit 1 }
+          # Settled before measuring: the backdrop loaded, the first tests done.
+          Start-Sleep -Seconds 15
+          $tree = Tree $app.Id
+          Write-Host "Measured: $(($tree | ForEach-Object { "$($_.ProcessName)($($_.Id))" }) -join ', ')"
+          $shown = Busy $app.Id 30
+          # The App's own window (AWT's frame), not any window: a launcher's error box (#32770) once passed for it.
+          $windows = @(Tree $app.Id | ForEach-Object { $_.Refresh(); $_ } | Where-Object { $_.MainWindowHandle -ne [System.IntPtr]::Zero })
+          $windows | ForEach-Object { Write-Host "Window: $($_.ProcessName)($($_.Id)) '$($_.MainWindowTitle)' $(Kind $_.MainWindowHandle)" }
+          $window = $windows | Where-Object { (Kind $_.MainWindowHandle) -eq "SunAwtFrame" } | Select-Object -First 1
+          $minimised = "n/a"
+          if ($window) {
+            [KOne.Window]::ShowWindow($window.MainWindowHandle, 6) | Out-Null
+            Start-Sleep -Seconds 5
+            $minimised = Busy $app.Id 30
+          }
+          $tree = Tree $app.Id
+          $tree | ForEach-Object { $_.Refresh() }
+          $working = [math]::Round((($tree | Measure-Object -Property WorkingSet64 -Sum).Sum) / 1MB)
+          $private = [math]::Round((($tree | Measure-Object -Property PrivateMemorySize64 -Sum).Sum) / 1MB)
+          $threads = ($tree | ForEach-Object { $_.Threads.Count } | Measure-Object -Sum).Sum
+          $names = ($tree | ForEach-Object { $_.ProcessName }) -join " + "
+          $line = "| ${{ matrix.arch }} | $started s | $names | $working MB | $private MB | $threads | $shown % | $minimised % |"
+          Write-Host "Window after, processes, working set, private, threads, CPU shown, CPU minimised: $line"
+          "### What KOne costs, idle with no key (one core = 100 %)`n`n| Arch | Window after | Processes | Working set | Private | Threads | CPU shown (software drawing) | CPU minimised |`n| --- | --- | --- | --- | --- | --- | --- | --- |`n$line" >> $env:GITHUB_STEP_SUMMARY
+          $tree | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+          # A measurement of a launcher alone is no measurement: the App's window must be found.
+          if (-not $window) { Write-Error "KOne's own window was not found among $names"; exit 1 }
+          # Ceilings for what would be a real regression, not targets.
+          if ($private -gt 1024) { Write-Error "KOne uses $private MB of private memory idle"; exit 1 }
+          if ($minimised -gt 10) { Write-Error "KOne keeps $minimised % of a core busy while minimised"; exit 1 }
+      - name: The service turns away anything but KOne.exe
+        run: ./gradlew.bat --no-daemon test --tests "cc.txwd.kone.ServiceEndToEndTest" "-Pkone.e2e=reject"
+      - name: Key, connection, Claude block, disconnection
+        run: |
+          # The test drives the service from the test JVM, which the service only serves when allowed.
+          New-Item -Force "HKLM:\SOFTWARE\KOne" | Out-Null
+          New-ItemProperty -Force -Path "HKLM:\SOFTWARE\KOne" -Name AllowAnyClient -PropertyType DWord -Value 1 | Out-Null
+          ./gradlew.bat --no-daemon test --tests "cc.txwd.kone.ServiceEndToEndTest" "-Pkone.e2e=full"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Take the test permission back
+        if: always()
+        run: Remove-Item -Recurse -Force "HKLM:\SOFTWARE\KOne" -ErrorAction SilentlyContinue
+      - name: Uninstall
+        run: |
+          $run = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/x `"$env:RUNNER_TEMP\msi\KOne-$env:KONE_VERSION${{ matrix.suffix }}.msi`" /qn /l*v `"$env:RUNNER_TEMP\uninstall.log`""
+          if ($run.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\uninstall.log" -Tail 80; exit 1 }
+          ../.github/windows/installed.ps1 -Gone
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: try-logs${{ matrix.suffix }}
+          path: |
+            ${{ runner.temp }}/*.log
+            desktop/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 1
+
+  tidy:
+    name: Let go of the run's working files
+    runs-on: ubuntu-latest
+    needs: [desktop, website, try]
+    # Whatever happened: these only carried files between this run's own jobs.
+    if: always()
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the cores, the older MSIs and the paintings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Artifact storage counts every byte kept; the installers, the website folder and the
+          # screenshots stay, these go now rather than when they expire.
+          gh api --paginate "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | test("^(core-windows-|KOne-msi-older|site-art$)")) | "\(.id) \(.size_in_bytes) \(.name)"' |
+          while read -r id size name; do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id" > /dev/null
+            echo "Deleted $name ($((size / 1048576)) MB)"
+          done

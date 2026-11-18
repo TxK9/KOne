@@ -1,0 +1,142 @@
+package io.nekohasekai.sfa.bg
+
+import android.content.Intent
+import android.net.Network
+import android.net.ProxyInfo
+import android.net.VpnService
+import android.os.Build
+import android.os.IBinder
+import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.Notification
+import io.nekohasekai.libbox.TunOptions
+import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.database.Settings
+import io.nekohasekai.sfa.ktx.toList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+
+class VPNService :
+    VpnService(),
+    PlatformInterfaceWrapper {
+    companion object {
+        private const val TAG = "VPNService"
+    }
+
+    private val service = BoxService(this, this)
+
+    override fun onCreate() {
+        super.onCreate()
+        io.nekohasekai.sfa.connection.SystemVpnProtection.attach(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int) = service.onStartCommand()
+
+    override fun onBind(intent: Intent): IBinder {
+        val binder = super.onBind(intent)
+        if (binder != null) {
+            return binder
+        }
+        return service.onBind()
+    }
+
+    override fun onDestroy() {
+        io.nekohasekai.sfa.connection.SystemVpnProtection.detach(this)
+        service.onDestroy()
+        super.onDestroy()
+    }
+
+    override fun onRevoke() {
+        runBlocking {
+            withContext(Dispatchers.Main) {
+                service.onRevoke()
+            }
+        }
+    }
+
+    override fun autoDetectInterfaceControl(fd: Int) {
+        protect(fd)
+    }
+
+    var systemProxyAvailable = false
+    var systemProxyEnabled = false
+
+    override fun openTun(options: TunOptions): Int {
+        if (prepare(this) != null) error("android: missing vpn permission")
+
+        val builder =
+            Builder()
+                .setSession(getString(R.string.app_name))
+                .setMtu(options.mtu)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setMetered(false)
+        }
+
+        // Direct exceptions are core rules, never Android VPN bypass permissions.
+        require(options.autoRoute) { "Global protection requires VPN automatic routing." }
+
+        val inet4Address = options.inet4Address
+        while (inet4Address.hasNext()) {
+            val address = inet4Address.next()
+            builder.addAddress(address.address(), address.prefix())
+        }
+
+        val inet6Address = options.inet6Address
+        while (inet6Address.hasNext()) {
+            val address = inet6Address.next()
+            builder.addAddress(address.address(), address.prefix())
+        }
+
+        if (options.autoRoute) {
+            if (options.dnsMode.value != Libbox.DNSModeDisabled) {
+                val dnsServerAddress = options.dnsServerAddress
+                while (dnsServerAddress.hasNext()) {
+                    builder.addDnsServer(dnsServerAddress.next())
+                }
+            }
+
+            builder.addRoute("0.0.0.0", 0)
+            builder.addRoute("::", 0)
+        }
+
+        if (options.isHTTPProxyEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            systemProxyAvailable = true
+            systemProxyEnabled = Settings.systemProxyEnabled
+            if (systemProxyEnabled) {
+                builder.setHttpProxy(
+                    ProxyInfo.buildDirectProxy(
+                        options.httpProxyServer,
+                        options.httpProxyServerPort,
+                        options.httpProxyBypassDomain.toList(),
+                    ),
+                )
+            }
+        } else {
+            systemProxyAvailable = false
+            systemProxyEnabled = false
+        }
+
+        val pfd =
+            builder.establish() ?: error("android: the application is not prepared or is revoked")
+        service.fileDescriptor = pfd
+        DefaultNetworkMonitor.underlying = ::declareUnderlying
+        DefaultNetworkMonitor.defaultNetwork?.let(::declareUnderlying)
+        return pfd.fd
+    }
+
+    /**
+     * Tells Android which real network carries the tunnel. The VPN is built not metered of its
+     * own, which makes it take after that network: metered on mobile data, as it should be, so
+     * Apps inside it hold back their big downloads (updates, backups) there just as they do
+     * without the VPN; unmetered on Wi-Fi. Without this the phone took the VPN for an unmetered
+     * network even on mobile data.
+     */
+    private fun declareUnderlying(network: Network) {
+        runCatching { setUnderlyingNetworks(arrayOf(network)) }
+    }
+
+    override fun sendNotification(notification: Notification) = service.sendNotification(notification)
+
+    override fun cancelNotification(identifier: String, typeID: Int) = service.cancelNotification(identifier, typeID)
+}

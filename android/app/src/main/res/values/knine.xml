@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knine_connect">Connect</string>
+    <string name="knine_disconnect">Disconnect</string>
+    <string name="knine_proxy_started">Connected</string>
+    <string name="knine_home_online">Home online</string>
+    <string name="knine_home_connecting">Home connecting</string>
+    <string name="knine_home_login">Home sign-in required</string>
+    <string name="knine_home_auth">Home authorization required</string>
+    <string name="knine_home_stopped">Home stopped</string>
+    <string name="knine_home_unconfigured">Home not configured</string>
+    <string name="knine_home_pending">Syncing Home status</string>
+    <string name="knine_current_profile">Current profile</string>
+    <string name="knine_current_mode">Routing mode</string>
+    <string name="knine_total">Total %1$s</string>
+</resources>
