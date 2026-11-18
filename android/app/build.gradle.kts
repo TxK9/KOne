@@ -252,6 +252,8 @@ android {
                 it.maxHeapSize = "2g"
                 it.systemProperty("knine.previewDir", providers.gradleProperty("konePreviewDir").getOrElse(rootProject.file("../delivery-20261011-two-editions/native-previews").absolutePath))
                 // A folder holding Robolectric's Android runtime jar, for hosts that must not fetch it.
+                // A writable temp folder for test JVMs on hosts that close the system one.
+                providers.gradleProperty("testTmpDir").orNull?.let { folder -> it.systemProperty("java.io.tmpdir", folder) }
                 providers.gradleProperty("robolectricDependencyDir").orNull?.let { folder ->
                     it.systemProperty("robolectric.offline", "true")
                     it.systemProperty("robolectric.dependency.dir", folder)
