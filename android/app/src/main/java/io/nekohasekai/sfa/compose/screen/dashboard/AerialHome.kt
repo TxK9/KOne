@@ -21,6 +21,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -104,7 +105,7 @@ import java.time.format.FormatStyle
 internal fun CityCaption(modifier: Modifier = Modifier) {
     if (WallpaperCatalog.mode != WallpaperMode.City) return
     val context = LocalContext.current
-    val scene = CityWallpapers.selected
+    val scene = CityWallpapers.shown
     val choice = remember(scene) { CityWallpapers.choices(context).firstOrNull { it.id == scene } } ?: return
     val zone = remember(choice.zone) { runCatching { ZoneId.of(choice.zone) }.getOrDefault(ZoneId.systemDefault()) }
     var now by remember(zone) { mutableStateOf(ZonedDateTime.now(zone)) }
@@ -338,10 +339,11 @@ internal fun BoxScope.NodeSheet(
                 .fillMaxWidth()
                 .graphicsLayer { translationY = pulled.coerceAtLeast(0f) }
                 .clip(shape)
-                .background(tone.copy(alpha = 0.97f))
+                .background(tone)
                 .border(0.7.dp, ink.copy(alpha = 0.1f), shape)
-                // Swallow taps so they never reach the scrim behind.
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                // Taps on the sheet's own ground stop here rather than reaching the scrim behind. A
+                // gesture, not a click, so screen readers still reach each row on its own.
+                .pointerInput(Unit) { detectTapGestures { } }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {

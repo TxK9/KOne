@@ -3,4 +3,26 @@
     <!-- The city-first home page (AerialHome.kt). -->
     <string name="kone_home_tap_to_connect">Tap to connect</string>
     <string name="kone_tab_home">Home</string>
+    <string name="kone_places_elsewhere">Elsewhere</string>
+    <string name="kone_places_fastest">Fastest</string>
+    <string name="kone_places_search">Search %1$d nodes</string>
+    <string name="kone_places_more">Node options</string>
+    <string name="kone_places_clear">Clear search</string>
+    <plurals name="kone_places_nodes">
+        <item quantity="one">%1$d node</item>
+        <item quantity="other">%1$d nodes</item>
+    </plurals>
+    <string name="kone_places_search_open">Search nodes</string>
+    <!-- The connection card (ExitCard.kt). -->
+    <string name="kone_card_exit">Exit</string>
+    <string name="kone_card_unknown">Locating</string>
+    <string name="kone_card_ip">IP</string>
+    <string name="kone_card_reveal">Show address</string>
+    <string name="kone_card_copied">Address copied</string>
+    <string name="kone_card_network">Network</string>
+    <string name="kone_card_node">Node</string>
+    <string name="kone_card_time">Time</string>
+    <string name="kone_card_speed">Speed</string>
+    <string name="kone_card_home">Home</string>
+    <string name="kone_card_open">Open</string>
 </resources>

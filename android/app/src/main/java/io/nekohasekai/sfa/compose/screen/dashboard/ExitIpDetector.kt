@@ -17,8 +17,34 @@ import java.net.InetAddress
 import java.net.Proxy
 import java.net.URL
 
-/** The address a proxy exit presents, and the country Cloudflare places it in, when known. */
-internal data class ExitInfo(val ip: String, val country: String?)
+/**
+ * The address a proxy exit presents, and the country Cloudflare places it in, when known; once
+ * described ([ExitIpDetector.describe]), its network's number, operator and city too.
+ */
+internal data class ExitInfo(
+    val ip: String,
+    val country: String?,
+    val asn: String? = null,
+    val operator: String? = null,
+    val city: String? = null,
+)
+
+/** An exit's network: "AS2914", "NTT America, Inc." and the city it answers from, each when known. */
+internal data class ExitNetwork(val asn: String?, val operator: String?, val city: String?)
+
+/** Exit descriptions by address, so a reconnect to the same exit asks nobody again. */
+internal object ExitNetworks {
+    private const val MOST = 16
+    private val known = LinkedHashMap<String, ExitNetwork>()
+
+    @Synchronized fun of(ip: String): ExitNetwork? = known[ip]
+
+    @Synchronized fun keep(ip: String, network: ExitNetwork) {
+        known.remove(ip)
+        known[ip] = network
+        while (known.size > MOST) known.remove(known.keys.first())
+    }
+}
 
 /** A read-only check through this app's existing VPN; never falls back to Wi-Fi/mobile. */
 internal class ExitIpDetector(context: Context) {
@@ -76,6 +102,53 @@ internal class ExitIpDetector(context: Context) {
             connection.disconnect()
         }
     }
+
+    /**
+     * The exit's network number, operator and city, asked through the same VPN network as
+     * [detect], so it describes the exit and never the phone's own line. An answer for another
+     * address than [ip] means the exit changed meanwhile, and says nothing. Kept per address.
+     */
+    suspend fun describe(network: Network, ip: String): ExitNetwork? = runInterruptible(Dispatchers.IO) {
+        ExitNetworks.of(ip)?.let { return@runInterruptible it }
+        if (currentVpn() != network) return@runInterruptible null
+        val connection = network.openConnection(URL("https://ipinfo.io/json"), Proxy.NO_PROXY) as HttpURLConnection
+        try {
+            connection.connectTimeout = 4_000
+            connection.readTimeout = 4_000
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.setRequestProperty("Accept", "application/json")
+            if (connection.responseCode != 200) return@runInterruptible null
+            val text = connection.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val buffer = CharArray(4096)
+                var size = 0
+                while (size < buffer.size) {
+                    val count = reader.read(buffer, size, buffer.size - size)
+                    if (count < 0) break
+                    size += count
+                }
+                String(buffer, 0, size)
+            }
+            if (currentVpn() != network) null else parseExitNetwork(text, ip)?.also { ExitNetworks.keep(ip, it) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+}
+
+/**
+ * Reads ipinfo's "ip", "org" ("AS2914 NTT America, Inc.") and "city". Null when the answer is for
+ * another address than [ip], is not JSON, or says nothing worth showing.
+ */
+internal fun parseExitNetwork(response: String, ip: String): ExitNetwork? {
+    val json = runCatching { org.json.JSONObject(response) }.getOrNull() ?: return null
+    if (json.optString("ip").trim() != ip) return null
+    fun clean(value: String, most: Int) = value.filter { !it.isISOControl() }.trim().take(most).ifBlank { null }
+    val org = clean(json.optString("org"), 96)
+    val asn = org?.substringBefore(' ')?.takeIf { it.length in 3..12 && it.startsWith("AS") && it.drop(2).all(Char::isDigit) }
+    val operator = if (asn != null) org?.substringAfter(' ', "")?.trim()?.ifBlank { null } else org
+    val city = clean(json.optString("city"), 48)
+    return if (asn == null && operator == null && city == null) null else ExitNetwork(asn, operator, city)
 }
 
 /** Reads "ip=" and "loc=" from a Cloudflare trace; anything unexpected has no display value. */

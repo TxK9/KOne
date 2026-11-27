@@ -118,7 +118,7 @@ fun Theme(
     var currentBackdrop by remember { mutableStateOf<ReadyBackdrop?>(null) }
     var leavingBackdrop by remember { mutableStateOf<ReadyBackdrop?>(null) }
     // The living city wears light ink at night and dark ink by day (CityInk), from its first frame.
-    val cityLight = !cityWallpaper || CityInk.light(context, CityWallpapers.selected)
+    val cityLight = !cityWallpaper || CityInk.light(context, CityWallpapers.shown)
     val initialTheme = if (cityWallpaper) WallpaperTheme(cityLight) else WallpaperCatalog.initialThemeFor(backdropRes)
     var settledTheme by remember { mutableStateOf(initialTheme) }
     var displayedTheme by remember { mutableStateOf(initialTheme) }

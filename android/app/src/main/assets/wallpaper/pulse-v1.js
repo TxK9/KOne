@@ -111,6 +111,8 @@
     let daylight = 1, craft = [], nextAir = 0, nextHeli = 0;
     // Connecting sends one sweep of light along the skyline; while connected the city glows a little warmer.
     let connected = false, lift = 0, liftTime = 0, sweepAt = null;
+    // A routing change sends a lighter sweep: left to right towards Global, back again towards Rule.
+    let sweepReverse = false, sweepGain = 1;
 
     const zone = scene?.cityZone || 'UTC';
     const localDate = () => {
@@ -257,8 +259,9 @@
       const t = (seconds - sweepAt) / 2.2;
       if (t < 0 || t > 1) { if (t > 1) sweepAt = null; return; }
       const [r, g, b] = profile.glow;
-      const x = (-.2 + t * 1.4) * width, [, hy] = at(0, horizon), band = width * .22;
-      const strength = (.2 + .35 * night) * Math.sin(t * Math.PI);
+      const travel = sweepReverse ? 1.2 - t * 1.4 : -.2 + t * 1.4;
+      const x = travel * width, [, hy] = at(0, horizon), band = width * .22;
+      const strength = (.2 + .35 * night) * Math.sin(t * Math.PI) * sweepGain;
       const grad = ctx.createRadialGradient(x, hy, 0, x, hy, band);
       grad.addColorStop(0, `rgba(${r},${g},${b},${strength})`);
       grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
@@ -331,8 +334,16 @@
           if (shouldRun()) advanceClock(performance.now());
           advanceLift();
         }
-        if (next && !connected) sweepAt = seconds;
+        if (next && !connected) { sweepAt = seconds; sweepReverse = false; sweepGain = 1; }
         connected = next; if (!raf) { lift = next ? 1 : 0; render(); }
+      },
+      sweep(value) {
+        if (destroyed) return;
+        if (shouldRun()) advanceClock(performance.now());
+        sweepReverse = Boolean(value?.reverse);
+        sweepGain = clamp(finite(value?.gain) ? value.gain : .7);
+        sweepAt = seconds;
+        if (!raf) render();
       },
       destroy() {
         if (destroyed) return; destroyed = true; if (raf) cancelAnimationFrame(raf); raf = 0;

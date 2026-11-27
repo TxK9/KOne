@@ -52,6 +52,17 @@ internal fun rememberExitIp(profileId: Long, status: Status, routeMode: String, 
                     val info = detectWithRetry { detector.detect(network) }
                     state.value = ExitIpUi(info)
                     if (info == null) Log.i("KnineExitIp", "IP hidden: no verified response")
+                    // Then the exit's network and city, for the connection card; the address shows meanwhile.
+                    if (info != null) {
+                        val described = try {
+                            detectWithRetry { detector.describe(network, info.ip) }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (described != null) state.value = ExitIpUi(info.copy(asn = described.asn, operator = described.operator, city = described.city))
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {

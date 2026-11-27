@@ -2,4 +2,24 @@
 <resources>
     <string name="kone_home_tap_to_connect">点击连接</string>
     <string name="kone_tab_home">首页</string>
+    <string name="kone_places_elsewhere">其他</string>
+    <string name="kone_places_fastest">最快</string>
+    <string name="kone_places_search">搜索 %1$d 个节点</string>
+    <string name="kone_places_more">节点选项</string>
+    <string name="kone_places_clear">清除搜索</string>
+    <plurals name="kone_places_nodes">
+        <item quantity="other">%1$d 个节点</item>
+    </plurals>
+    <string name="kone_places_search_open">搜索节点</string>
+    <string name="kone_card_exit">出口</string>
+    <string name="kone_card_unknown">定位中</string>
+    <string name="kone_card_ip">IP</string>
+    <string name="kone_card_reveal">显示地址</string>
+    <string name="kone_card_copied">已复制地址</string>
+    <string name="kone_card_network">网络</string>
+    <string name="kone_card_node">节点</string>
+    <string name="kone_card_time">时长</string>
+    <string name="kone_card_speed">速度</string>
+    <string name="kone_card_home">回家</string>
+    <string name="kone_card_open">打开</string>
 </resources>

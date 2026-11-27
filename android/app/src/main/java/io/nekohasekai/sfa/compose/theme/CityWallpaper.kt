@@ -48,7 +48,7 @@ internal const val CITY_WALLPAPER_VEIL_ALPHA = 0.66f
 /** The veil every page shares: the city shows nearly as painted, with shade only where text sits. */
 internal const val CITY_WALLPAPER_LIVELY_VEIL = 0.1f
 
-internal data class CityWallpaperChoice(val id: String, val city: String, val country: String, val title: String, val zone: String = "UTC")
+internal data class CityWallpaperChoice(val id: String, val city: String, val country: String, val title: String, val zone: String = "UTC", val code: String = "")
 
 internal object CityWallpapers {
     private var cached: List<CityWallpaperChoice>? = null
@@ -56,7 +56,7 @@ internal object CityWallpapers {
         val items = JSONArray(context.assets.open("wallpaper/catalog.json").bufferedReader().use { it.readText() })
         (0 until items.length()).map { index ->
             val item = items.getJSONObject(index)
-            CityWallpaperChoice(item.getString("id"), item.getString("cityLabel"), item.getString("countryLabel"), item.getString("title"), item.optString("cityZone", "UTC"))
+            CityWallpaperChoice(item.getString("id"), item.getString("cityLabel"), item.getString("countryLabel"), item.getString("title"), item.optString("cityZone", "UTC"), item.optString("country").uppercase())
         }
     }.getOrDefault(emptyList()).also { cached = it }
 
@@ -64,8 +64,45 @@ internal object CityWallpapers {
     var selected by mutableStateOf(Settings.knineCityWallpaper)
         private set
 
+    /**
+     * A city shown for a while in place of [selected]: the country being looked at in the node
+     * sheet ([sceneFor]). Null otherwise.
+     */
+    var preview by mutableStateOf<String?>(null)
+
+    /** The city on screen: the previewed one while there is one, otherwise the one whose turn it is. */
+    val shown: String get() = preview ?: selected
+
+    /** The city to show for a country ([code], ISO alpha-2): the first in the showcase, else any of its own. */
+    fun sceneFor(context: Context, code: String?): String? {
+        val wanted = code?.uppercase()?.takeIf { it.isNotBlank() } ?: return null
+        val own = choices(context).filter { it.code == wanted }.map { it.id }
+        return CityShowcase.order().firstOrNull { it in own } ?: own.firstOrNull()
+    }
+
+    /** Keeps the previewed city as the one shown, as if its turn had come; the turns go on from it. */
+    fun settle(now: Long = System.currentTimeMillis()) {
+        val id = preview ?: return
+        Settings.knineCityWallpaper = id
+        Settings.knineCityWallpaperChangedAt = now
+        selected = id
+        preview = null
+    }
+
     /** True while the dashboard shows: the city comes up bright there and steps back behind reading pages. */
     var lively by mutableStateOf(false)
+
+    /** Rises with each change of routing mode; the city answers with a lighter sweep ([sweepBack] reverses it). */
+    var sweeps by mutableStateOf(0)
+        private set
+    var sweepBack = false
+        private set
+
+    /** A sweep of light along the skyline: towards Global left to right, back towards Rule. */
+    fun sweep(back: Boolean) {
+        sweepBack = back
+        sweeps += 1
+    }
 
     /** True while KOne is connected: the city answers the connection with a sweep of light. */
     var connected by mutableStateOf(false)
@@ -175,7 +212,7 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
     }
     // The city's own clock and weather; motion follows the system's animation setting alone.
     val url = Uri.Builder().scheme("https").authority("appassets.androidplatform.net").path("/wallpaper/index.html")
-        .appendQueryParameter("scene", CityWallpapers.selected)
+        .appendQueryParameter("scene", CityWallpapers.shown)
         .appendQueryParameter("motion", if (systemMotion) "on" else "off").build().toString()
     val web = remember(context) {
         runCatching {
@@ -207,8 +244,8 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
     }
     if (web == null) {
         // A disabled or unavailable system WebView must not prevent the VPN from opening.
-        val bitmap by produceState<android.graphics.Bitmap?>(null, CityWallpapers.selected) {
-            val id = CityWallpapers.selected.takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: "original"
+        val bitmap by produceState<android.graphics.Bitmap?>(null, CityWallpapers.shown) {
+            val id = CityWallpapers.shown.takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: "original"
             value = withContext(Dispatchers.IO) {
                 runCatching { context.assets.open("wallpaper/images/$id-day.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
             }
@@ -220,6 +257,12 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
     LaunchedEffect(web, CityWallpapers.connected) {
         web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.connected && window.KOneWallpaper.connected(${CityWallpapers.connected})", null)
     }
+    // A routing change: one lighter sweep, never replayed when the page reloads.
+    LaunchedEffect(web, CityWallpapers.sweeps) {
+        if (CityWallpapers.sweeps > 0) {
+            web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.sweep && window.KOneWallpaper.sweep(${CityWallpapers.sweepBack})", null)
+        }
+    }
     LaunchedEffect(web, resumed) {
         if (resumed) web.onResume()
         web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($resumed)", null)
@@ -228,7 +271,7 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
     // How far day has come in the scene, so the shade over it knows how bright it is (CityLight).
     LaunchedEffect(web, url, resumed) {
         if (!resumed) return@LaunchedEffect
-        val scene = CityWallpapers.selected
+        val scene = CityWallpapers.shown
         while (true) {
             web.evaluateJavascript(CityLight.QUERY) { CityLight.read(scene, it) }
             delay(if (CityLight.shown?.scene == scene) 60_000L else 2_000L)

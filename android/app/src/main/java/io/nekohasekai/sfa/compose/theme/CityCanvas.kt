@@ -389,7 +389,7 @@ internal fun CityCanvas(state: CityCanvasState, overlay: WallpaperOverlayState, 
     val tone by androidx.compose.animation.animateColorAsState(Color(cityTone(lightInk)), tween(600, easing = FastOutSlowInEasing), label = "cityTone")
     val lively by animateFloatAsState(if (CityWallpapers.lively) 1f else 0f, tween(700, easing = FastOutSlowInEasing), label = "cityVeil")
     val focus by animateFloatAsState(if (overlay.windows.intValue > 0) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "cityFocus")
-    val scene = CityWallpapers.selected
+    val scene = CityWallpapers.shown
     // Day in twentieths: a slow dusk remeasures the scene every few minutes, not at every reading.
     val daylight = CityLight.shown?.takeIf { it.scene == scene }?.let { (it.daylight * 20f).roundToInt() / 20f }
     val shade by produceState<CityShade?>(null, scene, daylight, lightInk) {

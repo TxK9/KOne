@@ -55,9 +55,14 @@
     linked = Boolean(value);
     for (const layer of layers) layer.setConnected?.(linked);
   }
+  // A change of routing mode: a lighter sweep, reversed when going back to Rule.
+  function sweep(reverse) {
+    for (const layer of layers) layer.sweep?.({reverse: Boolean(reverse), gain: .7});
+  }
   window.KOneWallpaper = {
     active,
     connected,
+    sweep,
     get state() { return {ready, error, scene: scene?.id, running, time:clock(), layers:layers.map(layer => layer.state)}; },
   };
   document.addEventListener('visibilitychange', syncActivity);

@@ -253,6 +253,7 @@ internal fun KnineDashboard(
     fun closeShelf() {
         shelfOpen = false
         editing = null
+        io.nekohasekai.sfa.compose.theme.CityWallpapers.preview = null
     }
     fun setCollapsed(value: Boolean) {
         closeShelf()
@@ -347,6 +348,8 @@ internal fun KnineDashboard(
     // Picked from the folded line, the list sinks back once the check has shown.
     fun pick(profileId: Long) {
         actions.select(profileId)
+        // Picked from a place, the city it showed stays: KOne opens where the node is.
+        io.nekohasekai.sfa.compose.theme.CityWallpapers.settle()
         if (shelfOpen) {
             scope.launch {
                 delay(320)
@@ -433,27 +436,42 @@ internal fun KnineDashboard(
                     selectedMode = uiState.selectedClashMode,
                     onMode = { mode -> if (mode != uiState.selectedClashMode) actions.selectMode(mode) },
                 ) {
-                    NodeDeck(
-                        groups = groups,
-                        pagerState = pagerState,
-                        selectedId = selectedId,
-                        clear = true,
-                        editing = editing,
-                        onEditingChange = { editing = it },
-                        floating = true,
-                        onSelect = ::pick,
-                        onEdit = ::edit,
-                        onDelete = { id ->
-                            profiles.firstOrNull { it.id == id }?.let { profile ->
-                                if (id == selectedId && serviceStatus != Status.Stopped) {
-                                    android.widget.Toast.makeText(context, context.getString(R.string.kone_node_disconnect_first), android.widget.Toast.LENGTH_SHORT).show()
-                                } else actions.delete(profile)
-                            }
-                        },
-                        onOpenDial = { dialAnchor = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        onImport = if (profiles.isEmpty()) ({ at -> importFrom = at; actions.import() }) else null,
-                    )
+                    if (profiles.size >= PLACES_FROM) {
+                        // A long list goes by place, and the city behind follows the place in view.
+                        PlaceDeck(
+                            profiles = profiles,
+                            selectedId = selectedId,
+                            onSelect = ::pick,
+                            onEdit = ::edit,
+                            onFocus = { code ->
+                                if (shelfOpen) io.nekohasekai.sfa.compose.theme.CityWallpapers.preview =
+                                    io.nekohasekai.sfa.compose.theme.CityWallpapers.sceneFor(context, code)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    } else {
+                        NodeDeck(
+                            groups = groups,
+                            pagerState = pagerState,
+                            selectedId = selectedId,
+                            clear = true,
+                            editing = editing,
+                            onEditingChange = { editing = it },
+                            floating = true,
+                            onSelect = ::pick,
+                            onEdit = ::edit,
+                            onDelete = { id ->
+                                profiles.firstOrNull { it.id == id }?.let { profile ->
+                                    if (id == selectedId && serviceStatus != Status.Stopped) {
+                                        android.widget.Toast.makeText(context, context.getString(R.string.kone_node_disconnect_first), android.widget.Toast.LENGTH_SHORT).show()
+                                    } else actions.delete(profile)
+                                }
+                            },
+                            onOpenDial = { dialAnchor = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            onImport = if (profiles.isEmpty()) ({ at -> importFrom = at; actions.import() }) else null,
+                        )
+                    }
                 }
             }
 
