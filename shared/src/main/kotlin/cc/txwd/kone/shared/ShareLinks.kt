@@ -46,15 +46,41 @@ object ShareLinks {
         return runCatching { links(base64(block)) }.getOrDefault(emptyList())
     }
 
-    private fun links(text: String): List<String> = text.lineSequence().map { it.trim() }.filter(::isShareLink).distinct().toList()
+    private fun links(text: String): List<String> = text.lineSequence().map(::unwrap).filter(::isShareLink).distinct().toList()
 
     fun isShareLink(text: String): Boolean {
-        val scheme = text.trim().substringBefore("://", "")
+        val scheme = unwrap(text).substringBefore("://", "")
         return scheme.isNotEmpty() && scheme.lowercase() in schemes
     }
 
+    private const val SHADOWROCKET_ADD = "shadowrocket://add/"
+
+    /**
+     * [text] trimmed, and opened when Shadowrocket wrapped it for its own scanner
+     * ("shadowrocket://add/vmess://…", sometimes percent-encoded).
+     */
+    internal fun unwrap(text: String): String {
+        val trimmed = text.trim()
+        if (!trimmed.startsWith(SHADOWROCKET_ADD, ignoreCase = true)) return trimmed
+        val inner = trimmed.substring(SHADOWROCKET_ADD.length).trim()
+        return if ("://" in inner) inner else runCatching { URLDecoder.decode(inner, "UTF-8").trim() }.getOrDefault(inner)
+    }
+
+    /**
+     * The subscription address in [text] when it is shared the way Shadowrocket shares one:
+     * "sub://" and the address in base64, alone or wrapped as "shadowrocket://add/sub://…".
+     * Null for anything else, including a plain https address, which callers already read.
+     */
+    fun subscription(text: String): String? {
+        val inner = unwrap(text)
+        if (!inner.startsWith("sub://", ignoreCase = true)) return null
+        val address = runCatching { base64(inner.substring(6).substringBefore('#')).trim() }.getOrNull() ?: return null
+        val web = address.startsWith("https://", ignoreCase = true) || address.startsWith("http://", ignoreCase = true)
+        return address.takeIf { web && it.length <= 2048 && it.none { c -> c.isWhitespace() || c.isISOControl() } }
+    }
+
     fun parse(link: String): SharedNode {
-        val text = link.trim()
+        val text = unwrap(link)
         return when (text.substringBefore("://", "").lowercase()) {
             "vless" -> vless(text)
             "vmess" -> vmess(text)
@@ -68,6 +94,7 @@ object ShareLinks {
     }
 
     private fun vless(link: String): SharedNode {
+        rocket(link, "vless")?.let { return it }
         val parts = split(link)
         val host = server(parts)
         val security = parts.query["security"]?.trim()?.lowercase().orEmpty()
@@ -83,14 +110,11 @@ object ShareLinks {
         return SharedNode(node, parts.name)
     }
 
-    /** The v2rayN form: base64 of a JSON object. */
+    /** The v2rayN form (base64 of a JSON object), or Shadowrocket's ([rocket]). */
     private fun vmess(link: String): SharedNode {
         val body = link.substringAfter("://").substringBefore('#')
-        val json = try {
-            JSONObject(base64(body))
-        } catch (_: Exception) {
-            fail("Invalid VMess link format")
-        }
+        val json = runCatching { JSONObject(base64(body)) }.getOrNull()
+            ?: return rocket(link, "vmess") ?: fail("Invalid VMess link format")
         fun field(key: String) = json.opt(key)?.toString()?.trim().orEmpty()
         val host = field("add").ifEmpty { fail(NO_SERVER) }
         val node = node("vmess", host, port(field("port").ifEmpty { null }, null))
@@ -117,6 +141,87 @@ object ShareLinks {
         }
         transport(query)?.let { node.put("transport", it) }
         return SharedNode(node, tidy(field("ps")) ?: nameOf(link.substringAfter('#', "")))
+    }
+
+    /**
+     * Shadowrocket's own form of VMess and VLESS: "method:uuid@host:port" in base64, its settings
+     * after it as parameters (remarks, obfs, obfsParam, path, tls, peer, allowInsecure, alterId,
+     * xtls, pbk, sid). Null when [link] is not written that way, so the usual forms are read as before.
+     */
+    private fun rocket(link: String, type: String): SharedNode? {
+        val rest = link.substringAfter("://")
+        val head = rest.substringBefore('#').substringBefore('?')
+        if ('@' in head || head.isBlank()) return null
+        val plain = runCatching { base64(head) }.getOrNull() ?: return null
+        val at = plain.lastIndexOf('@').takeIf { it > 0 } ?: return null
+        val credentials = plain.substring(0, at)
+        val address = plain.substring(at + 1).trim()
+        val host: String
+        val portText: String?
+        if (address.startsWith("[")) {
+            val end = address.indexOf(']').takeIf { it > 0 } ?: fail(BAD_FORMAT)
+            host = address.substring(1, end)
+            portText = address.substring(end + 1).removePrefix(":").ifEmpty { null }
+        } else {
+            host = address.substringBeforeLast(':')
+            portText = address.substringAfterLast(':', "").ifEmpty { null }
+        }
+        val query = query(rest.substringBefore('#').substringAfter('?', ""))
+        val node = node(type, host.trim().ifEmpty { fail(NO_SERVER) }, port(portText, 443))
+            .put("uuid", uuid(credentials.substringAfter(':', credentials)))
+        if (type == "vmess") {
+            val cipher = if (':' in credentials) credentials.substringBefore(':').trim().lowercase() else ""
+            node.put("security", cipher.ifEmpty { "auto" })
+            query["alterId"]?.trim()?.toIntOrNull()?.takeIf { it > 0 }?.let { node.put("alter_id", it) }
+        }
+        // obfsParam is a host name, or a small JSON object of headers such as {"Host":"cdn.example"}.
+        val obfsParam = query["obfsParam"]?.trim().orEmpty()
+        val wsHost = if (obfsParam.startsWith("{")) {
+            runCatching { JSONObject(obfsParam).let { it.optString("Host").ifEmpty { it.optString("host") } } }.getOrDefault("")
+        } else obfsParam
+        val path = query["path"].orEmpty()
+        val network = when (query["obfs"]?.trim()?.lowercase().orEmpty()) {
+            "", "none" -> ""
+            "websocket", "ws" -> "ws"
+            "grpc" -> "grpc"
+            "h2" -> "http"
+            "http" -> fail("sing-box does not support this TCP camouflage.")
+            else -> fail(TRANSPORT)
+        }
+        val settings = mapOf(
+            "type" to network,
+            "host" to wsHost,
+            "path" to path,
+            "serviceName" to (query["serviceName"] ?: path.removePrefix("/")),
+            "peer" to query["peer"].orEmpty(),
+            "sni" to query["sni"].orEmpty(),
+            "alpn" to query["alpn"].orEmpty(),
+            "fp" to query["fp"].orEmpty(),
+            "allowInsecure" to (query["allowInsecure"] ?: query["insecure"]).orEmpty(),
+            "pbk" to query["pbk"].orEmpty(),
+            "sid" to query["sid"].orEmpty(),
+        ).filterValues { it.isNotEmpty() }
+        val security = when {
+            settings.containsKey("pbk") -> "reality"
+            query.flag("tls") -> "tls"
+            else -> ""
+        }
+        if (type == "vless") {
+            if (security.isEmpty()) fail("VLESS links require TLS or Reality encryption.")
+            val flow = query["flow"]?.trim()?.ifEmpty { null } ?: when (query["xtls"]?.trim()) {
+                null, "", "0" -> null
+                "2" -> "xtls-rprx-vision"
+                else -> fail("Unsupported VLESS flow")
+            }
+            flow?.let {
+                if (it != "xtls-rprx-vision") fail("Unsupported VLESS flow")
+                node.put("flow", it)
+            }
+        }
+        if (security.isNotEmpty()) node.put("tls", tls(settings, node.getString("server"), security, fingerprintByDefault = type == "vless"))
+        transport(settings)?.let { node.put("transport", it) }
+        val name = query["remarks"]?.let { tidy(it) } ?: nameOf(rest.substringAfter('#', ""))
+        return SharedNode(node, name)
     }
 
     private fun trojan(link: String): SharedNode {

@@ -577,8 +577,9 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(result = QRScanResult.RemoteProfile(uri)) }
                 return true
             }
-            // A subscription's link, or another client's import link holding one (clash://install-config?url=…).
-            SubscriptionContent.linkOf(normalized)?.let { link ->
+            // A subscription's link, or another client's import link holding one (clash://install-config?url=…,
+            // Shadowrocket's sub://… and shadowrocket://add/sub://…).
+            (ShareLinks.subscription(normalized) ?: SubscriptionContent.linkOf(normalized))?.let { link ->
                 _uiState.update { it.copy(result = QRScanResult.SubscriptionLink(link)) }
                 return true
             }

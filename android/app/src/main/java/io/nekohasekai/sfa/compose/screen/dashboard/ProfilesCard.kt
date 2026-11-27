@@ -293,7 +293,8 @@ fun ProfilesCard(
         val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
         val links = ShareLinks.findAll(text)
         val remote = text.lineSequence().map { it.trim() }.firstOrNull { it.startsWith("sing-box://import-remote-profile", ignoreCase = true) }
-        val subscription = text.lineSequence().firstNotNullOfOrNull { SubscriptionContent.linkOf(it) }
+        // Shadowrocket shares a subscription as "sub://" and its address in base64.
+        val subscription = text.lineSequence().firstNotNullOfOrNull { ShareLinks.subscription(it) ?: SubscriptionContent.linkOf(it) }
         when {
             links.isNotEmpty() -> importNodeLinks(links)
             ClashProxies.looksLikeClash(text) -> importClash(text)

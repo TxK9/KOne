@@ -169,4 +169,81 @@ class ShareLinksTest {
             secrets.forEach { assertFalse(failure!!.message!!.contains(it)) }
         }
     }
+
+    // Shadowrocket: its own VMess/VLESS form, its scanner wrapper and its subscription codes.
+
+    @Test
+    fun shadowrocketVmessOverWebSocketAndTls() {
+        val link = "vmess://" + base64("auto:$id@sr.invalid:443") +
+            "?remarks=${encoded("东京 01")}&obfsParam=cdn.invalid&path=/ws&obfs=websocket&tls=1&peer=cdn.invalid&alterId=0"
+        val shared = ShareLinks.parse(link)
+        val node = shared.outbound
+        assertEquals("东京 01", shared.name)
+        assertEquals("vmess", node.getString("type"))
+        assertEquals("sr.invalid", node.getString("server"))
+        assertEquals(443, node.getInt("server_port"))
+        assertEquals(id, node.getString("uuid"))
+        assertEquals("auto", node.getString("security"))
+        assertFalse(node.has("alter_id"))
+        assertEquals("cdn.invalid", node.getJSONObject("tls").getString("server_name"))
+        val transport = node.getJSONObject("transport")
+        assertEquals("ws", transport.getString("type"))
+        assertEquals("/ws", transport.getString("path"))
+        assertEquals("cdn.invalid", transport.getJSONObject("headers").getString("Host"))
+    }
+
+    @Test
+    fun shadowrocketVmessReadsJsonHeadersAndPlainTcp() {
+        val headers = encoded("""{"Host":"h.invalid"}""")
+        val ws = ShareLinks.parse("vmess://" + base64("aes-128-gcm:$id@sr.invalid:8080") + "?obfs=websocket&obfsParam=$headers&path=/p").outbound
+        assertEquals("aes-128-gcm", ws.getString("security"))
+        assertEquals("h.invalid", ws.getJSONObject("transport").getJSONObject("headers").getString("Host"))
+        assertFalse(ws.has("tls"))
+        val tcp = ShareLinks.parse("vmess://" + base64("auto:$id@sr.invalid:10086") + "?remarks=T").outbound
+        assertFalse(tcp.has("transport"))
+        assertEquals(10086, tcp.getInt("server_port"))
+    }
+
+    @Test
+    fun shadowrocketVlessVisionAndReality() {
+        val vision = ShareLinks.parse("vless://" + base64("auto:$id@v.invalid:443") + "?remarks=V&tls=1&peer=s.invalid&xtls=2").outbound
+        assertEquals("xtls-rprx-vision", vision.getString("flow"))
+        assertEquals("s.invalid", vision.getJSONObject("tls").getString("server_name"))
+        val reality = ShareLinks.parse("vless://" + base64("auto:$id@r.invalid:443") + "?tls=1&peer=www.example.com&xtls=2&pbk=$realityKey&sid=ab").outbound
+        val tls = reality.getJSONObject("tls")
+        assertEquals(realityKey, tls.getJSONObject("reality").getString("public_key"))
+        assertEquals("ab", tls.getJSONObject("reality").getString("short_id"))
+        assertEquals("www.example.com", tls.getString("server_name"))
+    }
+
+    @Test
+    fun shadowrocketFormsThatSingBoxCannotCarryAreRefused() {
+        listOf(
+            "vmess://" + base64("auto:$id@sr.invalid:80") + "?obfs=http&obfsParam=topsecret",
+            "vless://" + base64("auto:$id@sr.invalid:443") + "?remarks=topsecret",
+            "vless://" + base64("auto:$id@sr.invalid:443") + "?tls=1&xtls=1",
+        ).forEach { link ->
+            val failure = runCatching { ShareLinks.parse(link) }.exceptionOrNull()
+            assertTrue(failure is ShareLinkException)
+            assertFalse(failure!!.message!!.contains("topsecret"))
+        }
+    }
+
+    @Test
+    fun shadowrocketScannerWrapperIsOpened() {
+        val inner = "trojan://pw@t.invalid:443?peer=t.invalid#T"
+        assertEquals(listOf(inner), ShareLinks.findAll("shadowrocket://add/$inner"))
+        assertTrue(ShareLinks.isShareLink("shadowrocket://add/$inner"))
+        assertEquals("t.invalid", ShareLinks.parse("shadowrocket://add/${encoded(inner)}").outbound.getString("server"))
+    }
+
+    @Test
+    fun shadowrocketSubscriptionCodesGiveTheirAddress() {
+        val address = "https://sub.invalid/api/v1/client?token=abc"
+        assertEquals(address, ShareLinks.subscription("sub://${base64(address)}#Home"))
+        assertEquals(address, ShareLinks.subscription("shadowrocket://add/sub://${base64Url(address)}"))
+        assertNull(ShareLinks.subscription(address))
+        assertNull(ShareLinks.subscription("sub://${base64("not an address")}"))
+        assertNull(ShareLinks.subscription("trojan://pw@t.invalid:443"))
+    }
 }
