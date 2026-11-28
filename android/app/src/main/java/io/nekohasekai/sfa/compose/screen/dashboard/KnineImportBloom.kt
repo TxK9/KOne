@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
@@ -68,6 +69,8 @@ class KnineImportActions(
     val scan: () -> Unit,
     val file: () -> Unit,
     val manual: () -> Unit,
+    /** Debug builds only: imports [DebugSampleNodes] for trying the node sheet on an emulator. */
+    val samples: (() -> Unit)? = null,
 )
 
 private class BloomItem(val icon: ImageVector, val label: String, val lead: Boolean, val action: () -> Unit)
@@ -115,11 +118,12 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
     }
     BackHandler { close() }
 
-    val items = listOf(
+    val items = listOfNotNull(
         BloomItem(Icons.Default.ContentPaste, "Clipboard", clipboardHasText, actions.clipboard),
         BloomItem(Icons.Default.QrCodeScanner, "Scan QR code", false, actions.scan),
         BloomItem(Icons.Outlined.Description, "File", false, actions.file),
         BloomItem(Icons.Outlined.Edit, "Manual", false, actions.manual),
+        actions.samples?.let { BloomItem(Icons.Default.Science, "Sample nodes", false, it) },
     )
     val halo = TextStyle(shadow = Shadow(surface.copy(alpha = 0.95f), Offset.Zero, with(density) { 12.dp.toPx() }))
     val screenHeight = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }

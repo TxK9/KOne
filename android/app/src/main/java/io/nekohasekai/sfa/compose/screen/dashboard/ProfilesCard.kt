@@ -321,6 +321,8 @@ fun ProfilesCard(
                 scan = { showQRScanSheet = true },
                 file = { importFromFileLauncher.launch("*/*") },
                 manual = { onOpenNewProfile(NewProfileArgs()) },
+                // Debug builds only: sample nodes at documentation addresses, for trying the sheets.
+                samples = if (io.nekohasekai.sfa.BuildConfig.DEBUG) ({ importNodeLinks(DebugSampleNodes.links()) }) else null,
             ),
         )
     } else {

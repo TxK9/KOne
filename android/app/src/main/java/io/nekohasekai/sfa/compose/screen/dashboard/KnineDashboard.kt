@@ -469,8 +469,12 @@ internal fun KnineDashboard(
                             onSelect = ::pick,
                             onEdit = ::edit,
                             onFocus = { code ->
-                                if (shelfOpen) io.nekohasekai.sfa.compose.theme.CityWallpapers.preview =
-                                    io.nekohasekai.sfa.compose.theme.CityWallpapers.sceneFor(context, code)
+                                if (shelfOpen) {
+                                    val walls = io.nekohasekai.sfa.compose.theme.CityWallpapers
+                                    val current = walls.choices(context).firstOrNull { it.id == walls.selected }?.code
+                                    // The country already on screen keeps its own city; another country brings one of its own.
+                                    walls.preview = if (code != null && code.equals(current, ignoreCase = true)) null else walls.sceneFor(context, code)
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                         )

@@ -1,13 +1,14 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,12 +16,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -47,9 +50,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,6 +72,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.BaselineShift
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import cc.txwd.kone.shared.Countries
@@ -78,29 +86,34 @@ import io.nekohasekai.sfa.database.Profile
 import kotlinx.coroutines.delay
 
 /*
- * Many nodes, chosen by place. A long list is gathered by the country each node's flag or name
- * says, and the sheet keeps one height whatever the count: a strip of places, fastest first, then
- * the chosen place's nodes, fastest first, in a list three and a half rows tall that scrolls
- * inside the sheet, so the city keeps the top of the screen. Under its place a node drops the
- * country from its name, so "美国 洛杉矶 01" reads "洛杉矶 01". Once the list is long a small
- * search button beside Fastest opens a field in the strip's place. Focusing a place lets the city
- * behind become that country's.
+ * Many nodes, chosen by place, set like the index of a guidebook. A long list is gathered by the
+ * country each node's flag or name says. Across the top runs an index of places in small
+ * capitals, fastest first, the one in view in full ink and underlined; under it the place in the
+ * serif, its count and its best time; then its nodes, numbered, between hairlines, fastest first,
+ * in a list three and a half rows tall that scrolls inside the sheet, so the city keeps the top
+ * of the screen. The node in use wears a dot of ink in place of its number. Under its place a
+ * node drops the country from its name, so "美国 洛杉矶 01" reads "洛杉矶 01". Once the list is
+ * long a search button beside Fastest opens a field in the index's place. Focusing a place lets
+ * the city behind become that country's.
  */
 
 /** From this many nodes the sheet gathers them by place instead of listing them. */
 internal const val PLACES_FROM = 13
 
-/** A place card's height. */
-private val PLACE_HEIGHT = 64.dp
-
-/** The place strip, for finding it in tests. */
+/** The place index, for finding it in tests. */
 internal const val PLACE_STRIP_TAG = "kone-places"
 
-/** From this many nodes a search card leads the places. */
+/** From this many nodes a search button joins the place's heading. */
 private const val SEARCH_FROM = 25
 
 /** The node list's height in rows: enough to choose from, never enough to cover the city. */
 private const val VISIBLE_ROWS = 3.5f
+
+/** One node's row in the index. */
+private val ROW_HEIGHT = 56.dp
+
+/** The number column at the left of every row, where the node in use wears its dot. */
+private val NUMBER_COLUMN = 36.dp
 
 internal data class NodePlace(val code: String?, val name: String, val nodes: List<Profile>, val best: NodeReading?)
 
@@ -132,6 +145,10 @@ internal fun shortName(name: String, code: String?): String {
     return bare.ifEmpty { name }
 }
 
+/** The index's small capitals: places, counts, numbers and figures. */
+private val indexCaps: TextStyle
+    @Composable get() = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium)
+
 /**
  * The node sheet's content for a long list: places, then the chosen place's nodes. [onFocus] is
  * told the focused country (ISO code, or null for nodes of no country) once the eye rests on it.
@@ -154,32 +171,31 @@ internal fun PlaceDeck(
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val place = places.firstOrNull { it.code == focus } ?: places.first()
-    // The city follows the eye only once it rests, so sweeping along the strip loads nothing.
+    // The city follows the eye only once it rests, so sweeping along the index loads nothing.
     LaunchedEffect(place.code) {
         delay(360)
         onFocus(place.code)
     }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier) {
         if (searching) {
             SearchField(query, profiles.size, onQuery = { query = it }, onClose = { searching = false; query = "" })
-        }
-        // Searching lists every node at once, fastest first, and narrows as the words come.
-        if (searching) {
+            Spacer(Modifier.height(8.dp))
+            // Searching lists every node at once, fastest first, and narrows as the words come.
             val words = query.trim()
             val found = profiles.filter { profile ->
                 profile.name.contains(words, ignoreCase = true) ||
                     Countries.byCode(FlagIcons.codeFor(profile.icon, profile.name))?.let { it.zh.contains(words) || it.en.contains(words, ignoreCase = true) } == true
             }.sortedBy { rank(NodeLatency[it.id]) }
             NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect, onEdit = onEdit)
-        } else if (!searching) {
-            PlaceStrip(places, place.code) { focus = it }
+        } else {
+            PlaceIndex(places, place.code) { focus = it }
             AnimatedContent(
                 targetState = place.code,
                 transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(140)) },
                 label = "place",
             ) { shownCode ->
                 val shown = places.firstOrNull { it.code == shownCode } ?: place
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column {
                     PlaceHeader(
                         shown,
                         onSearch = if (profiles.size >= SEARCH_FROM) ({ searching = true }) else null,
@@ -191,89 +207,98 @@ internal fun PlaceDeck(
     }
 }
 
-/** The places side by side, fastest first; the focused one filled. */
+/**
+ * The places as a line of words in small capitals, fastest first, each with its flag and its
+ * count raised beside it. The one in view is in full ink with a rule under it; the rest step back.
+ */
 @Composable
-private fun PlaceStrip(places: List<NodePlace>, focus: String?, onFocus: (String?) -> Unit) {
+private fun PlaceIndex(places: List<NodePlace>, focus: String?, onFocus: (String?) -> Unit) {
     val ink = LocalContentColor.current
+    val locale = LocalConfiguration.current.locales[0]
     val state = rememberLazyListState()
     val index = places.indexOfFirst { it.code == focus }.coerceAtLeast(0)
     LaunchedEffect(index) { state.animateScrollToItem((index - 1).coerceAtLeast(0)) }
-    LazyRow(state = state, modifier = Modifier.testTag(PLACE_STRIP_TAG), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+    // The index runs to both edges of the sheet, and its first word starts on the rows' left line.
+    LazyRow(
+        state = state,
+        modifier = Modifier.fillMaxWidth().testTag(PLACE_STRIP_TAG),
+        contentPadding = PaddingValues(horizontal = 0.dp),
+    ) {
         items(places, key = { it.code ?: "" }) { place ->
             val on = place.code == focus
-            val fill by animateColorAsState(ink.copy(alpha = if (on) 0.12f else 0.04f), tween(220), label = "placeFill")
-            val edge by animateColorAsState(ink.copy(alpha = if (on) 0.34f else 0.1f), tween(220), label = "placeEdge")
-            val shape = RoundedCornerShape(14.dp)
-            Column(
+            val shade by animateFloatAsState(if (on) 1f else 0.5f, tween(220), label = "placeShade")
+            val rule by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow), label = "placeRule")
+            Box(
                 Modifier
-                    .size(width = 96.dp, height = PLACE_HEIGHT)
-                    .clip(shape)
-                    .background(fill)
-                    .border(0.8.dp, edge, shape)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Tab) { onFocus(place.code) }
                     .semantics { selected = on }
-                    .padding(horizontal = 10.dp, vertical = 9.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(start = 4.dp, end = 14.dp)
+                    .graphicsLayer { alpha = shade },
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (place.code != null) FlagGlyph(place.code, size = 20.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.weight(1f))
-                    BText(
-                        place.best?.let { "${place.nodes.size} · ${it.label.removeSuffix(" ms")}" } ?: "${place.nodes.size}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        maxLines = 1,
-                        modifier = Modifier.graphicsLayer { alpha = 0.66f },
-                    )
+                Row(
+                    Modifier.drawBehind {
+                        // The rule grows out from the word's start, a little under its baseline.
+                        val y = size.height + 7.dp.toPx()
+                        drawRect(ink, topLeft = Offset(0f, y), size = Size(size.width * rule, 1.4.dp.toPx()))
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (place.code != null) FlagGlyph(place.code, size = 14.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Row {
+                        BText(place.name.uppercase(locale), style = indexCaps, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false)
+                        BText(
+                            " ${place.nodes.size}",
+                            style = indexCaps.copy(fontSize = 8.sp, letterSpacing = 0.4.sp, baselineShift = BaselineShift(0.7f)),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
                 }
-                FitText(place.name, MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), minSp = 10f)
             }
         }
     }
 }
 
-/** The focused place in the serif, its count, a way to search every node, and one tap for its fastest node. */
+/** The focused place in the serif with its count and best time, a way to search every node, and one tap for its fastest. */
 @Composable
 private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: () -> Unit) {
-    val ink = LocalContentColor.current
-    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The count keeps its whole width; a long country name steps down a little instead.
-            FitText(
-                place.name,
-                TextStyle(fontFamily = FontFamily.Serif, fontSize = 24.sp, lineHeight = 28.sp),
-                minSp = 17f,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+    val locale = LocalConfiguration.current.locales[0]
+    val count = pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size)
+    Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            FitText(place.name, TextStyle(fontFamily = FontFamily.Serif, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.4).sp), minSp = 22f)
             BText(
-                pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
-                style = MaterialTheme.typography.labelMedium,
+                (place.best?.let { "$count · ${it.label}" } ?: count).uppercase(locale),
+                style = indexCaps,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(bottom = 3.dp).graphicsLayer { alpha = 0.6f },
+                modifier = Modifier.graphicsLayer { alpha = 0.6f },
             )
         }
         if (onSearch != null) {
             Box(
-                Modifier.size(36.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onSearch),
+                Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onSearch),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.kone_places_search_open), modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Search, contentDescription = stringResource(R.string.kone_places_search_open), modifier = Modifier.size(19.dp))
             }
-            Spacer(Modifier.width(4.dp))
         }
         if (place.best != null) {
             Row(
                 Modifier
-                    .heightIn(min = 36.dp)
-                    .clip(CircleShape)
-                    .background(ink.copy(alpha = 0.08f))
+                    .heightIn(min = 44.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button, onClick = onFastest)
-                    .padding(start = 10.dp, end = 12.dp),
+                    .padding(start = 6.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(16.dp))
-                BText(stringResource(R.string.kone_places_fastest), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
+                BText(stringResource(R.string.kone_places_fastest).uppercase(locale), style = indexCaps, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
     }
@@ -283,7 +308,6 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
 @Composable
 private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit) {
     val state = rememberLazyListState()
-    val rowHeight = 52.dp
     val more = nodes.size > VISIBLE_ROWS
     LaunchedEffect(code) {
         val index = nodes.indexOfFirst { it.id == selectedId }
@@ -293,84 +317,142 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
         state = state,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = rowHeight * VISIBLE_ROWS)
+            // One height whatever the place holds, so the sheet never jumps between places.
+            .height(ROW_HEIGHT * VISIBLE_ROWS)
             .then(if (more) Modifier.fadeEdges(top = state.canScrollBackward, bottom = state.canScrollForward) else Modifier),
     ) {
-        itemsIndexed(nodes, key = { _, it -> it.id }) { _, node ->
-            NodeLine(node, node.id == selectedId, code, showFlags, rowHeight, { onSelect(node.id) }, { onEdit(node.id) })
+        itemsIndexed(nodes, key = { _, it -> it.id }) { index, node ->
+            NodeLine(index, node, node.id == selectedId, code, showFlags, last = index == nodes.lastIndex, { onSelect(node.id) }, { onEdit(node.id) })
         }
     }
 }
 
+/**
+ * One node in the index: its number, its name in the serif, its time, and its edit button, over a
+ * hairline. The node in use is in full ink and wears a dot of ink where its number was.
+ */
 @Composable
-private fun NodeLine(node: Profile, selected: Boolean, code: String?, showFlag: Boolean, height: androidx.compose.ui.unit.Dp, onSelect: () -> Unit, onEdit: () -> Unit) {
+private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?, showFlag: Boolean, last: Boolean, onSelect: () -> Unit, onEdit: () -> Unit) {
+    val ink = LocalContentColor.current
     val reading = NodeLatency[node.id]
     val flag = if (showFlag) FlagIcons.codeFor(node.icon, node.name) else null
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onSelect)
-            .semantics { this.selected = selected }
-            .padding(start = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (showFlag) {
-            Box(Modifier.width(30.dp)) { if (flag != null) FlagGlyph(flag, size = 18.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(18.dp)) }
-        }
-        FitText(
-            if (showFlag) node.name else shortName(node.name, code),
-            MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-            minSp = 12f,
-            modifier = Modifier.weight(1f),
-            measureAs = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-        )
-        Spacer(Modifier.width(8.dp))
-        if (reading != null) HealthLabel(reading, unit = false)
-        Box(Modifier.width(30.dp), contentAlignment = Alignment.Center) { AnimatedCheck(selected) }
-        Box(
-            Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEdit),
-            contentAlignment = Alignment.Center,
+    val mark by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow), label = "nodeMark")
+    val shade by animateFloatAsState(if (selected) 1f else 0.8f, tween(240), label = "nodeShade")
+    Box(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
+        Row(
+            Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(role = Role.Button, onClick = onSelect)
+                .semantics { this.selected = selected },
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.kone_places_more), modifier = Modifier.size(18.dp).graphicsLayer { alpha = 0.7f })
+            Box(Modifier.width(NUMBER_COLUMN).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
+                BText(
+                    "%02d".format(index + 1),
+                    style = indexCaps,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.graphicsLayer { alpha = 0.42f * (1f - mark.coerceIn(0f, 1f)) },
+                )
+                Box(
+                    Modifier
+                        .padding(start = 3.dp)
+                        .size(8.dp)
+                        .graphicsLayer {
+                            scaleX = mark
+                            scaleY = mark
+                        }
+                        .clip(CircleShape)
+                        .background(ink),
+                )
+            }
+            if (showFlag) {
+                Box(Modifier.width(26.dp)) {
+                    if (flag != null) FlagGlyph(flag, size = 16.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+            FitText(
+                if (showFlag) node.name else shortName(node.name, code),
+                TextStyle(fontFamily = FontFamily.Serif, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
+                minSp = 13f,
+                modifier = Modifier.weight(1f).graphicsLayer { alpha = shade },
+            )
+            Spacer(Modifier.width(8.dp))
+            if (reading != null) IndexTime(reading)
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onEdit),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.MoreHoriz, contentDescription = stringResource(R.string.kone_places_more), modifier = Modifier.size(18.dp).graphicsLayer { alpha = 0.5f })
+            }
+        }
+        if (!last) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = NUMBER_COLUMN)
+                    .fillMaxWidth()
+                    .height(0.6.dp)
+                    .background(ink.copy(alpha = 0.12f)),
+            )
         }
     }
 }
 
-/** A quiet search field in the sheet's own ink. */
+/**
+ * A node's time as a figure in the index's column: quiet in ink when it answers well, in the
+ * weather's colour when slow, and a dash in that colour when it does not answer.
+ */
+@Composable
+private fun IndexTime(reading: NodeReading) {
+    val ink = LocalContentColor.current
+    val good = !reading.failed && reading.health == NodeHealth.Good
+    Box(Modifier.widthIn(min = 36.dp), contentAlignment = Alignment.CenterEnd) {
+        BText(
+            if (reading.failed) "—" else reading.label.removeSuffix(" ms"),
+            style = indexCaps.copy(fontSize = 12.sp, letterSpacing = 0.6.sp),
+            color = if (good) ink else healthColor(reading.health, ink),
+            fontWeight = if (good) FontWeight.Medium else FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.graphicsLayer { alpha = if (good) 0.7f else 1f },
+        )
+    }
+}
+
+/** A search line in the sheet's own ink: no box, a hairline under the words. */
 @Composable
 private fun SearchField(query: String, total: Int, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val ink = LocalContentColor.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
-    val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .clip(shape)
-            .background(ink.copy(alpha = 0.06f))
-            .padding(horizontal = 12.dp),
+            .height(52.dp)
+            .drawBehind { drawRect(ink.copy(alpha = 0.3f), topLeft = Offset(0f, size.height - 0.8.dp.toPx()), size = Size(size.width, 0.8.dp.toPx())) }
+            .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp).graphicsLayer { alpha = 0.7f })
+        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(19.dp).graphicsLayer { alpha = 0.7f })
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            val style = TextStyle(fontFamily = FontFamily.Serif, fontSize = 19.sp, lineHeight = 24.sp)
             if (query.isEmpty()) {
-                BText(stringResource(R.string.kone_places_search, total), style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.55f })
+                BText(stringResource(R.string.kone_places_search, total), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.45f })
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQuery,
                 singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(color = ink),
+                textStyle = style.copy(color = ink),
                 cursorBrush = SolidColor(ink),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus),
             )
         }
-        Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.kone_places_clear), modifier = Modifier.size(16.dp))
+        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.kone_places_clear), modifier = Modifier.size(17.dp))
         }
     }
 }
