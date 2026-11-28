@@ -2,6 +2,8 @@
 <resources>
     <string name="kone_home_tap_to_connect">点击连接</string>
     <string name="kone_tab_home">首页</string>
+    <string name="kone_home_ready">就绪</string>
+    <string name="kone_card_details">连接详情</string>
     <string name="kone_places_elsewhere">其他</string>
     <string name="kone_places_fastest">最快</string>
     <string name="kone_places_search">搜索 %1$d 个节点</string>

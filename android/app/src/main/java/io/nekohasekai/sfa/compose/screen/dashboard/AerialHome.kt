@@ -134,8 +134,8 @@ internal fun CityLabel(city: String, country: String, time: String, modifier: Mo
     Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FitText(
             city,
-            TextStyle(fontFamily = FontFamily.Serif, fontSize = 40.sp, lineHeight = 44.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.4).sp),
-            minSp = 28f,
+            TextStyle(fontFamily = FontFamily.Serif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+            minSp = 32f,
             lines = 2,
         )
         BText(
@@ -154,7 +154,15 @@ internal fun CityLabel(city: String, country: String, time: String, modifier: Mo
  * halo breathes behind it. With the phone's animations off the arc and the breath stand still.
  */
 @Composable
-internal fun AerialConnect(status: Status, onStart: () -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+internal fun AerialConnect(
+    status: Status,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+    outer: Dp = 112.dp,
+    inner: Dp = 88.dp,
+    glyphSize: Dp = 28.dp,
+) {
     val ink = LocalContentColor.current
     val ok = okColor(ink)
     val tone = knineTone()
@@ -176,18 +184,18 @@ internal fun AerialConnect(status: Status, onStart: () -> Unit, onStop: () -> Un
     val transition = rememberInfiniteTransition(label = "connect")
     val sweep by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "sweep")
     val breath by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
-    Box(modifier.size(112.dp), contentAlignment = Alignment.Center) {
+    Box(modifier.size(outer), contentAlignment = Alignment.Center) {
         if (halo > 0f) {
-            Canvas(Modifier.size(112.dp)) {
+            Canvas(Modifier.size(outer)) {
                 val pulse = if (moving) 0.65f + 0.35f * breath else 1f
                 drawCircle(ok.copy(alpha = 0.13f * halo * pulse), radius = size.minDimension / 2f)
             }
         }
         Box(
             Modifier
-                .size(88.dp)
+                .size(inner)
                 .clip(CircleShape)
-                .background(tone.copy(alpha = 0.34f))
+                .background(tone.copy(alpha = 0.28f))
                 .border(ringWidth, ring, CircleShape)
                 .clickable(onClickLabel = label, role = Role.Button) {
                     when (status) {
@@ -200,7 +208,7 @@ internal fun AerialConnect(status: Status, onStart: () -> Unit, onStop: () -> Un
             contentAlignment = Alignment.Center,
         ) {
             if (busy) {
-                Canvas(Modifier.size(88.dp)) {
+                Canvas(Modifier.size(inner)) {
                     val stroke = 2.dp.toPx()
                     drawArc(
                         color = ink,
@@ -213,7 +221,7 @@ internal fun AerialConnect(status: Status, onStart: () -> Unit, onStop: () -> Un
                     )
                 }
             }
-            Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = glyph, modifier = Modifier.size(28.dp))
+            Icon(Icons.Default.PowerSettingsNew, contentDescription = null, tint = glyph, modifier = Modifier.size(glyphSize))
         }
     }
 }

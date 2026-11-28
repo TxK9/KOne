@@ -3,6 +3,8 @@
     <!-- The city-first home page (AerialHome.kt). -->
     <string name="kone_home_tap_to_connect">Tap to connect</string>
     <string name="kone_tab_home">Home</string>
+    <string name="kone_home_ready">Ready</string>
+    <string name="kone_card_details">Connection details</string>
     <string name="kone_places_elsewhere">Elsewhere</string>
     <string name="kone_places_fastest">Fastest</string>
     <string name="kone_places_search">Search %1$d nodes</string>

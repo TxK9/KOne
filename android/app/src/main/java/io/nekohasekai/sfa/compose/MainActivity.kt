@@ -1337,25 +1337,44 @@ class MainActivity :
                             ) {
                                 bottomNavigationScreens.forEach { screen ->
                                     NavigationBarItem(
-                                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color.Transparent),
+                                        // One ink for every tab; the page you are on is marked by weight and its dot.
+                                        colors = NavigationBarItemDefaults.colors(
+                                            indicatorColor = Color.Transparent,
+                                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                            unselectedIconColor = MaterialTheme.colorScheme.onSurface,
+                                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                            unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                        ),
                                         icon = {
                                             if (screen == Screen.Settings && hasUpdate) {
                                                 BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
-                                                    Icon(screen.icon, contentDescription = null, emphasized = currentRootRoute == screen.route)
+                                                    io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
                                                 }
                                             } else if (screen == Screen.Tools && taildropFailedCount > 0) {
                                                 BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("!", adaptive = false) } }) {
-                                                    Icon(screen.icon, contentDescription = null, emphasized = currentRootRoute == screen.route)
+                                                    io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
                                                 }
                                             } else if (screen == Screen.Tools && toolsUnreadCount > 0) {
                                                 BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$toolsUnreadCount", adaptive = false) } }) {
-                                                    Icon(screen.icon, contentDescription = null, emphasized = currentRootRoute == screen.route)
+                                                    io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
                                                 }
                                             } else {
-                                                Icon(screen.icon, contentDescription = null, emphasized = currentRootRoute == screen.route)
+                                                io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
                                             }
                                         },
-                                        label = { Text(stringResource(screen.titleRes), emphasized = currentRootRoute == screen.route, fontWeight = if (currentRootRoute == screen.route) FontWeight.SemiBold else FontWeight.Normal) },
+                                        // Small capitals, widely spaced, like the masthead; the page you are on is full ink.
+                                        label = {
+                                            val on = currentRootRoute == screen.route
+                                            Text(
+                                                stringResource(screen.titleRes).uppercase(),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
+                                                ),
+                                                color = androidx.compose.material3.LocalContentColor.current.copy(alpha = if (on) 1f else 0.55f),
+                                                emphasized = on,
+                                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
                                         selected =
                                         currentDestination?.hierarchy?.any {
                                             it.route == screen.route

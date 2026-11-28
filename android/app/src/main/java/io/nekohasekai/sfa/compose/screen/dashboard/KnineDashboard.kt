@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -222,6 +223,7 @@ internal fun KnineDashboard(
     imports: KnineImportActions? = null,
     importAnchor: Offset = Offset.Zero,
     onImportClosed: () -> Unit = {},
+    exit: ExitIpUi = ExitIpUi(),
 ) {
     val host = LocalKnineHost.current
     val context = LocalContext.current
@@ -282,6 +284,10 @@ internal fun KnineDashboard(
     BackHandler(enabled = editing != null || shelfOpen) {
         if (editing != null) editing = null else closeShelf()
     }
+    // The connection card rises from the status line, and only while connected.
+    var cardOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(started) { if (!started) cardOpen = false }
+    BackHandler(enabled = cardOpen) { cardOpen = false }
 
     // Connection details open on demand and fold away by themselves.
     LaunchedEffect(statusOpen) {
@@ -406,27 +412,46 @@ internal fun KnineDashboard(
                         .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
                         .graphicsLayer { alpha = panelAlpha },
                 )
-                Column(
+                // A soft shade rises from the foot of the city so the dock's type reads without a card.
+                Box(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, bottom = navInset + 24.dp)
+                        .fillMaxHeight(0.5f)
+                        .graphicsLayer { alpha = panelAlpha }
+                        .background(
+                            Brush.verticalGradient(
+                                0f to surface.copy(alpha = 0f),
+                                0.32f to surface.copy(alpha = 0.55f),
+                                0.6f to surface.copy(alpha = 0.78f),
+                                1f to surface.copy(alpha = 0.86f),
+                            ),
+                        ),
+                )
+                HomeDock(
+                    uiState = uiState,
+                    status = serviceStatus,
+                    host = host,
+                    onStart = actions.start,
+                    onStop = actions.stop,
+                    onChoose = { shelfOpen = true },
+                    onImport = { at ->
+                        importFrom = at
+                        actions.import()
+                    },
+                    onDetails = { cardOpen = true },
+                    onMode = { mode ->
+                        if (mode != uiState.selectedClashMode) {
+                            actions.selectMode(mode)
+                            io.nekohasekai.sfa.compose.theme.CityWallpapers.sweep(back = mode.equals("rule", ignoreCase = true))
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 16.dp, bottom = navInset + 18.dp)
                         .graphicsLayer { alpha = panelAlpha },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AerialConnect(serviceStatus, actions.start, actions.stop)
-                    AerialStatus(serviceStatus, uiState.serviceStartTime)
-                    Spacer(Modifier.height(4.dp))
-                    NodePill(
-                        uiState = uiState,
-                        onChoose = { shelfOpen = true },
-                        onImport = { at ->
-                            importFrom = at
-                            actions.import()
-                        },
-                    )
-                }
+                )
                 // The nodes and the modes rise together in one sheet, only when asked for.
                 NodeSheet(
                     visible = shelfOpen,
@@ -472,6 +497,17 @@ internal fun KnineDashboard(
                             onImport = if (profiles.isEmpty()) ({ at -> importFrom = at; actions.import() }) else null,
                         )
                     }
+                }
+                // Where the traffic leaves: the exit's place, address and network, the node and the time.
+                NodeSheet(
+                    visible = cardOpen,
+                    onDismiss = { cardOpen = false },
+                    bottomInset = navInset,
+                    modes = emptyList(),
+                    selectedMode = "",
+                    onMode = {},
+                ) {
+                    ExitCard(uiState = uiState, exit = exit, host = host, modifier = Modifier.fillMaxWidth())
                 }
             }
 

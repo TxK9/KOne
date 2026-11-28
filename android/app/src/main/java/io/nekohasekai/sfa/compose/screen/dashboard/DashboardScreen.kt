@@ -39,6 +39,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.component.RemoteControlMenuItems
@@ -81,7 +82,16 @@ fun DashboardScreen(
         TopAppBar(
             title = {
                 androidx.compose.foundation.layout.Column {
-                    Text(stringResource(R.string.app_name), style = if (kninePanel) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    // Over the city the name is a quiet masthead: small capitals, widely spaced.
+                    if (kninePanel) {
+                        Text(
+                            stringResource(R.string.app_name).uppercase(),
+                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 5.sp),
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                        )
+                    } else {
+                        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                    }
                     // Over the city the name alone: the tab already says where this is.
                     if (!kninePanel) Text(stringResource(R.string.title_dashboard), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -221,6 +231,7 @@ fun DashboardScreen(
                     imports = imports,
                     importAnchor = menuAnchor,
                     onImportClosed = viewModel::hideAddProfileSheet,
+                    exit = exit,
                 )
             },
         )

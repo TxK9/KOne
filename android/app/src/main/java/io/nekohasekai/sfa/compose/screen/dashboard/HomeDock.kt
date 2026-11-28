@@ -1,0 +1,208 @@
+package io.nekohasekai.sfa.compose.screen.dashboard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.outlined.Public
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import cc.txwd.kone.shared.Countries
+import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
+import io.nekohasekai.sfa.compose.theme.BackdropText as BText
+import io.nekohasekai.sfa.compose.util.FlagGlyph
+import io.nekohasekai.sfa.compose.util.FlagIcons
+import io.nekohasekai.sfa.constant.Status
+
+/*
+ * The foot of the home page, laid out like the city's own label above it: one left margin, a
+ * hairline, a line of state in small capitals with the routing mode at its end, then the node in
+ * use in the serif with the ring to connect beside it.
+ */
+
+@Composable
+internal fun HomeDock(
+    uiState: DashboardUiState,
+    status: Status,
+    host: KnineHost,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+    onChoose: () -> Unit,
+    onImport: (Offset) -> Unit,
+    onDetails: () -> Unit,
+    onMode: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ink = LocalContentColor.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(0.7.dp).background(ink.copy(alpha = 0.3f)))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f))
+            if (uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
+        }
+        // The node's name sits right under the line of state; the ring hangs from the same top line.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp))
+            AerialConnect(status, onStart, onStop, outer = 88.dp, inner = 72.dp, glyphSize = 24.dp)
+        }
+    }
+}
+
+/** A tab's mark: a small dot of ink over the page you are on, nothing over the others. */
+@Composable
+internal fun KoneTabMark(on: Boolean) {
+    val ink = LocalContentColor.current
+    Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) ink else Color.Transparent))
+}
+
+private val smallCaps: TextStyle
+    @Composable get() = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium)
+
+/** The connection's state in small capitals. Connected, it opens the connection card. */
+@Composable
+private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDetails: () -> Unit, modifier: Modifier) {
+    val ink = LocalContentColor.current
+    val started = status == Status.Started
+    val uptime = rememberUptime(if (started) startTime else null)
+    val locale = LocalConfiguration.current.locales[0]
+    val label = stringResource(
+        when (status) {
+            Status.Stopped -> R.string.kone_home_ready
+            Status.Starting -> R.string.kone_dashboard_connecting
+            Status.Started -> R.string.kone_dashboard_connected
+            Status.Stopping -> R.string.kone_dashboard_disconnecting
+        },
+    )
+    Row(
+        modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .then(if (started) Modifier.clickable(onClickLabel = stringResource(R.string.kone_card_details), role = Role.Button, onClick = onDetails) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        StatusDot(started = started, busy = status == Status.Starting || status == Status.Stopping)
+        BText(
+            label.uppercase(locale),
+            style = smallCaps,
+            color = if (started) okColor(ink) else Color.Unspecified,
+            fontWeight = if (started) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (started && uptime.isNotEmpty()) {
+            BText(uptime, style = smallCaps, maxLines = 1, softWrap = false, modifier = Modifier.graphicsLayer { alpha = 0.75f })
+        }
+        if (started) {
+            HomeDot(host.homeState)
+            Icon(Icons.Default.ExpandLess, contentDescription = null, modifier = Modifier.size(16.dp).graphicsLayer { alpha = 0.55f })
+        }
+    }
+}
+
+/** The routing mode as one word; a tap moves it to the next, and the word flips like the board. */
+@Composable
+private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> Unit) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val next = modes[(modes.indexOf(selected) + 1).mod(modes.size)]
+    Row(
+        Modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = routeModeLabel(next, context), role = Role.Button) { onMode(next) }
+            .padding(start = 12.dp, end = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        FlapText(routeModeLabel(selected, context).uppercase(locale), smallCaps, fontWeight = FontWeight.Bold)
+        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(15.dp).graphicsLayer { alpha = 0.6f })
+    }
+}
+
+/**
+ * The node in use, named in the serif like the city; under it its flag, its country and its
+ * latency. A tap raises the node sheet; with no node yet, it opens the ways to import.
+ */
+@Composable
+private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport: (Offset) -> Unit, modifier: Modifier) {
+    val selected = uiState.profiles.firstOrNull { it.id == uiState.selectedProfileId }
+    val empty = uiState.profiles.isEmpty() && !uiState.isLoading
+    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+    val code = selected?.let { FlagIcons.codeFor(it.icon, it.name) }
+    val country = Countries.byCode(code)?.let { if (chinese) it.zh else it.en }
+    val reading = selected?.let { NodeLatency[it.id] }
+    var center by remember { mutableStateOf(Offset.Zero) }
+    val action = stringResource(if (empty) R.string.kone_dashboard_import else R.string.kone_dashboard_choose_node)
+    Column(
+        modifier
+            // The ways to import fan out from the "+" at the left, up and away from the ring.
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInRoot()
+                center = Offset(bounds.left + bounds.height / 2f, bounds.top + bounds.height / 2f)
+            }
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClickLabel = action, role = Role.Button) { if (empty) onImport(center) else onChoose() }
+            .padding(vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (empty) Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
+            FitText(
+                when {
+                    empty -> action
+                    selected != null -> selected.name
+                    else -> stringResource(R.string.kone_dashboard_no_node)
+                },
+                TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp),
+                minSp = 20f,
+            )
+        }
+        if (!empty) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (code != null) FlagGlyph(code, size = 15.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(15.dp))
+                if (country != null) {
+                    BText(country, style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.82f })
+                }
+                if (reading != null) HealthLabel(reading)
+                Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(15.dp).graphicsLayer { alpha = 0.7f })
+            }
+        }
+    }
+}
