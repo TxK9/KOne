@@ -219,7 +219,8 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
         object : WebView(context) {
             override fun onTouchEvent(event: MotionEvent?) = false
         }.apply {
-            setBackgroundColor(android.graphics.Color.rgb(24, 32, 32))
+            // Until the scene arrives the view shows the tone the page's ink is written on (CityCanvas).
+            setBackgroundColor(cityTone(CityInk.light(context, CityWallpapers.shown)))
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             settings.apply {
@@ -253,7 +254,11 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
         bitmap?.let { Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop) }
         return
     }
-    LaunchedEffect(web, url) { web.loadUrl(url) }
+    LaunchedEffect(web, url) {
+        // A scene loading shows paper under dark ink and night blue under light, never a dark ground under dark ink.
+        web.setBackgroundColor(cityTone(CityInk.light(context, CityWallpapers.shown)))
+        web.loadUrl(url)
+    }
     LaunchedEffect(web, CityWallpapers.connected) {
         web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.connected && window.KOneWallpaper.connected(${CityWallpapers.connected})", null)
     }

@@ -117,6 +117,9 @@ fun Theme(
     }
     var currentBackdrop by remember { mutableStateOf<ReadyBackdrop?>(null) }
     var leavingBackdrop by remember { mutableStateOf<ReadyBackdrop?>(null) }
+    // The city whose turn it is is chosen before the first frame, so the page opens in that city's
+    // ink rather than the last city's while the new one loads.
+    if (cityWallpaper) remember { CityWallpapers.refresh(context) }
     // The living city wears light ink at night and dark ink by day (CityInk), from its first frame.
     val cityLight = !cityWallpaper || CityInk.light(context, CityWallpapers.shown)
     val initialTheme = if (cityWallpaper) WallpaperTheme(cityLight) else WallpaperCatalog.initialThemeFor(backdropRes)
