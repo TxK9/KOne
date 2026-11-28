@@ -5,11 +5,18 @@ import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,6 +31,12 @@ import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Router
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -140,7 +153,7 @@ fun ToolsScreen(
         val openVPNEndpoints = openVPNState.endpoints
         val tailscaleTags = tailscaleEntryTags(tailscaleEndpoints.map { it.endpointTag }, local = remoteServer == null)
         if (tailscaleTags.size + openConnectEndpoints.size + openVPNEndpoints.size > 0) {
-            KnineSectionLabel(text = stringResource(R.string.tailscale_endpoints))
+            ToolsSection(stringResource(R.string.tailscale_endpoints))
             // The same card and rows as every other group here, so the hub reads as one list.
             KnineRowGroup {
                 tailscaleTags.forEachIndexed { index, endpointTag ->
@@ -228,7 +241,7 @@ fun ToolsScreen(
 
         val servers = usbIPState.servers
         if (servers.isNotEmpty()) {
-            KnineSectionLabel(text = stringResource(R.string.title_services))
+            ToolsSection(stringResource(R.string.title_services))
             KnineRowGroup {
                 servers.forEachIndexed { index, server ->
                     KnineNavRow(
@@ -251,14 +264,14 @@ fun ToolsScreen(
             )
         }
         if (consoleShown && !DeviceManagementGate.visible) {
-            KnineSectionLabel(text = stringResource(R.string.kone_tools_management))
+            ToolsSection(stringResource(R.string.kone_tools_management))
             KnineRowGroup { consoleRow() }
         }
 
         // Devices and their engines; the edition for others gains it once the console grants it.
         if (DeviceManagementGate.visible) {
             val integrations by DeviceIntegrations.registry.integrations.collectAsState()
-            KnineSectionLabel(text = stringResource(R.string.kone_devices))
+            ToolsSection(stringResource(R.string.kone_devices))
             KnineRowGroup {
                 if (consoleShown) consoleRow()
                 if (integrations.isNotEmpty()) {
@@ -276,7 +289,7 @@ fun ToolsScreen(
             }
         }
 
-        KnineSectionLabel(text = stringResource(R.string.title_network))
+        ToolsSection(stringResource(R.string.title_network))
         KnineRowGroup {
             KnineNavRow(
                 title = stringResource(R.string.knine_diagnose),
@@ -295,9 +308,24 @@ fun ToolsScreen(
 /** "Tailscale" when there is one, "Tailscale 2" among several. */
 private fun numbered(name: String, index: Int, count: Int): String = if (count == 1) name else "$name ${index + 1}"
 
+/** A group's heading in small capitals, on the left edge of the rows' icons and the page's title. */
+@Composable
+private fun ToolsSection(text: String) {
+    val locale = LocalConfiguration.current.locales[0]
+    Text(
+        text.uppercase(locale),
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+        maxLines = 1,
+        modifier = Modifier
+            .padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 2.dp)
+            .graphicsLayer { alpha = 0.6f },
+    )
+}
+
 /**
- * [KnineNavRow] for an endpoint: the same icon, lines and trailing slot, with a long press for
- * its shortcuts and a [trailing] count or warning where the chevron would be.
+ * [KnineNavRow] for an endpoint, laid out as it is: the icon alone, the title and its line, and a
+ * trailing slot, with a long press for its shortcuts and a [trailing] count or warning where the
+ * chevron would be.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -310,23 +338,37 @@ private fun ToolRow(
     onLongClickLabel: String,
     trailing: @Composable () -> Unit,
 ) {
-    ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = supporting.takeIf { it.isNotEmpty() }?.let {
-            { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        },
-        leadingContent = { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        trailingContent = {
-            Box(Modifier.defaultMinSize(24.dp, 24.dp), contentAlignment = Alignment.Center) { trailing() }
-        },
-        modifier = Modifier.combinedClickable(
-            role = Role.Button,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            onLongClickLabel = if (onLongClick != null) onLongClickLabel else null,
-        ),
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .combinedClickable(
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = if (onLongClick != null) onLongClickLabel else null,
+            )
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.CenterStart) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.copy(alpha = 0.82f))
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            }
+            if (supporting.isNotEmpty()) {
+                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
+                    Text(supporting, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.defaultMinSize(24.dp, 24.dp), contentAlignment = Alignment.Center) { trailing() }
+    }
 }
 
 private val STATUS_BAR_CONTENT_PADDING = 8.dp

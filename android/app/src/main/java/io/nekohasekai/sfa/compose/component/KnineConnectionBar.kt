@@ -11,6 +11,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -218,85 +223,56 @@ fun KnineConnectionBar(
                 Column(
                     Modifier.fillMaxWidth()
                         .onSizeChanged { onHeightChanged(it.height) }
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        // On the pages' own left edge, the one their titles and rows start on.
+                        .padding(start = 32.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
                 ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), thickness = 0.5.dp)
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val started = serviceStatus == Status.Started
-                        val statusLabel = when (serviceStatus) {
-                            Status.Started -> stringResource(R.string.knine_proxy_started)
-                            Status.Starting -> stringResource(R.string.status_starting)
-                            Status.Stopping -> stringResource(R.string.status_stopping)
-                            else -> ""
-                        }
-                        val connectionsLabel = stringResource(R.string.title_connections)
-                        val groupsLabel = stringResource(R.string.title_groups)
-                        val stopLabel = stringResource(R.string.knine_disconnect)
-                        val density = LocalDensity.current
-                        val textMeasurer = rememberTextMeasurer()
-                        val labelStyle = MaterialTheme.typography.labelSmall
-                        val statusStyle = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                        val valueStyle = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
-                        fun metricWidth(count: Int, label: String): Int = maxOf(
-                            with(density) { 48.dp.roundToPx() },
-                            maxOf(
-                                textMeasurer.measure(count.toString(), valueStyle).size.width,
-                                textMeasurer.measure(label, labelStyle).size.width,
-                            ) + with(density) { 12.dp.roundToPx() },
-                        )
-                        val stopWidth = maxOf(
-                            with(density) { 48.dp.roundToPx() },
-                            textMeasurer.measure(stopLabel, labelStyle).size.width + with(density) { 16.dp.roundToPx() },
-                        )
-                        val controlsWidth = stopWidth + if (started) {
-                            metricWidth(connectionsCount, connectionsLabel) + with(density) { 2.dp.roundToPx() } +
-                                if (hasGroups) metricWidth(groupsCount, groupsLabel) + with(density) { 2.dp.roundToPx() } else 0
-                        } else 0
-                        val statusWidth = textMeasurer.measure(statusLabel, statusStyle).size.width + with(density) { 14.dp.roundToPx() }
-                        // Keep the clock and service state intact. The secondary
-                        // home label may ellipsize, while TalkBack retains its text.
-                        val detailWidth = if (startTime != null) {
-                            textMeasurer.measure("00:00:00", labelStyle.copy(fontFeatureSettings = "tnum")).size.width +
-                                if (homeStatus.isNotBlank()) with(density) { 44.dp.roundToPx() } else 0
-                        } else 0
-                        val summaryWidth = maxOf(statusWidth, detailWidth)
-                        val compact = summaryWidth + controlsWidth + with(density) { 8.dp.roundToPx() } <= with(density) { maxWidth.roundToPx() }
-
-                        Column {
-                            Row(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                ConnectionSummary(
-                                    statusLabel = statusLabel,
-                                    started = started,
-                                    homeStatus = homeStatus,
-                                    homeStatusAlpha = homeStatusAlpha,
-                                    onHomeClick = onHomeClick,
-                                    startTime = startTime,
-                                    modifier = Modifier.weight(1f),
+                    HorizontalDivider(Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), thickness = 0.5.dp)
+                    // One line, set like the home page's line of state: the dot, the state in small
+                    // capitals, the clock and Home; at the end the connections, the groups and the
+                    // power, each a figure or a glyph rather than a captioned button.
+                    val started = serviceStatus == Status.Started
+                    val ink = LocalContentColor.current
+                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    val statusLabel = when (serviceStatus) {
+                        Status.Started -> stringResource(R.string.kone_dashboard_connected)
+                        Status.Starting -> stringResource(R.string.status_starting)
+                        Status.Stopping -> stringResource(R.string.status_stopping)
+                        else -> ""
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // The dashboard's own dot: it breathes while connecting and pulses once connected.
+                        StatusDot(started = started, busy = !started && statusLabel.isNotEmpty())
+                        Spacer(Modifier.width(8.dp))
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            AnimatedContent(
+                                targetState = statusLabel,
+                                transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
+                                label = "barStatus",
+                            ) { shown ->
+                                Text(
+                                    text = shown.uppercase(locale),
+                                    style = barCaps,
+                                    color = if (started) io.nekohasekai.sfa.compose.screen.dashboard.okColor(ink) else Color.Unspecified,
+                                    fontWeight = if (started) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (compact && started) {
-                                        ConnectionMetric(connectionsCount, connectionsLabel, onConnectionsClick)
-                                        if (hasGroups) ConnectionMetric(groupsCount, groupsLabel, onGroupsClick)
-                                    }
-                                    StopConnectionAction(stopLabel, serviceStatus != Status.Stopping, onStopClick)
-                                }
                             }
-                            if (!compact && started) {
-                                // Large text and long localized labels get their own
-                                // row instead of smaller fonts or clipped controls.
-                                FlowRow(
-                                    Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End,
-                                ) {
-                                    ConnectionMetric(connectionsCount, connectionsLabel, onConnectionsClick)
-                                    if (hasGroups) ConnectionMetric(groupsCount, groupsLabel, onGroupsClick)
+                            if (startTime != null) StableUptimeText(startTime)
+                            if (homeStatus.isNotBlank()) {
+                                IconButton(onClick = onHomeClick, modifier = Modifier.size(40.dp)) {
+                                    Icon(Icons.Outlined.Home, contentDescription = homeStatus, modifier = Modifier.size(17.dp).alpha(homeStatusAlpha))
                                 }
                             }
                         }
+                        if (started) {
+                            ConnectionMetric(Icons.Default.SwapVert, connectionsCount, stringResource(R.string.title_connections), onConnectionsClick)
+                            if (hasGroups) ConnectionMetric(Icons.Outlined.AccountTree, groupsCount, stringResource(R.string.title_groups), onGroupsClick)
+                        }
+                        StopConnectionAction(stringResource(R.string.knine_disconnect), serviceStatus != Status.Stopping, onStopClick)
                     }
                 }
             }
@@ -304,77 +280,37 @@ fun KnineConnectionBar(
     }
 }
 
-@Composable
-private fun ConnectionSummary(statusLabel: String, started: Boolean, homeStatus: String, homeStatusAlpha: Float, onHomeClick: () -> Unit, startTime: Long?, modifier: Modifier = Modifier) {
-    Column(modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The dashboard's own dot: it breathes while connecting and pulses once connected.
-            StatusDot(started = started, busy = !started && statusLabel.isNotEmpty())
-            Spacer(Modifier.width(4.dp))
-            AnimatedContent(
-                targetState = statusLabel,
-                transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
-                label = "barStatus",
-            ) { shown ->
-                Text(
-                    text = shown,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    emphasized = started,
-                )
-            }
-        }
-        if (homeStatus.isNotBlank() || startTime != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (homeStatus.isNotBlank()) {
-                    IconButton(onClick = onHomeClick, modifier = Modifier.size(44.dp)) {
-                        Icon(Icons.Outlined.Home, contentDescription = homeStatus, modifier = Modifier.size(18.dp).alpha(homeStatusAlpha))
-                    }
-                }
-                if (startTime != null) StableUptimeText(startTime)
-            }
-        }
-    }
-}
+/** The bar's small capitals, as the home page's line of state is set. */
+private val barCaps: androidx.compose.ui.text.TextStyle
+    @Composable get() = MaterialTheme.typography.labelSmall.copy(
+        letterSpacing = androidx.compose.ui.unit.TextUnit(1.6f, androidx.compose.ui.unit.TextUnitType.Sp),
+        fontFeatureSettings = "tnum",
+        fontWeight = FontWeight.Medium,
+    )
 
+/** A count beside its glyph; a tap opens its sheet, and a screen reader hears the count and its name. */
 @Composable
-private fun ConnectionMetric(count: Int, label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+private fun ConnectionMetric(icon: androidx.compose.ui.graphics.vector.ImageVector, count: Int, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+            .clearAndSetSemantics { contentDescription = "$count $label" }
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Column(
-            modifier = Modifier.clearAndSetSemantics { contentDescription = "$count $label" },
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = count.toString(),
-                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                softWrap = false,
-            )
-            Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-        }
+        Icon(icon, contentDescription = null, modifier = Modifier.size(15.dp).alpha(0.7f))
+        Text(count.toString(), style = barCaps, maxLines = 1, softWrap = false)
     }
 }
 
+/** The power alone, as on the home page's ring; its name is for screen readers. */
 @Composable
 private fun StopConnectionAction(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-    ) {
-        Column(
-            modifier = Modifier.alpha(if (enabled) 1f else 0.45f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(Icons.Default.PowerSettingsNew, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text(text = label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
-        }
+    IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(44.dp)) {
+        Icon(Icons.Default.PowerSettingsNew, contentDescription = label, modifier = Modifier.size(19.dp).alpha(if (enabled) 1f else 0.45f))
     }
 }
 
@@ -401,10 +337,9 @@ private fun StableUptimeText(startTime: Long) {
     val clock = "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
     Text(
         text = clock,
-        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = barCaps,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "Running for $hours h $minutes m $seconds s" },
+        modifier = Modifier.alpha(0.75f).clearAndSetSemantics { contentDescription = "Running for $hours h $minutes m $seconds s" },
     )
 }

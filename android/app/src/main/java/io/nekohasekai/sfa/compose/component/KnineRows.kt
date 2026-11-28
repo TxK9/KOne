@@ -77,19 +77,13 @@ internal fun KnineNavRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The icon in the page's own ink on a soft tile: quieter than the accent, and every row's
-        // icon sits in the same square whatever its shape.
+        // The icon alone in the page's own ink, no tile: it starts on the title's left edge, and a
+        // square of its own keeps every row's words on one line whatever the icon's shape.
         val ink = MaterialTheme.colorScheme.onSurface
-        Box(
-            Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(ink.copy(alpha = 0.07f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = ink.copy(alpha = 0.86f))
+        Box(Modifier.size(36.dp), contentAlignment = Alignment.CenterStart) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.copy(alpha = 0.82f))
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)

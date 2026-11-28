@@ -19,6 +19,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.background
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
@@ -73,33 +75,35 @@ fun LogScreen(
     }
     LazyColumn(
         Modifier.fillMaxSize().padding(LocalScaffoldPadding.current),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        // The page reads from the title's own left edge, as Settings does.
+        contentPadding = PaddingValues(start = 32.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
     ) {
         item(key = "state") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                io.nekohasekai.sfa.compose.screen.dashboard.WeatherSeal(
-                    when (serviceStatus) {
-                        Status.Started -> io.nekohasekai.sfa.compose.screen.dashboard.NodeWeather.Clear
-                        Status.Starting, Status.Stopping -> io.nekohasekai.sfa.compose.screen.dashboard.NodeWeather.Mist
-                        Status.Stopped -> io.nekohasekai.sfa.compose.screen.dashboard.NodeWeather.Rest
-                    },
-                    22.dp,
-                )
-                Spacer(Modifier.width(12.dp))
+            // The state as the home page's line says it: a dot and small capitals, the clock at the end.
+            val ink = androidx.compose.material3.LocalContentColor.current
+            val started = serviceStatus == Status.Started
+            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                io.nekohasekai.sfa.compose.screen.dashboard.StatusDot(started = started, busy = serviceStatus == Status.Starting || serviceStatus == Status.Stopping)
+                Spacer(Modifier.width(8.dp))
                 Text(
                     when (serviceStatus) {
                         Status.Started -> stringResource(R.string.kone_dashboard_connected)
                         Status.Starting -> stringResource(R.string.kone_dashboard_connecting)
                         Status.Stopping -> stringResource(R.string.kone_dashboard_disconnecting)
                         Status.Stopped -> stringResource(R.string.kone_dashboard_disconnected)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
+                    }.uppercase(locale),
+                    style = statusCaps,
+                    color = if (started) io.nekohasekai.sfa.compose.screen.dashboard.okColor(ink) else androidx.compose.ui.graphics.Color.Unspecified,
+                    fontWeight = if (started) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
+                    maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
                 if (connected && live != null) {
                     Text(
                         io.nekohasekai.sfa.compose.screen.dashboard.rememberUptime(live.serviceStartTime),
-                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        style = statusCaps,
+                        maxLines = 1,
                         modifier = Modifier.graphicsLayer { alpha = 0.75f },
                     )
                 }
@@ -126,49 +130,84 @@ fun LogScreen(
     }
 }
 
-/** The node in use, its speeds as large numbers over one moving ink trace, and the totals beneath. */
+/** Small capitals, as the home page's lines are set. */
+private val statusCaps: androidx.compose.ui.text.TextStyle
+    @Composable get() = MaterialTheme.typography.labelSmall.copy(
+        letterSpacing = androidx.compose.ui.unit.TextUnit(1.6f, androidx.compose.ui.unit.TextUnitType.Sp),
+        fontFeatureSettings = "tnum",
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+    )
+
+/** A label in the small capitals, a little back from the ink. */
+@Composable
+private fun Caps(label: String, modifier: Modifier = Modifier) {
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    // A long word in a narrow column steps down a little rather than losing its end.
+    io.nekohasekai.sfa.compose.screen.dashboard.FitText(label.uppercase(locale), statusCaps, minSp = 8f, modifier = modifier.graphicsLayer { alpha = 0.6f })
+}
+
+/** A hairline across the page, like the rules of the node index and the connection card. */
+@Composable
+private fun Rule(modifier: Modifier = Modifier) {
+    val ink = androidx.compose.material3.LocalContentColor.current
+    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.14f)))
+}
+
+/**
+ * The node in use named in the serif, as on the home page; its speeds as large serif figures over
+ * one moving ink trace; the totals beneath, each part between hairlines.
+ */
 @Composable
 private fun LiveTraffic(live: io.nekohasekai.sfa.compose.screen.dashboard.DashboardUiState) {
     val selected = live.profiles.firstOrNull { it.id == live.selectedProfileId }
     val via = selected?.let { io.nekohasekai.sfa.selfuse.NodeChain.via(it.id) }?.let { id -> live.profiles.firstOrNull { it.id == id } }
-    Column(Modifier.padding(top = 22.dp)) {
+    Column(Modifier.padding(top = 14.dp)) {
         if (selected != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 io.nekohasekai.sfa.compose.util.FlagIcons.codeFor(selected.icon, selected.name)?.let {
                     io.nekohasekai.sfa.compose.util.FlagGlyph(it, size = 18.dp)
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
                 }
-                Text(selected.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                Text(selected.name, style = SERIF.copy(fontSize = 28.sp, lineHeight = 34.sp), maxLines = 2, modifier = Modifier.weight(1f, fill = false))
             }
             if (via != null) {
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.kone_status_through), style = MaterialTheme.typography.labelMedium, modifier = Modifier.graphicsLayer { alpha = 0.7f })
-                    Spacer(Modifier.width(6.dp))
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Caps(stringResource(R.string.kone_status_through))
+                    Spacer(Modifier.width(8.dp))
                     io.nekohasekai.sfa.compose.util.FlagIcons.codeFor(via.icon, via.name)?.let {
                         io.nekohasekai.sfa.compose.util.FlagGlyph(it, size = 14.dp)
                         Spacer(Modifier.width(5.dp))
                     }
-                    Text(via.name, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    Text(via.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 22.dp)) {
+        Rule(Modifier.padding(top = 20.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 18.dp)) {
             Speed(stringResource(R.string.download), live.downlink, Modifier.weight(1f))
             Speed(stringResource(R.string.upload), live.uplink, Modifier.weight(1f))
         }
         TrafficTrace(live.downlinkHistory, live.uplinkHistory, Modifier.fillMaxWidth().height(96.dp).padding(top = 14.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
             Detail(stringResource(R.string.kone_status_received), live.downlinkTotal, Modifier.weight(1f))
             Detail(stringResource(R.string.kone_status_sent), live.uplinkTotal, Modifier.weight(1f))
             Detail(stringResource(R.string.title_connections), live.connectionsIn, Modifier.weight(1f))
         }
+        Rule()
     }
 }
 
+/** The serif the city and the node are named in. */
+private val SERIF = androidx.compose.ui.text.TextStyle(
+    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
+    letterSpacing = (-0.3).sp,
+)
+
 @Composable
 private fun Speed(label: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.graphicsLayer { alpha = 0.7f })
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Caps(label)
         // Each new reading rolls in from below, so the numbers move with the traffic.
         androidx.compose.animation.AnimatedContent(
             targetState = value,
@@ -178,16 +217,16 @@ private fun Speed(label: String, value: String, modifier: Modifier) {
             },
             label = "speed",
         ) { shown ->
-            Text(shown, style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+            Text(shown, style = SERIF.copy(fontSize = 32.sp, lineHeight = 38.sp, fontFeatureSettings = "tnum"), maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun Detail(label: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.graphicsLayer { alpha = 0.7f }, maxLines = 1)
-        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Caps(label)
+        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
     }
 }
 

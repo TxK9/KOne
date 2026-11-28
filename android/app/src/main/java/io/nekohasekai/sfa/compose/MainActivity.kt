@@ -1096,7 +1096,8 @@ class MainActivity :
                             )
                         } else {
                             ServiceStatusBar(
-                                visible = showStatusBar && !isSubScreen && !knineDashboard,
+                                // The Status page already says all the bar would; it only repeated it there.
+                                visible = showStatusBar && !isSubScreen && !knineDashboard && !isLogRoute,
                                 serviceStatus = currentServiceStatus,
                                 onHeightChanged = { pixels -> connectionBarHeight = with(density) { pixels.toDp() } },
                                 homeStatus = homeStatusText,
