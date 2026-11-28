@@ -406,16 +406,13 @@ class MainActivity :
             if (BuildConfig.DEBUG) android.util.Log.i("SelfUseStart", "settings initializing")
             Settings.dataStore.initialize()
             if (BuildConfig.DEBUG) android.util.Log.i("SelfUseStart", "settings ready")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ServiceNotification.checkPermission()) {
-                if (!notificationPermissionRequested) {
-                    notificationPermissionRequested = true
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    return@launch
-                }
-                if (Settings.dynamicNotification) {
-                    onServiceAlert(Alert.RequestNotificationPermission, null)
-                    return@launch
-                }
+            // Notifications are asked for once per launch. Refused, KOne connects all the same: the
+            // service then leaves the live speeds out of the shade (ServiceNotification.start), and a
+            // phone whose owner once said no is never stuck behind a dialog it cannot get past.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !ServiceNotification.checkPermission() && !notificationPermissionRequested) {
+                notificationPermissionRequested = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return@launch
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
                 !hasPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) &&
