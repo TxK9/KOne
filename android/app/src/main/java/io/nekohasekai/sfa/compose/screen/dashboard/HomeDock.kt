@@ -1,5 +1,12 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -163,7 +170,10 @@ private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> 
 @Composable
 private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport: (Offset) -> Unit, modifier: Modifier) {
     val selected = uiState.profiles.firstOrNull { it.id == uiState.selectedProfileId }
-    val empty = uiState.profiles.isEmpty() && !uiState.isLoading
+    // Until the list has been read the block keeps its place empty, then the node rolls in: an
+    // empty list at launch is not yet "no nodes", so "Import" never flashes over a full list.
+    val waiting = !uiState.profilesLoaded
+    val empty = !waiting && uiState.profiles.isEmpty() && !uiState.isLoading
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
     val code = selected?.let { FlagIcons.codeFor(it.icon, it.name) }
     val country = Countries.byCode(code)?.let { if (chinese) it.zh else it.en }
@@ -184,21 +194,30 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (empty) Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(24.dp))
-            FitText(
-                when {
-                    empty -> action
-                    selected != null -> selected.name
-                    else -> stringResource(R.string.kone_dashboard_no_node)
+            val name = when {
+                waiting -> " "
+                empty -> action
+                selected != null -> selected.name
+                else -> stringResource(R.string.kone_dashboard_no_node)
+            }
+            // Another node rolls in over the last one, like a gate changing on the board.
+            AnimatedContent(
+                targetState = name,
+                transitionSpec = {
+                    (slideInVertically(tween(420, easing = KnineArrive)) { it / 2 } + fadeIn(tween(300))) togetherWith
+                        (slideOutVertically(tween(260)) { -it / 2 } + fadeOut(tween(200)))
                 },
-                TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp),
-                minSp = 20f,
-            )
+                label = "nodeName",
+            ) { shown ->
+                FitText(shown, TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp), minSp = 20f)
+            }
         }
-        if (!empty) {
+        if (!empty && !waiting) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (code != null) FlagGlyph(code, size = 15.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(15.dp))
                 if (country != null) {
-                    BText(country, style = MaterialTheme.typography.bodySmall, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.82f })
+                    // A long country gives way before the latency and the chevron do.
+                    BText(country, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).graphicsLayer { alpha = 0.82f })
                 }
                 if (reading != null) HealthLabel(reading)
                 Icon(Icons.Default.ExpandMore, contentDescription = null, modifier = Modifier.size(15.dp).graphicsLayer { alpha = 0.7f })

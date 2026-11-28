@@ -59,6 +59,8 @@ val DefaultVisibleCards = CardGroup.entries.toSet() - CardGroup.Debug
 data class DashboardUiState(
     val serviceStatus: Status = Status.Stopped,
     val profiles: List<Profile> = emptyList(),
+    // False until the profiles have been read once, so an empty list at launch is not taken for no nodes.
+    val profilesLoaded: Boolean = false,
     val selectedProfileId: Long = -1L,
     val selectedProfileName: String? = null,
     val isLoading: Boolean = false,
@@ -201,6 +203,7 @@ class DashboardViewModel :
                     updateState {
                         copy(
                             profiles = profiles,
+                            profilesLoaded = true,
                             selectedProfileId = selectedId,
                             selectedProfileName = profiles.find { it.id == selectedId }?.name,
                         )

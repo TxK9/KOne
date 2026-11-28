@@ -41,6 +41,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -92,18 +94,40 @@ internal fun networkLine(info: ExitInfo?): String? = listOfNotNull(info?.asn, in
  */
 @Composable
 internal fun FlapText(text: String, style: TextStyle, modifier: Modifier = Modifier, fontWeight: FontWeight? = null) {
+    // Each character is a cell of its own, which drops the style's letter spacing; it goes back in
+    // between the cells, so a flipping line keeps the spacing of a still one.
+    // Only positive spacing is handed out; a tightened style (the exit's city) keeps its cells as they come.
+    val gap = with(LocalDensity.current) { if (style.letterSpacing.isSp && style.letterSpacing.value > 0f) style.letterSpacing.toDp() else 0.dp }
+    val cell = if (gap > 0.dp) style.copy(letterSpacing = 0.sp) else style
+    // The board keeps as many cells as it has ever needed: a longer line flips its new letters in
+    // cell by cell like the rest, and a shorter one flips the letters it no longer needs to blanks,
+    // rather than letters appearing or vanishing ahead of the flip.
+    val widest = remember { intArrayOf(0) }
+    widest[0] = maxOf(widest[0], text.length)
+    val cells = text.padEnd(widest[0])
+    // Cells that join after the first showing start blank and flip in; the first showing settles at once.
+    val shown = remember { booleanArrayOf(false) }
+    SideEffect { shown[0] = true }
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
-        text.forEachIndexed { index, char ->
-            AnimatedContent(
-                targetState = char,
-                transitionSpec = {
-                    (slideInVertically(tween(260, delayMillis = index * 25, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200, delayMillis = index * 25))) togetherWith
-                        (slideOutVertically(tween(200, delayMillis = index * 25)) { -it } + fadeOut(tween(160, delayMillis = index * 25)))
-                },
-                label = "flap",
-            ) { shown -> BText(shown.toString(), style = style, fontWeight = fontWeight, maxLines = 1, softWrap = false) }
+        cells.forEachIndexed { index, char ->
+            FlapCell(char, index, startBlank = shown[0], cell, fontWeight, if (index < cells.lastIndex) Modifier.padding(end = gap) else Modifier)
         }
     }
+}
+
+@Composable
+private fun FlapCell(char: Char, index: Int, startBlank: Boolean, style: TextStyle, fontWeight: FontWeight?, modifier: Modifier) {
+    var target by remember { mutableStateOf(if (startBlank) ' ' else char) }
+    LaunchedEffect(char) { target = char }
+    AnimatedContent(
+        targetState = target,
+        transitionSpec = {
+            (slideInVertically(tween(260, delayMillis = index * 25, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200, delayMillis = index * 25))) togetherWith
+                (slideOutVertically(tween(200, delayMillis = index * 25)) { -it } + fadeOut(tween(160, delayMillis = index * 25)))
+        },
+        label = "flap",
+        modifier = modifier,
+    ) { letter -> BText(letter.toString(), style = style, fontWeight = fontWeight, maxLines = 1, softWrap = false) }
 }
 
 /** The card's content, for the sheet that rises from the status line. */

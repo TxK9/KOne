@@ -256,6 +256,7 @@ internal fun KnineDashboard(
         shelfOpen = false
         editing = null
         io.nekohasekai.sfa.compose.theme.CityWallpapers.preview = null
+        Departures.announce(null, null)
     }
     fun setCollapsed(value: Boolean) {
         closeShelf()
@@ -351,12 +352,27 @@ internal fun KnineDashboard(
         profiles.firstOrNull { it.id == profileId }?.let(actions.edit)
     }
 
-    // Picked from the folded line, the list sinks back once the check has shown.
+    val motion = rememberMotionOn()
+
+    /** The city a node's country flies to from the one on screen; null for the same country or none. */
+    fun destinationOf(code: String?): String? {
+        val walls = io.nekohasekai.sfa.compose.theme.CityWallpapers
+        val here = walls.choices(context).firstOrNull { it.id == walls.selected }?.code
+        return if (code == null || code.equals(here, ignoreCase = true)) null else walls.sceneFor(context, code)
+    }
+
+    // Picked from the sheet, the list sinks back once the mark has shown; then a node in another
+    // country takes off for its city (Departure.kt), and one in the same country only changes gate.
     fun pick(profileId: Long) {
         actions.select(profileId)
-        // Picked from a place, the city it showed stays: KOne opens where the node is.
-        io.nekohasekai.sfa.compose.theme.CityWallpapers.settle()
-        if (shelfOpen) {
+        val node = profiles.firstOrNull { it.id == profileId }
+        val to = node?.let { destinationOf(FlagIcons.codeFor(it.icon, it.name)) }
+        val ms = NodeLatency[profileId]?.takeIf { !it.failed }?.ms
+        val fromSheet = shelfOpen
+        // The board takes the route at once; the route starts across the sky once the sheet that
+        // covered it is on its way down.
+        if (to != null) Departures.depart(scope, context, to, ms, motion, boarding = if (fromSheet) 520L else 0L) else Departures.announce(null, null)
+        if (fromSheet) {
             scope.launch {
                 delay(320)
                 closeShelf()
@@ -404,13 +420,16 @@ internal fun KnineDashboard(
 
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalBackdropHalo provides halo) {
+                // A flight between countries draws its route across the sky (Departure.kt).
+                DepartureRoute(Modifier.matchParentSize().graphicsLayer { alpha = panelAlpha })
                 // The city is the page (AerialHome): its name in the sky; at its foot, in the plain band
                 // the artwork leaves, one ring, one line of state and the node in use.
                 CityCaption(
                     Modifier
                         .align(Alignment.TopStart)
                         .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
-                        .graphicsLayer { alpha = panelAlpha },
+                        // Not before the top bar has its height, or the name would open over the wordmark.
+                        .graphicsLayer { alpha = if (topInset > 0.dp) panelAlpha else 0f },
                 )
                 // A soft shade rises from the foot of the city so the dock's type reads without a card.
                 Box(
@@ -452,17 +471,18 @@ internal fun KnineDashboard(
                         .padding(start = 24.dp, end = 16.dp, bottom = navInset + 18.dp)
                         .graphicsLayer { alpha = panelAlpha },
                 )
-                // The nodes and the modes rise together in one sheet, only when asked for.
+                // The nodes rise in a sheet, only when asked for. The routing mode stays on the home
+                // page's own word (HomeDock), so the sheet stays low enough for the board above it.
                 NodeSheet(
                     visible = shelfOpen,
                     onDismiss = ::closeShelf,
                     bottomInset = navInset,
-                    modes = uiState.clashModes,
-                    selectedMode = uiState.selectedClashMode,
-                    onMode = { mode -> if (mode != uiState.selectedClashMode) actions.selectMode(mode) },
+                    modes = emptyList(),
+                    selectedMode = "",
+                    onMode = {},
                 ) {
                     if (profiles.size >= PLACES_FROM) {
-                        // A long list goes by place, and the city behind follows the place in view.
+                        // A long list goes by place; the board under the city's name announces the place in view.
                         PlaceDeck(
                             profiles = profiles,
                             selectedId = selectedId,
@@ -470,10 +490,11 @@ internal fun KnineDashboard(
                             onEdit = ::edit,
                             onFocus = { code ->
                                 if (shelfOpen) {
-                                    val walls = io.nekohasekai.sfa.compose.theme.CityWallpapers
-                                    val current = walls.choices(context).firstOrNull { it.id == walls.selected }?.code
-                                    // The country already on screen keeps its own city; another country brings one of its own.
-                                    walls.preview = if (code != null && code.equals(current, ignoreCase = true)) null else walls.sceneFor(context, code)
+                                    val best = profiles.filter { FlagIcons.codeFor(it.icon, it.name) == code }
+                                        .mapNotNull { profile -> NodeLatency[profile.id]?.takeIf { !it.failed }?.ms }
+                                        .minOrNull()
+                                    // Another country goes up on the board; the city itself waits for take-off.
+                                    Departures.announce(destinationOf(code), best)
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),

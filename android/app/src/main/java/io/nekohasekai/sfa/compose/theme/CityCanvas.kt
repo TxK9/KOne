@@ -85,6 +85,8 @@ private val SOFTEN = 12.dp
 private val FEATHER = 80.dp
 private val DEPTH_BLUR = 2.dp
 private val FOCUS_BLUR = 4.dp
+// The city being flown away from goes well out of focus before the next one comes in.
+private val LEAVE_BLUR = 12.dp
 
 /** What the running wallpaper last showed: its scene, and how far day has come there, 0 night to 1 day. */
 internal object CityLight {
@@ -369,6 +371,7 @@ internal fun Modifier.cityLine(large: Boolean = false): Modifier {
 internal fun rememberCityBlur(state: CityCanvasState, overlay: WallpaperOverlayState): State<Float> {
     val target = when {
         Build.VERSION.SDK_INT < 31 -> 0.dp
+        CityWallpapers.leaving -> LEAVE_BLUR
         overlay.windows.intValue > 0 -> FOCUS_BLUR
         state.dense && !CityWallpapers.lively -> DEPTH_BLUR
         else -> 0.dp

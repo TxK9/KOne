@@ -3,6 +3,7 @@
     <string name="kone_home_tap_to_connect">點擊連線</string>
     <string name="kone_tab_home">首頁</string>
     <string name="kone_home_ready">就緒</string>
+    <string name="kone_board_next">下一站</string>
     <string name="kone_card_details">連線詳情</string>
     <string name="kone_places_elsewhere">其他</string>
     <string name="kone_places_fastest">最快</string>

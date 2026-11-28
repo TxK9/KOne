@@ -93,8 +93,9 @@ import kotlinx.coroutines.delay
  * in a list three and a half rows tall that scrolls inside the sheet, so the city keeps the top
  * of the screen. The node in use wears a dot of ink in place of its number. Under its place a
  * node drops the country from its name, so "美国 洛杉矶 01" reads "洛杉矶 01". Once the list is
- * long a search button beside Fastest opens a field in the index's place. Focusing a place lets
- * the city behind become that country's.
+ * long a search button beside Fastest opens a field in the index's place. Focusing a place puts
+ * it on the board under the city's name (NEXT · TOKYO); choosing a node there flies to its city
+ * (Departure.kt).
  */
 
 /** From this many nodes the sheet gathers them by place instead of listing them. */

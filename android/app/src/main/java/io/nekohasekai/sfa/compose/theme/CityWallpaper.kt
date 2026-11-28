@@ -82,12 +82,19 @@ internal object CityWallpapers {
 
     /** Keeps the previewed city as the one shown, as if its turn had come; the turns go on from it. */
     fun settle(now: Long = System.currentTimeMillis()) {
-        val id = preview ?: return
+        show(preview ?: return, now)
+    }
+
+    /** Shows [id] at once as the city whose turn it is, as a flight landing there does; the turns go on from it. */
+    fun show(id: String, now: Long = System.currentTimeMillis()) {
         Settings.knineCityWallpaper = id
         Settings.knineCityWallpaperChangedAt = now
         selected = id
         preview = null
     }
+
+    /** True while the city on screen is being flown away from: it blurs out (rememberCityBlur). */
+    var leaving by mutableStateOf(false)
 
     /** True while the dashboard shows: the city comes up bright there and steps back behind reading pages. */
     var lively by mutableStateOf(false)

@@ -117,14 +117,46 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
     }
     val locale = LocalConfiguration.current.locales[0]
     val time = remember(now.hour, now.minute, locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(now) }
-    // A new city settles in over the old one rather than jumping.
-    AnimatedContent(
-        targetState = choice,
-        transitionSpec = { fadeIn(tween(600, delayMillis = 120)) togetherWith fadeOut(tween(320)) },
-        contentKey = { it.id },
-        label = "cityCaption",
-        modifier = modifier,
-    ) { shown -> CityLabel(shown.city, shown.country, time) }
+    fun cityOf(id: String) = CityWallpapers.choices(context).firstOrNull { it.id == id }?.city.orEmpty()
+    // The board under the name: the route while a flight is in the air, the next city while a
+    // place is in view in the sheet, otherwise the city's own time and country. It flips like a
+    // departure board whenever it changes, the minutes included.
+    val flight = Departures.flight
+    val next = Departures.next
+    val board = when {
+        // A dash, as departure boards set a route: an arrow sits low among small capitals.
+        flight != null -> Departures.boardLine("${cityOf(flight.from)} — ${cityOf(flight.to)}", flight.ms)
+        next != null -> Departures.boardLine("${stringResource(R.string.kone_board_next)} · ${cityOf(next)}", Departures.nextMs)
+        else -> "$time · ${choice.country}"
+    }.uppercase(locale)
+    Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // A new city settles in over the old one; flown to, its name rolls in like the board's.
+        AnimatedContent(
+            targetState = choice,
+            transitionSpec = {
+                if (Departures.flight != null) {
+                    (slideInVertically(tween(560, delayMillis = 60, easing = KnineArrive)) { it / 3 } + fadeIn(tween(420, delayMillis = 60))) togetherWith
+                        (slideOutVertically(tween(300)) { -it / 3 } + fadeOut(tween(220)))
+                } else {
+                    fadeIn(tween(600, delayMillis = 120)) togetherWith fadeOut(tween(320))
+                }
+            },
+            contentKey = { it.id },
+            label = "cityName",
+        ) { shown ->
+            FitText(
+                shown.city,
+                TextStyle(fontFamily = FontFamily.Serif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+                minSp = 32f,
+                lines = 2,
+            )
+        }
+        FlapText(
+            board,
+            MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
+            modifier = Modifier.graphicsLayer { alpha = 0.8f },
+        )
+    }
 }
 
 /** The city's name in the serif, and under it its local time and country in small capitals. */

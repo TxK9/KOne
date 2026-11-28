@@ -4,6 +4,8 @@
     <string name="kone_home_tap_to_connect">Tap to connect</string>
     <string name="kone_tab_home">Home</string>
     <string name="kone_home_ready">Ready</string>
+    <!-- The board under the city's name while a place is in view in the node sheet (Departure.kt). -->
+    <string name="kone_board_next">Next</string>
     <string name="kone_card_details">Connection details</string>
     <string name="kone_places_elsewhere">Elsewhere</string>
     <string name="kone_places_fastest">Fastest</string>
