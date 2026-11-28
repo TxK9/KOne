@@ -61,13 +61,15 @@ val Typography =
             letterSpacing = 0.sp,
         ),
         // Title styles
+        // The sub-pages' titles (their top bars use titleLarge) in the serif the city, the node and
+        // the top-level pages are named in, a size below those pages' own titles.
         titleLarge =
         TextStyle(
-            fontFamily = FontFamily.Default,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 20.sp,
-            lineHeight = 27.sp,
-            letterSpacing = 0.sp,
+            fontFamily = FontFamily.Serif,
+            fontWeight = FontWeight.Normal,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
+            letterSpacing = (-0.2).sp,
         ),
         titleMedium =
         TextStyle(

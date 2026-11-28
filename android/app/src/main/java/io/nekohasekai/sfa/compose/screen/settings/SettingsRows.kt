@@ -44,9 +44,22 @@ import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu as DropdownMenu
 /** How far a row that cannot be used now fades. */
 internal const val DISABLED_ROW_ALPHA = 0.38f
 
+/** A row's icon in the page's own ink, as the hubs' rows have it, rather than the accent. */
 @Composable
 private fun RowIcon(icon: ImageVector) {
-    Icon(imageVector = icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
+}
+
+/** A row's title, a little heavier than the line under it. */
+@Composable
+private fun RowTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+}
+
+/** The line under a row's title: smaller and a step back, so the title leads. */
+@Composable
+internal fun RowLine(text: String, color: Color = Color.Unspecified) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = if (color == Color.Unspecified) Modifier.alpha(0.72f) else Modifier)
 }
 
 /**
@@ -65,8 +78,8 @@ internal fun SettingsSwitchRow(
     busy: Boolean = false,
 ) {
     ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = supporting?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
+        headlineContent = { RowTitle(title) },
+        supportingContent = supporting?.let { { RowLine(it) } },
         leadingContent = icon?.let { { RowIcon(it) } },
         trailingContent = {
             // The switch's own size, so a row keeps its edge while the spinner stands in.
@@ -105,8 +118,8 @@ internal fun SettingsPickRow(
     var open by remember { mutableStateOf(false) }
     Box(modifier.alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)) {
         ListItem(
-            headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
-            supportingContent = value?.let { { Text(it, style = MaterialTheme.typography.bodyMedium) } },
+            headlineContent = { RowTitle(title) },
+            supportingContent = value?.let { { RowLine(it) } },
             leadingContent = icon?.let { { RowIcon(it) } },
             modifier = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -184,11 +197,11 @@ internal fun SettingsLinkRow(
     supporting: String? = null,
     supportingColor: Color = Color.Unspecified,
     supportingContent: (@Composable () -> Unit)? = supporting?.let {
-        { Text(it, style = MaterialTheme.typography.bodyMedium, color = supportingColor) }
+        { RowLine(it, supportingColor) }
     },
 ) {
     ListItem(
-        headlineContent = { Text(title, style = MaterialTheme.typography.bodyLarge) },
+        headlineContent = { RowTitle(title) },
         supportingContent = supportingContent,
         leadingContent = { RowIcon(icon) },
         trailingContent = {
