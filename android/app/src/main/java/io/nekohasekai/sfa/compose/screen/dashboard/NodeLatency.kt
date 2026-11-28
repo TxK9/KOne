@@ -260,6 +260,7 @@ internal object NodeLatency {
         val focus = withContext(Dispatchers.IO) { setOfNotNull(Settings.selectedProfile, proxied) }
         val due = due(profiles.map { it.id }, shown.keys, focus)
         val network = physicalNetwork(context)
+        val looped = network == null && defaultIsVpn(context)
         val over = network?.let { context.getSystemService(ConnectivityManager::class.java)?.getNetworkCapabilities(it) }?.let {
             if (it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) "Wi-Fi" else if (it.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) "mobile data" else "another network"
         } ?: "the default route"
@@ -268,7 +269,7 @@ internal object NodeLatency {
             async(Dispatchers.IO) {
                 gate.withPermit {
                     val endpoint = endpointOf(profile)
-                    val sample = endpoint?.let { measure(it, network) }
+                    val sample = endpoint?.let { if (looped) NO_ROUTE else measure(it, network) }
                     // A changed failure is logged once, without the server, so a phone check has a lead.
                     if (sample?.failure != null && tcpHistory[profile.id]?.lastOrNull()?.failure != sample.failure) {
                         Log.w(TAG, "Node ${profile.id} handshake: ${sample.failure} over $over")
@@ -298,13 +299,14 @@ internal object NodeLatency {
             coroutineScope {
                 withContext(Dispatchers.Main) { watch(profiles.map { it.id }) }
                 val network = physicalNetwork(context)
+                val looped = network == null && defaultIsVpn(context)
                 val gate = Semaphore(SWEEP_PARALLEL)
                 var done = 0
                 for (profile in profiles) {
                     gate.acquire()
                     launch(Dispatchers.IO) {
                         try {
-                            val sample = endpointOf(profile)?.let { measure(it, network) }
+                            val sample = endpointOf(profile)?.let { if (looped) NO_ROUTE else measure(it, network) }
                             withContext(Dispatchers.Main) {
                                 recordTcp(profile.id, sample)
                                 onProgress(++done)
@@ -426,6 +428,20 @@ internal object NodeLatency {
 
     /** Same interval on Wi-Fi and mobile data. */
     fun gap(): Long = INTERVAL_MS / 1_000
+
+    /**
+     * A handshake with no network under the VPN. Without a physical network the default route is
+     * this app's own tunnel, whose stack answers any handshake locally in a few milliseconds: every
+     * node, dead or alive, would look fast (airplane mode, or the moment between Wi-Fi and mobile data).
+     */
+    private val NO_ROUTE = LatencySample(null, "No network")
+
+    /** True when the default route is a VPN, which for this app is its own tunnel. */
+    private fun defaultIsVpn(context: Context): Boolean {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val caps = manager.activeNetwork?.let { manager.getNetworkCapabilities(it) } ?: return false
+        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+    }
 
     /** A validated non-VPN network with internet, Wi-Fi first; null falls back to the default route. */
     @Suppress("DEPRECATION")
