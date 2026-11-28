@@ -36,3 +36,23 @@ Only explicitly shared project files belong in this repository. Keep private
 conversations, local device information, credentials, signing material, personal
 images and unrelated notes outside it. English text alone is not anonymity or
 a restriction on the provider's account and network metadata.
+
+## Restored core sources (2026-11-28)
+
+The root `.gitignore` rules `**/build/` and `**/device/` had excluded five core
+files from the initial export: `core/cmd/internal/build/main.go` and the four
+files in `core/transport/device/`. They are restored from upstream sing-box
+commit `c992297988288565a24a6d36e2cf4d77cb835fcd`. Each file's SHA-256 matches
+its `SNAPSHOT.json` entry, and the paths are re-included in `.gitignore`. With
+them, `go build ./cmd/sing-box` succeeds in `core/` (Go 1.25.5). No other
+non-translation file listed in `SNAPSHOT.json` is missing.
+
+## Unit tests in restricted cloud sessions
+
+Some cloud network policies refuse `jitpack.io`, `api.xposed.info` and the
+Sonatype snapshot repository, so `./gradlew testOtherDebugUnitTest` cannot
+resolve the Android dependency graph. In that case, `tools/jvm-unit-harness/run.sh`
+copies the pure-JVM sources (`PairedProfile`, `CountryProfileGrouping`) and their
+tests into a plain Kotlin JVM project and runs them using only Maven Central. This
+gives unit-test evidence only. It is not an Android compile, so changes to
+Android-bound files still need a full Gradle build.
