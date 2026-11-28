@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.LocalContentColor
@@ -47,6 +48,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
@@ -112,12 +116,14 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
     val country = Countries.byCode(info?.country)
     val countryName = country?.let { if (chinese) it.zh else it.en }
     val city = info?.city
+    // The city in the serif, its country beside "Exit" above it: a long "City, Country" never runs off the card.
     val place = when {
-        city != null && countryName != null -> "$city, $countryName"
+        city != null -> city
         countryName != null -> countryName
-        exit.detecting -> "…"
+        exit.detecting -> stringResource(R.string.kone_card_finding)
         else -> stringResource(R.string.kone_card_unknown)
     }
+    val overline = listOfNotNull(stringResource(R.string.kone_card_exit), countryName?.takeIf { city != null }).joinToString("  ·  ")
     val selected = uiState.profiles.firstOrNull { it.id == uiState.selectedProfileId }
     val uptime = rememberUptime(uiState.serviceStartTime)
     var revealed by remember(info?.ip) { mutableStateOf(false) }
@@ -134,12 +140,12 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
             if (code != null && country != null) FlagGlyph(code, size = 28.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(26.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 BText(
-                    stringResource(R.string.kone_card_exit).uppercase(LocalConfiguration.current.locales[0]),
+                    overline.uppercase(LocalConfiguration.current.locales[0]),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
                     maxLines = 1,
                     modifier = Modifier.graphicsLayer { alpha = 0.6f },
                 )
-                FlapText(place, TextStyle(fontFamily = FontFamily.Serif, fontSize = 26.sp, lineHeight = 30.sp))
+                FlapText(place, TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp))
             }
         }
         CardLine(
@@ -165,26 +171,25 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
             listOfNotNull(selected?.name, selected?.let { NodeLatency[it.id] }?.takeIf { !it.failed }?.label).joinToString("  ·  ").ifBlank { "—" },
         )
         if (uptime.isNotEmpty()) CardLine(stringResource(R.string.kone_card_time), uptime)
-        CardLine(stringResource(R.string.kone_card_speed), "↓ ${uiState.downlink}   ↑ ${uiState.uplink}")
+        CardLine(stringResource(R.string.kone_card_speed), "↓ ${uiState.downlink}   ↑ ${uiState.uplink}", rule = host.homeState != HomeState.None)
         if (host.homeState != HomeState.None) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Only here does Home lead to its own page, and only when asked: the whole line opens it,
+            // so its state is read in full rather than cut short beside a button.
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.kone_card_open), onClick = host.openHome)
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 CardLabel(stringResource(R.string.kone_card_home))
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HomeDot(host.homeState)
-                    FitText(host.homeStatus, MaterialTheme.typography.bodyMedium, minSp = 11f, modifier = Modifier.weight(1f, fill = false))
+                    FitText(host.homeStatus, MaterialTheme.typography.bodyMedium, minSp = 11f, lines = 2, modifier = Modifier.weight(1f, fill = false))
                 }
-                // Only here does Home lead to its own page, and only when asked.
-                Box(
-                    Modifier
-                        .heightIn(min = 36.dp)
-                        .clip(CircleShape)
-                        .background(LocalContentColor.current.copy(alpha = 0.08f))
-                        .clickable(role = Role.Button, onClick = host.openHome)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    BText(stringResource(R.string.kone_card_open), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(20.dp).graphicsLayer { alpha = 0.6f })
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -203,13 +208,23 @@ private fun CardLabel(text: String) {
     )
 }
 
-/** One line of the card: a small-capitals label and its value, the value whole, never cut. */
+/**
+ * One line of the card: a small-capitals label and its value, the value whole, never cut, over a
+ * hairline like the rows of the node index ([rule] off for the last line).
+ */
 @Composable
-private fun CardLine(label: String, value: String, modifier: Modifier = Modifier, flap: Boolean = false) {
+private fun CardLine(label: String, value: String, modifier: Modifier = Modifier, flap: Boolean = false, rule: Boolean = true) {
+    val ink = LocalContentColor.current
     Row(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
+            .then(
+                if (rule) Modifier.drawBehind {
+                    val line = 0.6.dp.toPx()
+                    drawRect(ink.copy(alpha = 0.12f), topLeft = Offset(0f, size.height - line), size = Size(size.width, line))
+                } else Modifier,
+            )
             .clip(RoundedCornerShape(10.dp))
             .then(modifier)
             .padding(vertical = 6.dp),

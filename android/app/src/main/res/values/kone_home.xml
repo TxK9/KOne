@@ -17,7 +17,8 @@
     <string name="kone_places_search_open">Search nodes</string>
     <!-- The connection card (ExitCard.kt). -->
     <string name="kone_card_exit">Exit</string>
-    <string name="kone_card_unknown">Locating</string>
+    <string name="kone_card_unknown">Not found</string>
+    <string name="kone_card_finding">Finding the exit</string>
     <string name="kone_card_ip">IP</string>
     <string name="kone_card_reveal">Show address</string>
     <string name="kone_card_copied">Address copied</string>

@@ -14,7 +14,8 @@
     </plurals>
     <string name="kone_places_search_open">搜尋節點</string>
     <string name="kone_card_exit">出口</string>
-    <string name="kone_card_unknown">定位中</string>
+    <string name="kone_card_unknown">未找到</string>
+    <string name="kone_card_finding">正在尋找出口</string>
     <string name="kone_card_ip">IP</string>
     <string name="kone_card_reveal">顯示位址</string>
     <string name="kone_card_copied">已複製位址</string>
