@@ -75,4 +75,77 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    private fun node(link: String): JSONObject =
+        JSONObject(PairedProfile.fromVlessLink(link)).getJSONArray("outbounds").getJSONObject(1)
+
+    private fun rejection(link: String): String? =
+        try { PairedProfile.fromVlessLink(link); null } catch (error: IllegalArgumentException) { error.message }
+
+    @Test
+    fun stripsBracketsFromIpv6Server() {
+        val result = node(link.replace("node.invalid:443", "[2001:db8::1]:8443"))
+        assertEquals("2001:db8::1", result.getString("server"))
+        assertEquals(8443, result.getInt("server_port"))
+    }
+
+    @Test
+    fun ignoresUnencodedDisplayNameFragment() {
+        val result = node("$link#Tokyo 01 \uD83C\uDDEF\uD83C\uDDF5")
+        assertEquals("node.invalid", result.getString("server"))
+    }
+
+    @Test
+    fun rejectsNonCanonicalIdentifier() {
+        assertEquals("Invalid connection identifier", rejection(link.replace("00000000-0000-0000-0000-000000000001", "1-1-1-1-1")))
+        assertEquals("Invalid connection identifier", rejection(link.replace("00000000-0000-0000-0000-000000000001@", "")))
+    }
+
+    @Test
+    fun mapsMalformedPercentEncodingToLinkError() {
+        assertEquals("Invalid connection link", rejection("$link&spx=%zz"))
+    }
+
+    @Test
+    fun defaultsBlankFingerprintToChrome() {
+        val tls = node("$link&fp=").getJSONObject("tls")
+        assertEquals("chrome", tls.getJSONObject("utls").getString("fingerprint"))
+    }
+
+    @Test
+    fun carriesAlpnList() {
+        val alpn = node("$link&alpn=h2%2Chttp%2F1.1").getJSONObject("tls").getJSONArray("alpn")
+        assertEquals(listOf("h2", "http/1.1"), (0 until alpn.length()).map { alpn.getString(it) })
+        assertEquals(false, node(link).getJSONObject("tls").has("alpn"))
+    }
+
+    @Test
+    fun acceptsVisionAndRejectsUnknownFlows() {
+        assertEquals("xtls-rprx-vision", node(link).getString("flow"))
+        assertEquals(false, node(link.replace("&flow=xtls-rprx-vision", "&flow=")).has("flow"))
+        assertEquals("Unsupported VLESS flow", rejection(link.replace("xtls-rprx-vision", "xtls-rprx-direct")))
+    }
+
+    @Test
+    fun rejectsNonObjectRuleWithFormatError() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val original = config.getJSONObject("route").getJSONArray("rules")
+        val reordered = JSONArray().put("not-a-rule")
+        for (index in 0 until original.length()) reordered.put(original.getJSONObject(index))
+        config.getJSONObject("route").put("rules", reordered)
+        val message = try { PairedProfile.requirePaired(config.toString()); null } catch (error: IllegalArgumentException) { error.message }
+        assertEquals("Invalid configuration format", message)
+    }
+
+    @Test
+    fun derivesBoundedDisplayNameFromFragment() {
+        assertEquals("Tokyo 01", PairedProfile.displayName("$link#Tokyo%2001"))
+        assertEquals("Tokyo 01", PairedProfile.displayName("$link#Tokyo\t 01"))
+        assertEquals("A+B", PairedProfile.displayName("$link#A+B"))
+        assertEquals("100%", PairedProfile.displayName("$link#100%"))
+        assertEquals(null, PairedProfile.displayName(link))
+        assertEquals(null, PairedProfile.displayName("$link#%20"))
+        val long = PairedProfile.displayName("$link#" + "x".repeat(63) + "\uD83C\uDDEF\uD83C\uDDF5")
+        assertEquals("x".repeat(63), long)
+    }
 }

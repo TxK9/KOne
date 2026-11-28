@@ -14,25 +14,59 @@ object PairedProfile {
     private fun obj(vararg values: Pair<String, Any>) = JSONObject().apply { values.forEach { put(it.first, it.second) } }
     private fun array(vararg values: Any) = JSONArray().apply { values.forEach { put(it) } }
 
+    private val CANONICAL_UUID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+    private val SUPPORTED_FLOWS = setOf("", "xtls-rprx-vision")
+
+    private const val DISPLAY_NAME_LIMIT = 64
+
+    /**
+     * The link's `#fragment` decoded as a profile name, or null when it is absent or blank.
+     * Control characters become spaces, runs of whitespace collapse, and the result is
+     * bounded to [DISPLAY_NAME_LIMIT] chars without splitting a surrogate pair. A literal
+     * `+` is kept: fragments are not form-encoded.
+     */
+    fun displayName(link: String): String? {
+        val raw = link.trim().substringAfter('#', "").takeIf { it.isNotBlank() } ?: return null
+        val decoded = runCatching { URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8") }.getOrDefault(raw)
+        val cleaned = decoded.map { if (it.isISOControl()) ' ' else it }.joinToString("").trim().replace(Regex("\\s+"), " ")
+        if (cleaned.isEmpty()) return null
+        if (cleaned.length <= DISPLAY_NAME_LIMIT) return cleaned
+        val end = if (cleaned[DISPLAY_NAME_LIMIT - 1].isHighSurrogate()) DISPLAY_NAME_LIMIT - 1 else DISPLAY_NAME_LIMIT
+        return cleaned.substring(0, end).trimEnd()
+    }
+
     fun fromVlessLink(link: String, rulesDirectory: String = "rules"): String {
-        val uri = try { URI(link.trim()) } catch (_: Exception) { throw IllegalArgumentException("Invalid connection link") }
+        // The fragment is only a display name. Share links often carry it unencoded
+        // (spaces, emoji), which java.net.URI rejects, so drop it before parsing.
+        val uri = try { URI(link.trim().substringBefore('#')) } catch (_: Exception) { throw IllegalArgumentException("Invalid connection link") }
         require(uri.scheme.equals("vless", true)) { "Import a VLESS link; use a complete sing-box configuration for other protocols" }
-        val uuid = try { UUID.fromString(uri.userInfo).toString() } catch (_: Exception) { throw IllegalArgumentException("Invalid connection identifier") }
-        val host = uri.host?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("Connection server is missing")
+        // UUID.fromString is lenient ("1-1-1-1-1" parses) and would silently rewrite a
+        // malformed credential into a different one, so require the canonical form first.
+        val userInfo = uri.userInfo.orEmpty()
+        require(CANONICAL_UUID.matches(userInfo)) { "Invalid connection identifier" }
+        val uuid = UUID.fromString(userInfo).toString()
+        // java.net.URI keeps the brackets of an IPv6 literal; sing-box expects the bare address.
+        val host = uri.host?.removeSurrounding("[", "]")?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("Connection server is missing")
         val port = if (uri.port == -1) 443 else uri.port
         require(port in 1..65535) { "Invalid connection port" }
         val parameters = mutableMapOf<String, String>()
         uri.rawQuery.orEmpty().split('&').filter { it.isNotBlank() }.forEach {
             val pieces = it.split('=', limit = 2)
-            val key = URLDecoder.decode(pieces[0], "UTF-8")
+            val key = decodeComponent(pieces[0])
             require(!parameters.containsKey(key)) { "Connection contains duplicate parameters" }
-            parameters[key] = URLDecoder.decode(pieces.getOrElse(1) { "" }, "UTF-8")
+            parameters[key] = decodeComponent(pieces.getOrElse(1) { "" })
         }
         require(parameters["type"].orEmpty() in setOf("", "tcp")) { "Import this transport using a complete configuration" }
         require(parameters["security"] in setOf("reality", "tls")) { "The paired configuration requires an encrypted VLESS connection" }
+        val flow = parameters["flow"].orEmpty()
+        require(flow in SUPPORTED_FLOWS) { "Unsupported VLESS flow" }
         val serverName = parameters["sni"]?.takeIf { it.isNotBlank() } ?: host
         val tls = obj("enabled" to true, "server_name" to serverName,
-            "utls" to obj("enabled" to true, "fingerprint" to (parameters["fp"] ?: "chrome")))
+            "utls" to obj("enabled" to true, "fingerprint" to (parameters["fp"]?.takeIf { it.isNotBlank() } ?: "chrome")))
+        parameters["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }?.let {
+            tls.put("alpn", JSONArray(it))
+        }
         if (parameters["security"] == "reality") {
             val publicKey = parameters["pbk"] ?: throw IllegalArgumentException("Reality public key is missing")
             val decoded = try { Base64.getUrlDecoder().decode(publicKey) } catch (_: Exception) { ByteArray(0) }
@@ -43,8 +77,15 @@ object PairedProfile {
         }
         val node = obj("type" to "vless", "tag" to "node", "server" to host, "server_port" to port,
             "uuid" to uuid, "tls" to tls)
-        parameters["flow"]?.takeIf { it.isNotBlank() }?.let { node.put("flow", it) }
+        if (flow.isNotEmpty()) node.put("flow", flow)
         return build(node, rulesDirectory)
+    }
+
+    /** Malformed percent escapes surface as the generic link error instead of a decoder message. */
+    private fun decodeComponent(value: String): String = try {
+        URLDecoder.decode(value, "UTF-8")
+    } catch (_: IllegalArgumentException) {
+        throw IllegalArgumentException("Invalid connection link")
     }
 
     fun build(node: JSONObject, rulesDirectory: String = "rules"): String {
@@ -117,7 +158,7 @@ object PairedProfile {
         }
         require(privateIndex != null) { "Configuration has no Tailscale private-network rule" }
         for (index in 0 until privateIndex) {
-            val earlier = routes.getJSONObject(index)
+            val earlier = routes.optJSONObject(index) ?: throw IllegalArgumentException("Invalid configuration format")
             val action = earlier.optString("action", "route")
             val dnsOnly = earlier.optString("protocol") == "dns"
             require(action in setOf("sniff", "resolve") || (action == "hijack-dns" && dnsOnly)) { "A rule before the private-network rule would override Home traffic." }
