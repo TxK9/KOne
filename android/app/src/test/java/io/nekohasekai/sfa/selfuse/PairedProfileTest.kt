@@ -75,4 +75,38 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    @Test
+    fun ignoresUnescapedDisplayNameFragment() {
+        val config = JSONObject(PairedProfile.fromVlessLink("$link#My Node | HK 01"))
+        val node = config.getJSONArray("outbounds").getJSONObject(1)
+        assertEquals("node.invalid", node.getString("server"))
+    }
+
+    @Test
+    fun stripsIpv6LiteralBrackets() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link.replace("node.invalid", "[2001:db8::1]").replace("sni=example.org&", "")))
+        val node = config.getJSONArray("outbounds").getJSONObject(1)
+        assertEquals("2001:db8::1", node.getString("server"))
+        assertEquals(443, node.getInt("server_port"))
+        assertEquals("2001:db8::1", node.getJSONObject("tls").getString("server_name"))
+    }
+
+    @Test
+    fun reportsMalformedEscapeAsInvalidLink() {
+        val failure = runCatching { PairedProfile.fromVlessLink("$link&sid=%zz") }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertEquals("Invalid connection link", failure?.message)
+    }
+
+    @Test
+    fun rejectsNonObjectRuleBeforePrivateRoute() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val original = config.getJSONObject("route").getJSONArray("rules")
+        val reordered = JSONArray().put("not-a-rule")
+        for (index in 0 until original.length()) reordered.put(original.getJSONObject(index))
+        config.getJSONObject("route").put("rules", reordered)
+        val failure = runCatching { PairedProfile.requirePaired(config.toString()) }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
 }
