@@ -36,7 +36,6 @@ import io.nekohasekai.sfa.compose.component.KoneTitleStyle
 import io.nekohasekai.sfa.compose.screen.dashboard.DoubleRule
 import io.nekohasekai.sfa.compose.screen.dashboard.Fleuron
 import io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn
-import io.nekohasekai.sfa.compose.screen.dashboard.fadeUnder
 import io.nekohasekai.sfa.compose.screen.dashboard.giltColor
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
@@ -82,8 +81,6 @@ fun LicensesScreen(navController: NavController) {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            // The terms fade out just under the clear top bar instead of running through its title.
-            .fadeUnder(scaffoldPadding.calculateTopPadding() + 8.dp)
             .verticalScroll(rememberScrollState())
             .padding(
                 top = scaffoldPadding.calculateTopPadding() + 20.dp,

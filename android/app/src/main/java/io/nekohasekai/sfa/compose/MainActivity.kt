@@ -50,6 +50,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.foundation.background
+import io.nekohasekai.sfa.compose.screen.dashboard.fadeUnder
 import io.nekohasekai.sfa.compose.theme.BackdropFloatingActionButton as FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
@@ -1079,7 +1080,15 @@ class MainActivity :
                             usbIPStatusViewModel = usbIPStatusViewModel,
                             openConnectStatusViewModel = openConnectStatusViewModel,
                             openVPNStatusViewModel = openVPNStatusViewModel,
-                            modifier = Modifier.fillMaxSize(),
+                            // Every page but the home's, whose city stands at the top by design,
+                            // fades what scrolls up under the clear top bar before it meets the title.
+                            modifier = Modifier.fillMaxSize().then(
+                                if (currentRoute != Screen.Dashboard.route) {
+                                    Modifier.fadeUnder(paddingValues.calculateTopPadding() + 8.dp)
+                                } else {
+                                    Modifier
+                                },
+                            ),
                         )
                         }
                     }
