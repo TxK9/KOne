@@ -173,7 +173,7 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
                     color = giltColor(),
                     maxLines = 1,
                 )
-                FlapText(place, TextStyle(fontFamily = KoneSerif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp))
+                FlapText(place, TextStyle(fontFamily = KoneSerif, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.3).sp, fontFeatureSettings = "lnum"))
             }
         }
         DoubleRule(Modifier.padding(bottom = 4.dp))

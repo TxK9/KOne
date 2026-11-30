@@ -22,9 +22,10 @@ import io.nekohasekai.sfa.compose.theme.BackdropText
 internal val KoneTitleStyle = TextStyle(
     fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
     fontWeight = FontWeight.Normal,
-    fontSize = 30.sp,
-    lineHeight = 34.sp,
+    fontSize = 33.sp,
+    lineHeight = 38.sp,
     letterSpacing = (-0.3).sp,
+    fontFeatureSettings = "lnum",
 )
 
 /**

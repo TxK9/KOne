@@ -389,7 +389,7 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
                 // The number in an italic serif, as a catalogue numbers its plates; the node in use wears a gilt dot.
                 BText(
                     "%02d".format(index + 1),
-                    style = TextStyle(fontFamily = KoneSerif, fontStyle = FontStyle.Italic, fontSize = 15.sp, fontFeatureSettings = "tnum"),
+                    style = TextStyle(fontFamily = KoneSerif, fontStyle = FontStyle.Italic, fontSize = 17.sp, fontFeatureSettings = "lnum, tnum"),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer { alpha = 0.5f * (1f - mark.coerceIn(0f, 1f)) },
@@ -413,7 +413,7 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
             }
             FitText(
                 if (showFlag) node.name else shortName(node.name, code),
-                TextStyle(fontFamily = KoneSerif, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
+                TextStyle(fontFamily = KoneSerif, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.1).sp, fontFeatureSettings = "lnum"),
                 minSp = 13f,
                 modifier = Modifier.weight(1f).graphicsLayer { alpha = shade },
             )
@@ -477,7 +477,7 @@ private fun SearchField(query: String, total: Int, onQuery: (String) -> Unit, on
     ) {
         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(19.dp).graphicsLayer { alpha = 0.7f })
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            val style = TextStyle(fontFamily = KoneSerif, fontSize = 19.sp, lineHeight = 24.sp)
+            val style = TextStyle(fontFamily = KoneSerif, fontSize = 20.sp, lineHeight = 25.sp, fontFeatureSettings = "lnum")
             if (query.isEmpty()) {
                 BText(stringResource(R.string.kone_places_search, total), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.45f })
             }

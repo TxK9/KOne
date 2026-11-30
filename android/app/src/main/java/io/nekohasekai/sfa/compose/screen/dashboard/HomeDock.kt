@@ -260,7 +260,8 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
                 },
                 label = "nodeName",
             ) { shown ->
-                FitText(shown, TextStyle(fontFamily = KoneSerif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp), minSp = 20f)
+                // Lining figures: the serif's old-style ones sit low and small beside Chinese.
+                FitText(shown, TextStyle(fontFamily = KoneSerif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp, fontFeatureSettings = "lnum"), minSp = 20f)
             }
         }
         if (!empty && !waiting) {

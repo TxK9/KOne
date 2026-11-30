@@ -162,7 +162,7 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
         ) { shown ->
             FitText(
                 shown.city,
-                TextStyle(fontFamily = KoneSerif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+                TextStyle(fontFamily = KoneSerif, fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.6).sp),
                 minSp = 32f,
                 lines = 2,
             )
@@ -185,7 +185,7 @@ internal fun CityLabel(city: String, country: String, time: String, modifier: Mo
     Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FitText(
             city,
-            TextStyle(fontFamily = KoneSerif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+            TextStyle(fontFamily = KoneSerif, fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.6).sp),
             minSp = 32f,
             lines = 2,
         )

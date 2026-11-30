@@ -67,9 +67,10 @@ val Typography =
         TextStyle(
             fontFamily = KoneSerif,
             fontWeight = FontWeight.Normal,
-            fontSize = 24.sp,
-            lineHeight = 30.sp,
+            fontSize = 26.sp,
+            lineHeight = 32.sp,
             letterSpacing = (-0.2).sp,
+            fontFeatureSettings = "lnum",
         ),
         titleMedium =
         TextStyle(

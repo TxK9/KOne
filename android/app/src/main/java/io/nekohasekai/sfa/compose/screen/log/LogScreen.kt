@@ -203,6 +203,8 @@ private val SERIF = androidx.compose.ui.text.TextStyle(
     fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
     fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
     letterSpacing = (-0.3).sp,
+    // Lining figures: the serif's old-style ones sit low and small beside Chinese and in the speeds.
+    fontFeatureSettings = "lnum",
 )
 
 @Composable
@@ -218,7 +220,7 @@ private fun Speed(label: String, value: String, modifier: Modifier) {
             },
             label = "speed",
         ) { shown ->
-            Text(shown, style = SERIF.copy(fontSize = 32.sp, lineHeight = 38.sp, fontFeatureSettings = "tnum"), maxLines = 1)
+            Text(shown, style = SERIF.copy(fontSize = 34.sp, lineHeight = 40.sp, fontFeatureSettings = "lnum, tnum"), maxLines = 1)
         }
     }
 }
