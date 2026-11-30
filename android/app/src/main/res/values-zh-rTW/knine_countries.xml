@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knine_profile_actions">設定檔操作</string>
+    <string name="knine_categories_summary">節點分類</string>
+    <string name="knine_categories_expand">展開分類</string>
+    <string name="knine_categories_collapse">收合分類</string>
+    <string name="knine_node_preview">節點預覽</string>
+    <string name="knine_node_use">選用節點</string>
+    <string name="knine_node_exit_unverified">出口 IP 尚未驗證。</string>
+    <string name="knine_classify_current">將目前設定檔歸入這裡</string>
+    <string name="knine_country_empty">暫無節點</string>
+    <string name="knine_country_selected">目前節點</string>
+    <string name="knine_country_change">調整分類</string>
+    <string name="knine_country_more">其餘 %1$d 個節點</string>
+    <string name="knine_country_show_two">收合其餘</string>
+    <string name="knine_country_custom_name">自訂分類名稱</string>
+</resources>

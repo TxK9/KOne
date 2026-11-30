@@ -36,3 +36,17 @@ Only explicitly shared project files belong in this repository. Keep private
 conversations, local device information, credentials, signing material, personal
 images and unrelated notes outside it. English text alone is not anonymity or
 a restriction on the provider's account and network metadata.
+
+## Translation checks
+
+`python3 android/config/translations/check_translations.py` compares every locale
+under `android/app/src/main/res` with the English defaults. It reports missing
+keys, stale keys and format placeholder differences. Simplified (`zh-rCN`) and
+Traditional (`zh-rTW`) Chinese must be complete. Other upstream locales fall back
+to English for KOne-specific strings and are reported only. The check uses only
+the Python standard library and does not need the Android SDK.
+
+A cloud workspace whose network policy blocks `jitpack.io` and the Sonatype
+snapshot repository cannot resolve all Gradle dependencies. There, only
+resource-level checks such as this script and `aapt2 compile` are available.
+Those checks are not compilation or unit-test evidence.
