@@ -2,6 +2,9 @@ package io.nekohasekai.sfa.compose.theme
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import android.os.Build
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +95,18 @@ fun KnineGlassBottomSheet(
     }
 }
 
+/**
+ * A popup's material: frosted vellum in the page's tone over the city gone out of focus behind it
+ * (Android 12 and later blur it), nearly opaque paper before; never clear, so its words never sit on
+ * the open picture.
+ */
+private fun frostedPanel(dark: Boolean, alpha: Float = 0.84f): Color =
+    Color(if (dark) KninePalette.DARK_READING_SURFACE else KninePalette.LIGHT_READING_SURFACE)
+        .copy(alpha = if (Build.VERSION.SDK_INT >= 31) alpha else 0.97f)
+
+/** The finishing's one accent, beside light ink and beside dark. */
+private fun gilt(dark: Boolean): Color = if (dark) Color(0xFFD9BE87) else Color(0xFF94702F)
+
 @Composable
 fun KnineGlassAlertDialog(
     onDismissRequest: () -> Unit,
@@ -109,8 +124,9 @@ fun KnineGlassAlertDialog(
             dismissButton = dismissButton,
             title = title,
             text = text,
+            modifier = Modifier.border(BorderStroke(0.7.dp, gilt(dark).copy(alpha = 0.45f)), RoundedCornerShape(24.dp)),
             shape = RoundedCornerShape(24.dp),
-            containerColor = wallpaperPanelColor(Color(if (dark) KninePalette.DARK_READING_SURFACE else KninePalette.LIGHT_READING_SURFACE).copy(alpha = 0.91f)),
+            containerColor = frostedPanel(dark),
             tonalElevation = 0.dp,
         )
     }
@@ -127,14 +143,16 @@ fun KnineDropdownMenu(
     WallpaperPopupVisibility(expanded)
     GlassTheme(freezeKey = expanded) {
         val dark = MaterialTheme.colorScheme.onSurface.red > 0.5f
+        // Frosted vellum with a gilt hairline edge, as a card slipped from an envelope.
         NativeDropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
             modifier = modifier,
-            shape = RoundedCornerShape(20.dp),
-            containerColor = wallpaperPanelColor(Color(if (dark) KninePalette.DARK_READING_SURFACE else KninePalette.LIGHT_READING_SURFACE).copy(alpha = 0.97f)),
+            shape = RoundedCornerShape(18.dp),
+            containerColor = frostedPanel(dark, 0.86f),
             tonalElevation = 0.dp,
             shadowElevation = if (LocalTransparentUi.current) 0.dp else 8.dp,
+            border = BorderStroke(0.7.dp, gilt(dark).copy(alpha = 0.45f)),
             content = content,
         )
     }
@@ -162,9 +180,10 @@ fun KnineDialogSurface(modifier: Modifier = Modifier, content: @Composable Colum
         androidx.compose.material3.Surface(
             modifier = modifier,
             shape = RoundedCornerShape(24.dp),
-            color = wallpaperPanelColor(Color(if (dark) KninePalette.DARK_READING_SURFACE else KninePalette.LIGHT_READING_SURFACE).copy(alpha = 0.97f)),
+            color = frostedPanel(dark, 0.9f),
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 0.dp,
+            border = BorderStroke(0.7.dp, gilt(dark).copy(alpha = 0.45f)),
         ) { Column(content = content) }
     }
 }

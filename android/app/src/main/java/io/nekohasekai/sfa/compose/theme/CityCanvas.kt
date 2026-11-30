@@ -84,7 +84,8 @@ private val SOFTEN = 12.dp
 // Long enough that a band's end reads as the sky darkening, not as the edge of a bar.
 private val FEATHER = 80.dp
 private val DEPTH_BLUR = 2.dp
-private val FOCUS_BLUR = 4.dp
+// Behind a popup the city frosts, so a menu or dialog reads as vellum laid over it.
+private val FOCUS_BLUR = 14.dp
 // The city being flown away from goes well out of focus before the next one comes in.
 private val LEAVE_BLUR = 12.dp
 // Behind a sheet: deep enough that only light and colour come through, as through frosted glass.

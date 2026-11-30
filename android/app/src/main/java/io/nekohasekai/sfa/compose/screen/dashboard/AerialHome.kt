@@ -235,7 +235,30 @@ internal fun AerialConnect(
     val transition = rememberInfiniteTransition(label = "connect")
     val sweep by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "sweep")
     val breath by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    // The moment the connection holds: a gilt ring spreads from the button and fades, as a seal
+    // pressed into wax, with one firm tap under the thumb. Not when the page opens already connected.
+    val gilt = giltColor()
+    val seal = remember { Animatable(1f) }
+    var wasStarted by remember { mutableStateOf(started) }
+    LaunchedEffect(started) {
+        if (started && !wasStarted) {
+            haptics.confirm()
+            if (moving) {
+                seal.snapTo(0f)
+                seal.animateTo(1f, tween(1150, easing = FastOutSlowInEasing))
+            }
+        }
+        wasStarted = started
+    }
     Box(modifier.size(outer), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(outer)) {
+            val spread = seal.value
+            if (spread < 1f) {
+                val from = inner.toPx() / 2f
+                val radius = from + (size.minDimension / 2f - from + 26.dp.toPx()) * spread
+                drawCircle(gilt.copy(alpha = 0.75f * (1f - spread)), radius = radius, style = Stroke((1.6f - spread).dp.toPx()))
+            }
+        }
         if (halo > 0f) {
             Canvas(Modifier.size(outer)) {
                 val pulse = if (moving) 0.65f + 0.35f * breath else 1f
