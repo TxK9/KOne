@@ -306,7 +306,7 @@ fun AppSettingsScreen(
                         transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(120)) },
                         label = "blockState",
                     ) { state ->
-                        Text(
+                        RowLine(
                             stringResource(
                                 when (state) {
                                     true -> R.string.kone_app_block_without_vpn_on
@@ -314,7 +314,6 @@ fun AppSettingsScreen(
                                     null -> R.string.kone_app_block_without_vpn_unknown
                                 },
                             ),
-                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
                 },
@@ -393,7 +392,7 @@ fun AppSettingsScreen(
             ListItem(
                 headlineContent = { RowTitle(stringResource(R.string.kone_app_cache)) },
                 supportingContent = size?.let {
-                    { Text(Formatter.formatFileSize(context, it), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.alpha(0.72f)) }
+                    { RowLine(Formatter.formatFileSize(context, it)) }
                 },
                 leadingContent = { RowIcon(Icons.Outlined.DeleteSweep) },
                 trailingContent = {

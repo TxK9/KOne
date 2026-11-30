@@ -2,26 +2,29 @@ package io.nekohasekai.sfa.compose.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// Use Android's default sans family with plain
-// body text and Medium/SemiBold headings. Keep those choices across photos.
+/*
+ * Two faces: the serif (KoneSerif) for what is looked at, titles and names, and the sans (KoneSans,
+ * Jost) for everything read: rows, buttons, labels and small capitals. Jost's lowercase sits a
+ * little lower than Roboto's, so body and label sizes are half a step up from Material's, and the
+ * small sizes are tracked out a touch, as fine print is on a printed card.
+ */
 val Typography =
     Typography(
         // Display styles
         displayLarge =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
             fontSize = 57.sp,
             lineHeight = 64.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = (-0.2).sp,
         ),
         displayMedium =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
             fontSize = 45.sp,
             lineHeight = 52.sp,
@@ -29,7 +32,7 @@ val Typography =
         ),
         displaySmall =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
             fontSize = 36.sp,
             lineHeight = 44.sp,
@@ -38,7 +41,7 @@ val Typography =
         // Headline styles
         headlineLarge =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
             fontSize = 32.sp,
             lineHeight = 40.sp,
@@ -46,7 +49,7 @@ val Typography =
         ),
         headlineMedium =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
             fontSize = 28.sp,
             lineHeight = 36.sp,
@@ -54,8 +57,8 @@ val Typography =
         ),
         headlineSmall =
         TextStyle(
-            fontFamily = FontFamily.Default,
-            fontWeight = FontWeight.SemiBold,
+            fontFamily = KoneSans,
+            fontWeight = FontWeight.Medium,
             fontSize = 24.sp,
             lineHeight = 32.sp,
             letterSpacing = 0.sp,
@@ -74,68 +77,68 @@ val Typography =
         ),
         titleMedium =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Medium,
-            fontSize = 16.sp,
+            fontSize = 16.5.sp,
             lineHeight = 24.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.1.sp,
         ),
         titleSmall =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
+            fontSize = 14.5.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.15.sp,
         ),
         // Body styles
         bodyLarge =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
-            fontSize = 15.sp,
+            fontSize = 16.sp,
             lineHeight = 23.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.1.sp,
         ),
         bodyMedium =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
-            fontSize = 14.sp,
+            fontSize = 14.5.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.15.sp,
         ),
         bodySmall =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Normal,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             lineHeight = 18.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.2.sp,
         ),
         // Label styles
         labelLarge =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Medium,
-            fontSize = 14.sp,
+            fontSize = 14.5.sp,
             lineHeight = 20.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.2.sp,
         ),
         labelMedium =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Medium,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.3.sp,
         ),
         labelSmall =
         TextStyle(
-            fontFamily = FontFamily.Default,
+            fontFamily = KoneSans,
             fontWeight = FontWeight.Medium,
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
             lineHeight = 16.sp,
-            letterSpacing = 0.sp,
+            letterSpacing = 0.3.sp,
         ),
     )

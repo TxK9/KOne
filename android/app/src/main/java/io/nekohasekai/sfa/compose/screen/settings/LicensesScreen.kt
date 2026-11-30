@@ -154,6 +154,8 @@ private class Paragraph(val text: String, val heading: Boolean)
 /** The works whose licence files KOne ships, by file: their name and the licence's own. */
 private val KNOWN_NOTICES = mapOf(
     "cormorant-garamond-OFL.txt" to ("Cormorant Garamond" to "SIL Open Font License 1.1"),
+    "jost-OFL.txt" to ("Jost" to "SIL Open Font License 1.1"),
+    "noto-serif-sc-OFL.txt" to ("Noto Serif SC · 思源宋体" to "SIL Open Font License 1.1"),
 )
 
 private fun readNotices(context: Context): List<Notice> =

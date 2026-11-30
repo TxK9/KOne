@@ -32,6 +32,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sfa.compose.theme.KnineSwitch
+import io.nekohasekai.sfa.compose.screen.dashboard.pressable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu as DropdownMenu
@@ -44,10 +47,13 @@ import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu as DropdownMenu
 /** How far a row that cannot be used now fades. */
 internal const val DISABLED_ROW_ALPHA = 0.38f
 
-/** A row's icon in the page's own ink, as the hubs' rows have it, rather than the accent. */
+/**
+ * A row's icon as a small seal: the glyph in the page's ink inside a gilt hairline ring, as a crest
+ * is struck on a card, rather than a bare system icon.
+ */
 @Composable
 internal fun RowIcon(icon: ImageVector) {
-    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
+    io.nekohasekai.sfa.compose.component.KnineSeal(icon)
 }
 
 /** A row's title, a little heavier than the line under it. */
@@ -56,10 +62,24 @@ internal fun RowTitle(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
 }
 
-/** The line under a row's title: smaller and a step back, so the title leads. */
+/**
+ * The line under a row's title, such as the choice it holds: in the serif's italic, as a value is
+ * written in by hand on a printed form, a step back so the title leads.
+ */
 @Composable
 internal fun RowLine(text: String, color: Color = Color.Unspecified) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, modifier = if (color == Color.Unspecified) Modifier.alpha(0.72f) else Modifier)
+    Text(
+        text,
+        style = androidx.compose.ui.text.TextStyle(
+            fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            fontSize = androidx.compose.ui.unit.TextUnit(17.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+            lineHeight = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
+            fontFeatureSettings = "lnum",
+        ),
+        color = color,
+        modifier = if (color == Color.Unspecified) Modifier.alpha(0.8f) else Modifier,
+    )
 }
 
 /**
@@ -91,10 +111,12 @@ internal fun SettingsSwitchRow(
                 }
             }
         },
+        // Pressed, the row sinks a hair rather than washing grey; it keeps the switch's semantics.
         modifier = modifier
             .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn())
             .alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)
-            .toggleable(value = checked, enabled = enabled && !busy, role = Role.Switch, onValueChange = onCheckedChange),
+            .pressable(onClick = { onCheckedChange(!checked) }, enabled = enabled && !busy, role = Role.Switch, pressedScale = 0.985f)
+            .semantics { toggleableState = androidx.compose.ui.state.ToggleableState(checked) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }
@@ -122,7 +144,7 @@ internal fun SettingsPickRow(
             headlineContent = { RowTitle(title) },
             supportingContent = value?.let { { RowLine(it) } },
             leadingContent = icon?.let { { RowIcon(it) } },
-            modifier = Modifier.clickable(enabled = enabled, role = Role.DropdownList) { open = true },
+            modifier = Modifier.pressable(onClick = { open = true }, enabled = enabled, role = Role.DropdownList, pressedScale = 0.985f),
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         Box(Modifier.align(Alignment.BottomEnd)) {
@@ -211,11 +233,11 @@ internal fun SettingsLinkRow(
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(18.dp),
             )
         },
-        modifier = modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).pressable(onClick = onClick, pressedScale = 0.985f),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

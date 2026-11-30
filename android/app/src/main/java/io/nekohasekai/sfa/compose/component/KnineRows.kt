@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -25,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -82,20 +84,16 @@ internal fun KnineNavRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The icon alone in the page's own ink, no tile: it starts on the title's left edge, and a
-        // square of its own keeps every row's words on one line whatever the icon's shape.
-        val ink = MaterialTheme.colorScheme.onSurface
-        Box(Modifier.size(36.dp), contentAlignment = Alignment.CenterStart) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.copy(alpha = 0.82f))
-        }
-        Spacer(Modifier.width(10.dp))
+        // The icon as a small gilt-ringed seal; its fixed size keeps every row's words on one line.
+        KnineSeal(icon)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
             supporting?.let {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                    Text(it, style = MaterialTheme.typography.bodyMedium)
+                    Text(it, style = KnineRowLineStyle, modifier = Modifier.graphicsLayer { alpha = 0.8f })
                 }
             }
         }
@@ -107,12 +105,42 @@ internal fun KnineNavRow(
     }
 }
 
+/** The line under a row's title, in the serif's italic, as a value is written in by hand on a printed form. */
+internal val KnineRowLineStyle: androidx.compose.ui.text.TextStyle
+    get() = androidx.compose.ui.text.TextStyle(
+        fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
+        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+        fontSize = androidx.compose.ui.unit.TextUnit(17.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+        lineHeight = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
+        fontFeatureSettings = "lnum",
+    )
+
+/**
+ * A row's icon as a small seal: the glyph in the page's ink, centred in a gilt hairline ring, as a
+ * crest is struck on a card. Every row in the hubs and the settings pages wears one.
+ */
+@Composable
+internal fun KnineSeal(icon: ImageVector, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
+    Box(
+        modifier
+            .size(34.dp)
+            .border(0.8.dp, gilt.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = ink.copy(alpha = 0.86f))
+    }
+}
+
 /** The quiet arrow at the end of a row that opens a page. */
 @Composable
 internal fun KnineChevron() {
-    Icon(
+    // Fine and in gilt, a pointer rather than a heavy arrow.
+    androidx.compose.material3.Icon(
         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+        tint = io.nekohasekai.sfa.compose.screen.dashboard.giltInk().copy(alpha = 0.9f),
     )
 }

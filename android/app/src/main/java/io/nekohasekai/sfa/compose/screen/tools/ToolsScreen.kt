@@ -356,17 +356,15 @@ private fun ToolRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(36.dp), contentAlignment = Alignment.CenterStart) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = ink.copy(alpha = 0.82f))
-        }
-        Spacer(Modifier.width(10.dp))
+        io.nekohasekai.sfa.compose.component.KnineSeal(icon)
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             }
             if (supporting.isNotEmpty()) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                    Text(supporting, style = MaterialTheme.typography.bodyMedium)
+                    Text(supporting, style = io.nekohasekai.sfa.compose.component.KnineRowLineStyle, modifier = Modifier.graphicsLayer { alpha = 0.8f })
                 }
             }
         }
