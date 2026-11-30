@@ -66,6 +66,12 @@ import io.nekohasekai.sfa.compose.screen.dashboard.NodeWeather
 import io.nekohasekai.sfa.compose.screen.dashboard.WeatherGlyph
 import io.nekohasekai.sfa.compose.screen.dashboard.weatherInk
 import io.nekohasekai.sfa.compose.theme.KnineMotion
+import io.nekohasekai.sfa.compose.theme.KoneSerif
+import io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn
+import io.nekohasekai.sfa.compose.screen.dashboard.giltColor
+import io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.text.font.FontStyle
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 
@@ -105,6 +111,8 @@ internal fun TestRing(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val give by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "ringPress")
+    val gilt = giltColor()
+    val haptics = rememberHaptics()
     Box(
         modifier
             .size(236.dp)
@@ -119,29 +127,51 @@ internal fun TestRing(
                 role = Role.Button,
                 interactionSource = source,
                 indication = null,
-                onClick = onTap,
+                onClick = {
+                    haptics.confirm()
+                    onTap()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
+        // A chronometer's bezel rather than a progress bar: a fine track, gilt graduations inside
+        // it, and the measurement drawn round in a slim gilt stroke, closing in the verdict's ink.
         Canvas(Modifier.fillMaxSize().padding(10.dp)) {
-            val stroke = Stroke(7.dp.toPx(), cap = StrokeCap.Round)
-            val inset = stroke.width / 2
-            val arcSize = Size(size.width - stroke.width, size.height - stroke.width)
+            val stroke = Stroke(3.dp.toPx(), cap = StrokeCap.Round)
+            val inset = stroke.width / 2 + 1.dp.toPx()
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
             val topLeft = Offset(inset, inset)
             val track = when {
-                phase == RingPhase.Running -> 0.12f
-                verdict -> 0.10f
-                else -> breath?.value ?: 0.16f
+                phase == RingPhase.Running -> 0.16f
+                verdict -> 0.14f
+                else -> (breath?.value ?: 0.16f) + 0.06f
             }
-            drawArc(ink.copy(alpha = track), 135f, 270f, false, topLeft, arcSize, style = stroke)
+            drawArc(ink.copy(alpha = track), 135f, 270f, false, topLeft, arcSize, style = Stroke(1.dp.toPx()))
+            // Twenty-eight steps over the dial; the ends and thirds are struck longer.
+            val radius = arcSize.width / 2
+            val outer = radius - 7.dp.toPx()
+            for (step in 0..27) {
+                val major = step % 9 == 0
+                val angle = Math.toRadians(135.0 + 270.0 * step / 27)
+                val dx = kotlin.math.cos(angle).toFloat()
+                val dy = kotlin.math.sin(angle).toFloat()
+                val inner = outer - (if (major) 9.dp else 4.dp).toPx()
+                drawLine(
+                    gilt.copy(alpha = if (major) 0.8f else 0.42f),
+                    Offset(center.x + dx * inner, center.y + dy * inner),
+                    Offset(center.x + dx * outer, center.y + dy * outer),
+                    strokeWidth = (if (major) 1.3.dp else 0.8.dp).toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
             when {
-                spin != null -> drawArc(ink.copy(alpha = 0.85f), spin.value + 135f, 46f, false, topLeft, arcSize, style = stroke)
-                phase == RingPhase.Running && shown > 0f -> drawArc(ink, 135f, 270f * shown, false, topLeft, arcSize, style = stroke)
+                spin != null -> drawArc(gilt, spin.value + 135f, 46f, false, topLeft, arcSize, style = stroke)
+                phase == RingPhase.Running && shown > 0f -> drawArc(gilt, 135f, 270f * shown, false, topLeft, arcSize, style = stroke)
                 verdictInk != null && closed > 0f -> drawArc(verdictInk, 135f, 270f * closed, false, topLeft, arcSize, style = stroke)
             }
         }
-        // Clear of the stroke, so a word steps down inside the ring rather than meeting it.
-        Column(Modifier.padding(horizontal = 26.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content)
+        // Clear of the graduations, so a word steps down inside the dial rather than meeting them.
+        Column(Modifier.padding(horizontal = 34.dp), horizontalAlignment = Alignment.CenterHorizontally, content = content)
     }
 }
 
@@ -153,35 +183,50 @@ private fun rememberRingSpin(): State<Float> =
 private fun rememberRingBreath(): State<Float> =
     rememberInfiniteTransition(label = "ringBreath").animateFloat(0.10f, 0.22f, infiniteRepeatable(tween(2200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
 
-/** The ring's word when it asks to be tapped: Start, Test again. */
+/** The ring's word when it asks to be tapped: Start, Test again, in the serif the city is named in. */
 @Composable
 internal fun RingWord(text: String) {
-    FitLine(text, TextStyle(fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp, textAlign = TextAlign.Center))
+    FitLine(text, TextStyle(fontFamily = KoneSerif, fontSize = 42.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.4.sp, textAlign = TextAlign.Center, fontFeatureSettings = "lnum"))
 }
 
-/** A live number in the ring, with its unit. */
+/** A live number in the ring, in the serif with even figures, its unit set small in italic beside it. */
 @Composable
 internal fun RingNumber(value: String, unit: String = "") {
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(value, fontSize = 54.sp, fontWeight = FontWeight.Light, style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"))
-        if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(bottom = 10.dp))
+        Text(value, style = TextStyle(fontFamily = KoneSerif, fontSize = 60.sp, lineHeight = 64.sp, fontFeatureSettings = "lnum, tnum"))
+        if (unit.isNotEmpty()) {
+            Text(
+                " $unit",
+                style = TextStyle(fontFamily = KoneSerif, fontStyle = FontStyle.Italic, fontSize = 19.sp),
+                modifier = Modifier.padding(bottom = 12.dp).graphicsLayer { alpha = 0.75f },
+            )
+        }
     }
 }
 
-/** The small line in the ring under its number or glyph: what is happening, or what a tap does. */
+/** The small line in the ring under its number or glyph, in spaced small capitals: what is happening, or what a tap does. */
 @Composable
 internal fun RingCaption(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.graphicsLayer { alpha = 0.7f })
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Text(
+        text.uppercase(locale),
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.graphicsLayer { alpha = 0.72f },
+    )
 }
 
-/** The one line under the ring: through which node, or why a test cannot run. */
+/**
+ * The one line under the ring, in the serif: through which node, or why a test cannot run. Upright,
+ * since node names are often Chinese, which an italic would only slant.
+ */
 @Composable
 internal fun RingLine(text: String) {
     Text(
         text,
-        style = MaterialTheme.typography.bodyMedium,
+        style = TextStyle(fontFamily = KoneSerif, fontSize = 19.sp, lineHeight = 25.sp, fontFeatureSettings = "lnum"),
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = TestGutter).graphicsLayer { alpha = 0.75f },
+        modifier = Modifier.fillMaxWidth().padding(horizontal = TestGutter).graphicsLayer { alpha = 0.82f },
     )
 }
 
@@ -197,8 +242,14 @@ internal fun TestFigures(measured: Boolean, content: @Composable () -> Unit) {
 @Composable
 internal fun TestFigure(title: String, value: String, unit: String = "") {
     TestFigure(title) {
-        Text(value, fontSize = 26.sp, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"))
-        if (unit.isNotEmpty()) Text(" $unit", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 4.dp))
+        Text(value, style = TextStyle(fontFamily = KoneSerif, fontSize = 32.sp, lineHeight = 36.sp, fontFeatureSettings = "lnum, tnum"))
+        if (unit.isNotEmpty()) {
+            Text(
+                " $unit",
+                style = TextStyle(fontFamily = KoneSerif, fontStyle = FontStyle.Italic, fontSize = 15.sp),
+                modifier = Modifier.padding(bottom = 5.dp).graphicsLayer { alpha = 0.75f },
+            )
+        }
     }
 }
 
@@ -210,14 +261,20 @@ internal fun TestFigure(title: String, weather: NodeWeather?, word: String) {
             WeatherGlyph(weather, size = 20.dp, modifier = Modifier.padding(bottom = 5.dp))
             Spacer(Modifier.width(6.dp))
         }
-        FitLine(word, TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Medium), Modifier.padding(bottom = 2.dp))
+        FitLine(word, TextStyle(fontFamily = KoneSerif, fontSize = 23.sp, fontFeatureSettings = "lnum"), Modifier.padding(bottom = 2.dp))
     }
 }
 
 @Composable
 private fun TestFigure(title: String, value: @Composable () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.graphicsLayer { alpha = 0.7f })
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Column(Modifier.then(cascadeIn()), horizontalAlignment = Alignment.CenterHorizontally) {
+        // As the Status page heads its figures: spaced small capitals over the number.
+        Text(
+            title.uppercase(locale),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+            modifier = Modifier.graphicsLayer { alpha = 0.7f },
+        )
         Spacer(Modifier.size(6.dp))
         Row(Modifier.heightIn(min = 34.dp), verticalAlignment = Alignment.Bottom) { value() }
     }
@@ -237,7 +294,21 @@ internal fun TestRow(
     onToggle: () -> Unit,
 ) {
     val ink = LocalContentColor.current
-    Column(Modifier.fillMaxWidth()) {
+    // Each result rises in as it arrives, ruled off from the next by a hairline on the gutter.
+    Column(
+        Modifier
+            .then(cascadeIn())
+            .fillMaxWidth()
+            .drawBehind {
+                val gutter = TestGutter.toPx()
+                drawLine(
+                    ink.copy(alpha = 0.1f),
+                    Offset(gutter, size.height),
+                    Offset(size.width - gutter, size.height),
+                    strokeWidth = 0.6.dp.toPx(),
+                )
+            },
+    ) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -251,9 +322,9 @@ internal fun TestRow(
         ) {
             // Neither text is cut: the layout below stacks them rather than shorten either.
             TitleAndValue(
-                title = { Text(title, style = MaterialTheme.typography.bodyLarge) },
+                title = { Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium) },
                 value = value?.let {
-                    { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.graphicsLayer { alpha = 0.75f }) }
+                    { Text(it, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.graphicsLayer { alpha = 0.72f }) }
                 },
                 modifier = Modifier.weight(1f),
             )
@@ -308,8 +379,11 @@ internal val FoldTurn: SpringSpec<Float> = spring(dampingRatio = 0.7f, stiffness
 @Composable
 internal fun TestFold(title: String, open: Boolean, onToggle: () -> Unit, enabled: Boolean = true) {
     val turn by animateFloatAsState(if (open) 180f else 0f, FoldTurn, label = "fold")
+    val gilt = giltColor()
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     Row(
         Modifier
+            .then(cascadeIn(6.dp))
             .fillMaxWidth()
             .clickable(
                 enabled = enabled,
@@ -321,8 +395,14 @@ internal fun TestFold(title: String, open: Boolean, onToggle: () -> Unit, enable
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.padding(start = 12.dp).size(20.dp).graphicsLayer { rotationZ = turn })
+        // A heading in gilt small capitals, as the settings pages head their groups.
+        Text(
+            title.uppercase(locale),
+            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium),
+            color = gilt,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = gilt, modifier = Modifier.padding(start = 12.dp).size(20.dp).graphicsLayer { rotationZ = turn })
     }
 }
 
@@ -336,13 +416,14 @@ internal fun TestLink(
 ) {
     Row(
         Modifier
+            .then(cascadeIn())
             .fillMaxWidth()
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = TestGutter, vertical = 13.dp)
             .graphicsLayer { alpha = if (enabled) 1f else 0.45f },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
         Icon(icon, contentDescription = null, modifier = Modifier.padding(start = 12.dp).size(20.dp))
     }
 }

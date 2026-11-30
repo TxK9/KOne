@@ -46,13 +46,13 @@ internal const val DISABLED_ROW_ALPHA = 0.38f
 
 /** A row's icon in the page's own ink, as the hubs' rows have it, rather than the accent. */
 @Composable
-private fun RowIcon(icon: ImageVector) {
+internal fun RowIcon(icon: ImageVector) {
     Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
 }
 
 /** A row's title, a little heavier than the line under it. */
 @Composable
-private fun RowTitle(text: String) {
+internal fun RowTitle(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
 }
 
@@ -159,10 +159,12 @@ internal fun SettingsChips(
     modifier: Modifier = Modifier,
 ) {
     val ink = LocalContentColor.current
+    // The chosen one is edged in gilt, as a selected card is in a fine box; the rest stay in ink.
+    val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
     val colors = FilterChipDefaults.filterChipColors(
-        containerColor = ink.copy(alpha = 0.06f),
+        containerColor = ink.copy(alpha = 0.05f),
         labelColor = ink,
-        selectedContainerColor = ink.copy(alpha = 0.16f),
+        selectedContainerColor = gilt.copy(alpha = 0.14f),
         selectedLabelColor = ink,
     )
     FlowRow(
@@ -180,8 +182,8 @@ internal fun SettingsChips(
                 border = FilterChipDefaults.filterChipBorder(
                     enabled = true,
                     selected = isSelected,
-                    borderColor = ink.copy(alpha = 0.22f),
-                    selectedBorderColor = ink.copy(alpha = 0.5f),
+                    borderColor = ink.copy(alpha = 0.2f),
+                    selectedBorderColor = gilt.copy(alpha = 0.9f),
                 ),
             )
         }

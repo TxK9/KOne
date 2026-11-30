@@ -61,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -365,23 +366,17 @@ fun AppSettingsScreen(
                     else -> null
                 }
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.kone_update_check), style = MaterialTheme.typography.bodyLarge) },
+                    headlineContent = { RowTitle(stringResource(R.string.kone_update_check)) },
                     supportingContent = status?.let {
                         {
                             Text(
                                 it,
                                 style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.alpha(0.72f),
                             )
                         }
                     },
-                    leadingContent = {
-                        Icon(
-                            imageVector = Icons.Outlined.SystemUpdateAlt,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
-                    },
+                    leadingContent = { RowIcon(Icons.Outlined.SystemUpdateAlt) },
                     trailingContent = {
                         when {
                             checkingKoneUpdate -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -396,17 +391,11 @@ fun AppSettingsScreen(
             // One row: the size, and Clear beside it while there is something to clear.
             val size = cacheSize
             ListItem(
-                headlineContent = { Text(stringResource(R.string.kone_app_cache), style = MaterialTheme.typography.bodyLarge) },
+                headlineContent = { RowTitle(stringResource(R.string.kone_app_cache)) },
                 supportingContent = size?.let {
-                    { Text(Formatter.formatFileSize(context, it), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")) }
+                    { Text(Formatter.formatFileSize(context, it), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.alpha(0.72f)) }
                 },
-                leadingContent = {
-                    Icon(
-                        imageVector = Icons.Outlined.DeleteSweep,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
+                leadingContent = { RowIcon(Icons.Outlined.DeleteSweep) },
                 trailingContent = {
                     if (size != null && size > 0L) {
                         TextButton(onClick = {
@@ -423,14 +412,8 @@ fun AppSettingsScreen(
             // The licences of what KOne ships with, such as its serif, whose terms ask to travel with it.
             // Laid out as the version and cache rows beside it, so the card keeps one left line.
             ListItem(
-                headlineContent = { Text(stringResource(R.string.kone_licenses), style = MaterialTheme.typography.bodyLarge) },
-                leadingContent = {
-                    Icon(
-                        imageVector = Icons.Outlined.Description,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                },
+                headlineContent = { RowTitle(stringResource(R.string.kone_licenses)) },
+                leadingContent = { RowIcon(Icons.Outlined.Description) },
                 trailingContent = { io.nekohasekai.sfa.compose.component.KnineChevron() },
                 modifier = Modifier.clickable(role = Role.Button) { navController.navigate(LICENSES_ROUTE) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -449,15 +432,9 @@ private fun VersionRow(versionLine: String, hasUpdate: Boolean) {
         Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
     }
     ListItem(
-        headlineContent = { Text(stringResource(R.string.app_version_title), style = MaterialTheme.typography.bodyLarge) },
-        supportingContent = { Text(versionLine, style = MaterialTheme.typography.bodyMedium) },
-        leadingContent = {
-            Icon(
-                imageVector = Icons.Outlined.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        },
+        headlineContent = { RowTitle(stringResource(R.string.app_version_title)) },
+        supportingContent = { RowLine(versionLine) },
+        leadingContent = { RowIcon(Icons.Outlined.Info) },
         trailingContent = if (hasUpdate) {
             { Badge(containerColor = MaterialTheme.colorScheme.primary) }
         } else {
