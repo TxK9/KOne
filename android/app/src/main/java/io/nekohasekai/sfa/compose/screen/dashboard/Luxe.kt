@@ -56,6 +56,15 @@ import java.util.Random
 internal fun giltColor(): Color =
     if (LocalContentColor.current.luminance() > 0.5f) Color(0xFFD9BE87) else Color(0xFF94702F)
 
+/**
+ * Gilt for words rather than hairlines: champagne beside light ink, and on day paper a deeper
+ * bronze that small capitals can be read in. Text set in it should pass `adaptive = false`, since
+ * the labels' contrast guard measures against film over black and would turn any gold to ink.
+ */
+@Composable
+internal fun giltInk(): Color =
+    Color(io.nekohasekai.sfa.compose.theme.KninePalette.gilt(LocalContentColor.current.luminance() > 0.5f))
+
 /** A stationer's double rule, a fine line over a finer one, drawn out from the middle as it appears. */
 @Composable
 internal fun DoubleRule(modifier: Modifier = Modifier, color: Color = giltColor(), alpha: Float = 0.6f) {

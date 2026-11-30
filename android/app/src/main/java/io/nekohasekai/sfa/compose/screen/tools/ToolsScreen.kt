@@ -316,7 +316,8 @@ private fun ToolsSection(text: String) {
     Text(
         text.uppercase(locale),
         style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium),
-        color = io.nekohasekai.sfa.compose.screen.dashboard.giltColor(),
+        color = io.nekohasekai.sfa.compose.screen.dashboard.giltInk(),
+        adaptive = false,
         maxLines = 1,
         modifier = Modifier
             .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(6.dp))

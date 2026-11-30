@@ -179,10 +179,8 @@ fun PrivilegeSettingsScreen(navController: NavController, serviceStatus: Status 
             // A new module only takes over after a restart.
             AnimatedVisibility(hasPendingChange, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.privilege_module_restart_action), style = MaterialTheme.typography.bodyLarge) },
-                    leadingContent = {
-                        Icon(imageVector = Icons.Filled.RestartAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    },
+                    headlineContent = { RowTitle(stringResource(R.string.privilege_module_restart_action)) },
+                    leadingContent = { RowIcon(Icons.Filled.RestartAlt) },
                     modifier = Modifier.clickable(role = Role.Button) {
                         scope.launch {
                             val failure = withContext(Dispatchers.IO) { rebootDevice() }
@@ -253,11 +251,9 @@ fun PrivilegeSettingsScreen(navController: NavController, serviceStatus: Status 
             AnimatedVisibility(interfaceRenameEnabled, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
                 Column {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.privilege_settings_interface_prefix), style = MaterialTheme.typography.bodyLarge) },
-                        supportingContent = { Text(interfacePrefix, style = MaterialTheme.typography.bodyMedium) },
-                        leadingContent = {
-                            Icon(imageVector = Icons.Outlined.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        },
+                        headlineContent = { RowTitle(stringResource(R.string.privilege_settings_interface_prefix)) },
+                        supportingContent = { RowLine(interfacePrefix) },
+                        leadingContent = { RowIcon(Icons.Outlined.Code) },
                         modifier = Modifier
                             .alpha(if (controlsEnabled) 1f else DISABLED_ROW_ALPHA)
                             .clickable(enabled = controlsEnabled, role = Role.Button) {
@@ -292,15 +288,13 @@ fun PrivilegeSettingsScreen(navController: NavController, serviceStatus: Status 
         KnineRowGroup {
             val testEnabled = !hasPendingChange && !testRunning
             ListItem(
-                headlineContent = { Text(stringResource(R.string.privilege_settings_hide_test), style = MaterialTheme.typography.bodyLarge) },
+                headlineContent = { RowTitle(stringResource(R.string.privilege_settings_hide_test)) },
                 supportingContent = if (testRunning) {
-                    { Text(stringResource(R.string.privilege_settings_hide_test_running), style = MaterialTheme.typography.bodyMedium) }
+                    { RowLine(stringResource(R.string.privilege_settings_hide_test_running)) }
                 } else {
                     null
                 },
-                leadingContent = {
-                    Icon(imageVector = Icons.Outlined.BugReport, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
+                leadingContent = { RowIcon(Icons.Outlined.BugReport) },
                 trailingContent = if (testRunning) {
                     { CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }
                 } else {
@@ -342,10 +336,8 @@ private fun ModuleStatusRow(activated: Boolean, pendingDowngrade: Boolean, pendi
         else -> MaterialTheme.colorScheme.error
     }
     ListItem(
-        headlineContent = { Text(stringResource(label), style = MaterialTheme.typography.bodyLarge) },
-        leadingContent = {
-            Icon(imageVector = Icons.Outlined.Code, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
+        headlineContent = { RowTitle(stringResource(label)) },
+        leadingContent = { RowIcon(Icons.Outlined.Code) },
         trailingContent = {
             Icon(imageVector = if (fine) Icons.Outlined.CheckBox else Icons.Outlined.WarningAmber, contentDescription = null, tint = tint)
         },

@@ -103,7 +103,7 @@ fun LicensesScreen(navController: NavController) {
 
 @Composable
 private fun NoticePage(notice: Notice) {
-    val gilt = giltColor()
+    val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltInk()
     Column {
         Column(cascadeIn()) {
             if (notice.licence.isNotEmpty()) {
@@ -111,6 +111,7 @@ private fun NoticePage(notice: Notice) {
                     notice.licence.uppercase(Locale.ROOT),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
                     color = gilt,
+                    adaptive = false,
                 )
                 Spacer(Modifier.height(8.dp))
             }

@@ -54,7 +54,7 @@ fun BackdropOutlinedTextField(
     val backdrop = LocalBackdrop.current
     val ink = if (backdrop != null) Color(backdrop.theme.ink) else MaterialTheme.colorScheme.onSurface
     // A field being written in is edged in gilt, the one accent of the finish, as is its caret.
-    val accent = if (backdrop != null) io.nekohasekai.sfa.compose.screen.dashboard.giltColor() else MaterialTheme.colorScheme.primary
+    val accent = if (backdrop != null) io.nekohasekai.sfa.compose.screen.dashboard.giltInk() else MaterialTheme.colorScheme.primary
     // Inputs share the page material and keep one palette while editing or scrolling.
     // The whole field, typed text and hairline included, sits in the city's shade.
     WallpaperGlass(modifier = modifier.cityLine(), shape = shape) {

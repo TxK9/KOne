@@ -89,6 +89,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -1157,14 +1158,28 @@ internal fun NodeRow(
     )
     val reading = NodeLatency[profile.id]
     val flag = FlagIcons.codeFor(profile.icon, profile.name)
+    val haptics = rememberHaptics()
+    val gilt = giltInk()
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
+            // Ruled off from the next by a hairline, as the long list by place has it.
+            .drawBehind {
+                drawLine(
+                    ink.copy(alpha = 0.09f),
+                    androidx.compose.ui.geometry.Offset(12.dp.toPx(), size.height),
+                    androidx.compose.ui.geometry.Offset(size.width - 12.dp.toPx(), size.height),
+                    strokeWidth = 0.6.dp.toPx(),
+                )
+            }
             .clip(RoundedCornerShape(14.dp))
             .background(background)
             .combinedClickable(
-                onClick = onSelect,
+                onClick = {
+                    if (marked == null && !selected) haptics.confirm()
+                    onSelect()
+                },
                 onLongClickLabel = if (onLongPress != null) stringResource(R.string.kone_nodes_select) else null,
                 onLongClick = onLongPress?.let { press ->
                     {
@@ -1197,11 +1212,17 @@ internal fun NodeRow(
         }
         // The whole name: its type a little smaller when long, then on two lines; the latencies line up
         // in one column. It is sized as if bold, so choosing a node never changes its size or its lines.
-        val nameStyle = MaterialTheme.typography.bodyLarge
+        // In the serif the city and the long list name their places in, with even figures.
+        val nameStyle = androidx.compose.ui.text.TextStyle(
+            fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
+            fontSize = 20.sp,
+            lineHeight = 24.sp,
+            fontFeatureSettings = "lnum",
+        )
         FitText(
             profile.name,
             nameStyle.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
-            minSp = 12.5f,
+            minSp = 14f,
             lines = 2,
             modifier = Modifier.weight(1f),
             measureAs = nameStyle.copy(fontWeight = FontWeight.SemiBold),
@@ -1212,7 +1233,8 @@ internal fun NodeRow(
             HealthLabel(reading, unit = false)
         }
         Spacer(Modifier.width(6.dp))
-        AnimatedCheck(selected)
+        // The node in use is ticked in gilt.
+        AnimatedCheck(selected, color = gilt)
         if (marked != null) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { SelectMark(marked) }
         } else {

@@ -575,6 +575,7 @@ private fun CategoryTabs(
     onLongPress: (String) -> Unit,
 ) {
     val ink = LocalContentColor.current
+    val gilt = giltColor()
     val haptic = LocalHapticFeedback.current
     val scroll = rememberScrollState()
     val editLabel = stringResource(R.string.kone_dashboard_edit_category)
@@ -618,11 +619,12 @@ private fun CategoryTabs(
                 val to = spans[if (offset >= 0f) page + 1 else page - 1] ?: from
                 val f = abs(offset)
                 val y = size.height - 4.dp.toPx()
+                // A gilt rule under the current name, as the long list's index has it.
                 drawLine(
-                    ink,
+                    gilt,
                     Offset(lerp(from.first, to.first, f), y),
                     Offset(lerp(from.second, to.second, f), y),
-                    strokeWidth = 2.dp.toPx(),
+                    strokeWidth = 1.4.dp.toPx(),
                     cap = StrokeCap.Round,
                 )
             },
@@ -673,8 +675,13 @@ private fun CategoryTabs(
                 }
                 BText(
                     group.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Medium,
+                    // The category's name in the serif, as the places are named in the long list.
+                    style = androidx.compose.ui.text.TextStyle(
+                        fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
+                        fontSize = androidx.compose.ui.unit.TextUnit(19f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontFeatureSettings = "lnum",
+                    ),
+                    fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     softWrap = false,
                 )

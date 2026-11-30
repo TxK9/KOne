@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,7 +94,9 @@ fun KnineSegmented(
                     .width(knobW)
                     .height(32.dp)
                     .shadow(1.dp, RoundedCornerShape(9.dp))
-                    .background(surface, RoundedCornerShape(9.dp)),
+                    .background(surface, RoundedCornerShape(9.dp))
+                    // Edged in a gilt hairline, as a chosen card is in a fine box.
+                    .border(0.7.dp, Color(KninePalette.gilt(ink.luminance() > 0.5f)).copy(alpha = 0.55f), RoundedCornerShape(9.dp)),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -128,8 +131,9 @@ private fun LayoutCoordinates.boundsInParentX(): Pair<Int, Int> = positionInPare
 @Composable
 fun KnineSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val ink = LocalContentColor.current
-    // On, the knob is the opposite of the ink, so it shows on the full ink track whatever the page's surface is.
-    val knob = Color(if (ink.luminance() > 0.5f) KninePalette.DARK_READING_SURFACE else KninePalette.LIGHT_READING_SURFACE)
+    // An ivory knob in both states, lifted by a soft shadow and a hairline: off it rests on a faint
+    // track, on it rides the gilt; never a heavy ink knob that reads as on when it is off.
+    val knob = Color(KninePalette.LIGHT_READING_SURFACE)
     val t by animateFloatAsState(
         if (checked) 1f else 0f,
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
@@ -138,24 +142,26 @@ fun KnineSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
     // The track is faint ink when off and gilt when on (champagne beside light ink, antique gold
     // beside dark), the one accent of the finishing; disabled dims it further.
     val gilt = if (ink.luminance() > 0.5f) Color(0xFFD9BE87) else Color(0xFF94702F)
-    val track = lerp(ink.copy(alpha = 0.18f), gilt, t.coerceIn(0f, 1f))
+    val shown = t.coerceIn(0f, 1f)
+    val track = lerp(ink.copy(alpha = 0.14f), gilt, shown)
     Box(
         modifier
             .size(46.dp, 28.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(track.copy(alpha = track.alpha * if (enabled) 1f else 0.4f))
+            // A hairline keeps the empty track's edge; it melts into the gilt as the switch turns on.
+            .border(0.7.dp, ink.copy(alpha = 0.2f * (1f - shown)), RoundedCornerShape(14.dp))
             // Without its own action the switch only shows the state; the row around it takes the tap.
             .then(if (onCheckedChange != null) Modifier.toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange) else Modifier)
             .padding(3.dp),
     ) {
-        // Off, the knob is ink on the faint track; on, the opposite of the ink on the full ink. A knob in
-        // the page's surface colour vanished over the dark ink paintings, both off and on.
         Box(
             Modifier
                 .offset { IntOffset((18.dp.toPx() * t).roundToInt(), 0) }
                 .size(22.dp)
-                .shadow((2 * t.coerceIn(0f, 1f)).dp, CircleShape)
-                .background(lerp(ink.copy(alpha = 0.72f), knob, t.coerceIn(0f, 1f)), CircleShape),
+                .shadow(2.dp, CircleShape)
+                .background(knob.copy(alpha = if (enabled) 1f else 0.7f), CircleShape)
+                .border(0.5.dp, Color.Black.copy(alpha = 0.08f), CircleShape),
         )
     }
 }

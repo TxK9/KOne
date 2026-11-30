@@ -57,13 +57,16 @@
             <meta-data android:name="autoStoreLocales" android:value="true" />
         </service>
 
+        <!-- Predictive back: a back swipe shows the page underneath and follows the finger before letting go. -->
         <activity
             android:name=".compose.MainActivity"
+            android:enableOnBackInvokedCallback="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
-            android:theme="@style/AppTheme">
+            android:theme="@style/AppTheme"
+            tools:targetApi="33">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

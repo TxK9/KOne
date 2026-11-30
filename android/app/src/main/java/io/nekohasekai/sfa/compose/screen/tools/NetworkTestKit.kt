@@ -69,6 +69,7 @@ import io.nekohasekai.sfa.compose.theme.KnineMotion
 import io.nekohasekai.sfa.compose.theme.KoneSerif
 import io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn
 import io.nekohasekai.sfa.compose.screen.dashboard.giltColor
+import io.nekohasekai.sfa.compose.screen.dashboard.giltInk
 import io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontStyle
@@ -379,7 +380,7 @@ internal val FoldTurn: SpringSpec<Float> = spring(dampingRatio = 0.7f, stiffness
 @Composable
 internal fun TestFold(title: String, open: Boolean, onToggle: () -> Unit, enabled: Boolean = true) {
     val turn by animateFloatAsState(if (open) 180f else 0f, FoldTurn, label = "fold")
-    val gilt = giltColor()
+    val gilt = giltInk()
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     Row(
         Modifier
@@ -400,6 +401,7 @@ internal fun TestFold(title: String, open: Boolean, onToggle: () -> Unit, enable
             title.uppercase(locale),
             style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium),
             color = gilt,
+            adaptive = false,
             modifier = Modifier.weight(1f),
         )
         Icon(Icons.Filled.ExpandMore, contentDescription = null, tint = gilt, modifier = Modifier.padding(start = 12.dp).size(20.dp).graphicsLayer { rotationZ = turn })

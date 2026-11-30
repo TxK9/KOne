@@ -170,7 +170,8 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
                 BText(
                     overline.uppercase(LocalConfiguration.current.locales[0]),
                     style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
-                    color = giltColor(),
+                    color = giltInk(),
+                    adaptive = false,
                     maxLines = 1,
                 )
                 FlapText(place, TextStyle(fontFamily = KoneSerif, fontSize = 32.sp, lineHeight = 38.sp, letterSpacing = (-0.3).sp, fontFeatureSettings = "lnum"))

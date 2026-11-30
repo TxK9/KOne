@@ -25,7 +25,17 @@ internal object KninePalette {
     const val LIGHT_READING_SURFACE = 0xFFF6F5EE.toInt()
     const val DARK_ERROR = 0xFF650C0C.toInt()
 
+    /**
+     * The finish's one accent for words and controls: champagne beside light ink, and beside dark
+     * ink a bronze deep enough to read at 5:1 on the day paper, where the hairlines' antique gold
+     * (0xFF94702F) only reaches 4:1.
+     */
+    const val LIGHT_GILT = 0xFFD9BE87.toInt()
+    const val DARK_GILT = 0xFF7A5A22.toInt()
+
     fun ink(light: Boolean) = if (light) LIGHT_INK else DARK_INK
+
+    fun gilt(lightInk: Boolean) = if (lightInk) LIGHT_GILT else DARK_GILT
 
     fun canTweenInk(from: Int, to: Int): Boolean =
         (luminance(from) >= 0.25f) == (luminance(to) >= 0.25f)

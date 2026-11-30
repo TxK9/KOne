@@ -90,7 +90,8 @@ fun KnineSectionLabel(text: String, modifier: Modifier = Modifier) {
             letterSpacing = androidx.compose.ui.unit.TextUnit(1.8f, androidx.compose.ui.unit.TextUnitType.Sp),
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
         ),
-        color = io.nekohasekai.sfa.compose.screen.dashboard.giltColor(),
+        color = io.nekohasekai.sfa.compose.screen.dashboard.giltInk(),
+        adaptive = false,
         maxLines = 1,
         modifier = modifier
             .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(6.dp))

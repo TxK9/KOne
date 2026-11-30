@@ -158,10 +158,11 @@ internal fun sampledBackdropColors(pixels: BackdropPixels, root: Rect, area: Rec
 
 internal fun backdropColorScheme(lightInk: Boolean) =
     (if (lightInk) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()).copy(
-        primary = if (lightInk) Color(KninePalette.LIGHT_ACCENT) else Color(KninePalette.DARK_ACCENT),
+        // Gilt is the finish's one accent: text buttons, progress and focus wear it, not a green of their own.
+        primary = Color(KninePalette.gilt(lightInk)),
         onPrimary = if (lightInk) Color(KninePalette.DARK_INK) else Color(KninePalette.LIGHT_INK),
-        secondary = if (lightInk) Color(KninePalette.LIGHT_ACCENT) else Color(KninePalette.DARK_ACCENT),
-        tertiary = if (lightInk) Color(KninePalette.LIGHT_ACCENT) else Color(KninePalette.DARK_ACCENT),
+        secondary = Color(KninePalette.gilt(lightInk)),
+        tertiary = Color(KninePalette.gilt(lightInk)),
         primaryContainer = Color.Transparent,
         secondaryContainer = Color.Transparent,
         tertiaryContainer = Color.Transparent,

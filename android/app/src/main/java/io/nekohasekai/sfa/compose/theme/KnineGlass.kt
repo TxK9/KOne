@@ -37,7 +37,8 @@ internal fun GlassTheme(freezeKey: Any? = Unit, content: @Composable () -> Unit)
     val initialDark = MaterialTheme.colorScheme.onSurface.red > 0.5f
     val dark = remember(freezeKey) { initialDark }
     val ink = Color(KninePalette.ink(dark))
-    val accent = Color(if (dark) KninePalette.LIGHT_ACCENT else KninePalette.DARK_ACCENT)
+    // Dialog and menu buttons in the same gilt as the page's own.
+    val accent = Color(KninePalette.gilt(dark))
     val colors = (if (dark) darkColorScheme() else lightColorScheme()).copy(
         primary = accent,
         onPrimary = Color(if (dark) KninePalette.DARK_INK else KninePalette.LIGHT_INK),
