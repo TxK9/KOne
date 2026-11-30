@@ -1,7 +1,18 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -126,6 +137,50 @@ internal fun entrance(delayMs: Long, durationMs: Int = 560): Animatable<Float, A
         }
     }
     return progress
+}
+
+/**
+ * A press felt rather than painted: what is pressed sinks a little and dims, and springs back as it
+ * is let go, with no ripple washed over it. It keeps the click's role and label for screen readers.
+ */
+@Composable
+internal fun Modifier.pressable(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    role: Role? = Role.Button,
+    onClickLabel: String? = null,
+    pressedScale: Float = 0.97f,
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.6f, stiffness = 650f), label = "pressScale")
+    val dim by animateFloatAsState(if (pressed) 0.8f else 1f, tween(if (pressed) 70 else 260), label = "pressDim")
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = dim
+        }
+        .clickable(interactionSource = source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
+}
+
+/** The phone's own haptics, as Android sets them (off when the user turned them off). */
+internal class Haptics(private val view: View) {
+    /** A light tick: a choice moved, a place came into view, a mode turned. */
+    fun tick() {
+        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    /** A firmer tap: something was decided, a node chosen, a connection asked for. */
+    fun confirm() {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+}
+
+@Composable
+internal fun rememberHaptics(): Haptics {
+    val view = LocalView.current
+    return remember(view) { Haptics(view) }
 }
 
 /** When the page on screen last changed, so rows composed with a new page know to come in. */

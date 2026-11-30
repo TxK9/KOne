@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.nekohasekai.sfa.compose.screen.dashboard.pressable
 import io.nekohasekai.sfa.compose.theme.BackdropCard as Card
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as Text
@@ -75,7 +76,8 @@ internal fun KnineNavRow(
             .then(appear)
             .fillMaxWidth()
             .heightIn(min = 64.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = { if (enabled) onClick() })
+            // Pressed, the row sinks a hair and dims rather than washing over with a ripple.
+            .pressable(onClick = { if (enabled) onClick() }, enabled = enabled, pressedScale = 0.985f)
             .then(if (badge != null && badgeDescription != null) Modifier.semantics { stateDescription = badgeDescription } else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,

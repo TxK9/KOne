@@ -3,7 +3,11 @@ package io.nekohasekai.sfa.compose.screen.dashboard
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import kotlinx.coroutines.launch
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VisibilityThreshold
@@ -212,6 +216,7 @@ internal fun AerialConnect(
     val ink = LocalContentColor.current
     val ok = okColor(ink)
     val tone = knineTone()
+    val haptics = rememberHaptics()
     val moving = rememberMotionOn()
     val started = status == Status.Started
     val busy = status == Status.Starting || status == Status.Stopping
@@ -240,16 +245,23 @@ internal fun AerialConnect(
         Box(
             Modifier
                 .size(inner)
+                // The ring sinks under the thumb and springs back, with a firm tap as the connection is asked for.
+                .pressable(onClick = {
+                    when (status) {
+                        Status.Stopped -> {
+                            haptics.confirm()
+                            onStart()
+                        }
+                        Status.Started -> {
+                            haptics.confirm()
+                            onStop()
+                        }
+                        else -> Unit
+                    }
+                }, onClickLabel = label, pressedScale = 0.92f)
                 .clip(CircleShape)
                 .background(tone.copy(alpha = 0.28f))
                 .border(ringWidth, ring, CircleShape)
-                .clickable(onClickLabel = label, role = Role.Button) {
-                    when (status) {
-                        Status.Stopped -> onStart()
-                        Status.Started -> onStop()
-                        else -> Unit
-                    }
-                }
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
@@ -393,16 +405,25 @@ internal fun BoxScope.NodeSheet(
         exit = slideOutVertically(tween(240, easing = FastOutLinearInEasing)) { it } + fadeOut(tween(200)),
         modifier = Modifier.align(Alignment.BottomCenter),
     ) {
-        var pulled by remember { mutableFloatStateOf(0f) }
+        val scope = rememberCoroutineScope()
+        // The sheet follows the finger: let go past a third of its reach, or flicked down, it goes;
+        // otherwise it springs home carrying the flick's speed. Pulled up past its place it gives a
+        // little and no more, like a sheet of paper held at one edge.
+        val pull = remember { Animatable(0f) }
+        val tracker = remember { VelocityTracker() }
+        val dark = ink.luminance() > 0.5f
+        // Frosted vellum where the city can blur behind it (Android 12 and later); laid paper before.
+        val frosted = android.os.Build.VERSION.SDK_INT >= 31
         val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         Column(
             Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationY = pulled.coerceAtLeast(0f) }
+                .graphicsLayer { translationY = pull.value }
                 .clip(shape)
-                .background(tone)
-                // Laid paper: a faint grain, and a fine gilt frame set just inside the edge.
-                .paperGrain(dark = ink.luminance() > 0.5f)
+                .background(tone.copy(alpha = if (frosted) 0.78f else 0.97f))
+                // A faint grain, a fine gilt frame set just inside the edge, and light along the top
+                // rim, as on the edge of a pane of glass.
+                .paperGrain(dark = dark)
                 .drawBehind {
                     val inset = 5.dp.toPx()
                     drawRoundRect(
@@ -412,19 +433,41 @@ internal fun BoxScope.NodeSheet(
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(23.dp.toPx()),
                         style = Stroke(0.7.dp.toPx()),
                     )
+                    val rim = Color.White.copy(alpha = if (dark) 0.22f else 0.85f)
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.5f to rim, 1f to Color.Transparent),
+                        topLeft = Offset(28.dp.toPx(), 0f),
+                        size = androidx.compose.ui.geometry.Size(size.width - 56.dp.toPx(), 1.dp.toPx()),
+                    )
                 }
                 .border(0.7.dp, ink.copy(alpha = 0.1f), shape)
                 // Taps on the sheet's own ground stop here rather than reaching the scrim behind. A
                 // gesture, not a click, so screen readers still reach each row on its own.
                 .pointerInput(Unit) { detectTapGestures { } }
                 .pointerInput(Unit) {
+                    val reach = 96.dp.toPx()
+                    val give = 22.dp.toPx()
+                    var dragged = 0f
                     detectVerticalDragGestures(
-                        onDragEnd = {
-                            if (pulled > with(density) { 96.dp.toPx() }) onDismiss()
-                            pulled = 0f
+                        onDragStart = {
+                            tracker.resetTracking()
+                            dragged = pull.value
                         },
-                        onDragCancel = { pulled = 0f },
-                    ) { _, drag -> pulled = (pulled + drag).coerceAtLeast(0f) }
+                        onDragEnd = {
+                            val speed = tracker.calculateVelocity().y
+                            if (pull.value > reach || speed > 1500f) {
+                                onDismiss()
+                            } else {
+                                scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.74f, stiffness = 520f), initialVelocity = speed) }
+                            }
+                        },
+                        onDragCancel = { scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.74f, stiffness = 520f)) } },
+                    ) { change, drag ->
+                        dragged += drag
+                        tracker.addPosition(change.uptimeMillis, Offset(0f, dragged))
+                        val next = if (dragged >= 0f) dragged else -give * (1f - 1f / (1f + -dragged / (give * 3f)))
+                        scope.launch { pull.snapTo(next) }
+                    }
                 }
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomInset + 16.dp),
         ) {

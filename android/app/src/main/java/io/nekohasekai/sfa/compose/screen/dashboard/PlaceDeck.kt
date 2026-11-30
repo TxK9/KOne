@@ -224,6 +224,7 @@ internal fun PlaceDeck(
 @Composable
 private fun PlaceIndex(places: List<NodePlace>, focus: String?, onFocus: (String?) -> Unit) {
     val gilt = giltColor()
+    val haptics = rememberHaptics()
     val locale = LocalConfiguration.current.locales[0]
     val state = rememberLazyListState()
     val index = places.indexOfFirst { it.code == focus }.coerceAtLeast(0)
@@ -241,8 +242,10 @@ private fun PlaceIndex(places: List<NodePlace>, focus: String?, onFocus: (String
             Box(
                 Modifier
                     .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Tab) { onFocus(place.code) }
+                    .pressable(onClick = {
+                        if (!on) haptics.tick()
+                        onFocus(place.code)
+                    }, role = Role.Tab, pressedScale = 0.95f)
                     .semantics { selected = on }
                     .padding(start = 4.dp, end = 14.dp)
                     .graphicsLayer { alpha = shade },
@@ -349,6 +352,7 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
 private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?, showFlag: Boolean, last: Boolean, step: Int, onSelect: () -> Unit, onEdit: () -> Unit) {
     val ink = LocalContentColor.current
     val gilt = giltColor()
+    val haptics = rememberHaptics()
     val reading = NodeLatency[node.id]
     val flag = if (showFlag) FlagIcons.codeFor(node.icon, node.name) else null
     val mark by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow), label = "nodeMark")
@@ -373,8 +377,10 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
         Row(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button, onClick = onSelect)
+                .pressable(onClick = {
+                    haptics.confirm()
+                    onSelect()
+                }, pressedScale = 0.985f)
                 .semantics { this.selected = selected },
             verticalAlignment = Alignment.CenterVertically,
         ) {

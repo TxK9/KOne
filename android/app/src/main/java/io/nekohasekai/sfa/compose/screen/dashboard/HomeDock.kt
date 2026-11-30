@@ -164,8 +164,7 @@ private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDeta
     Row(
         modifier
             .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .then(if (started) Modifier.clickable(onClickLabel = stringResource(R.string.kone_card_details), role = Role.Button, onClick = onDetails) else Modifier),
+            .then(if (started) Modifier.pressable(onClick = onDetails, onClickLabel = stringResource(R.string.kone_card_details)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -193,12 +192,15 @@ private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDeta
 private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> Unit) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
+    val haptics = rememberHaptics()
     val next = modes[(modes.indexOf(selected) + 1).mod(modes.size)]
     Row(
         Modifier
             .heightIn(min = 40.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClickLabel = routeModeLabel(next, context), role = Role.Button) { onMode(next) }
+            .pressable(onClick = {
+                haptics.tick()
+                onMode(next)
+            }, onClickLabel = routeModeLabel(next, context), pressedScale = 0.94f)
             .padding(start = 12.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -224,6 +226,7 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
     val country = Countries.byCode(code)?.let { if (chinese) it.zh else it.en }
     val reading = selected?.let { NodeLatency[it.id] }
     var center by remember { mutableStateOf(Offset.Zero) }
+    val haptics = rememberHaptics()
     val action = stringResource(if (empty) R.string.kone_dashboard_import else R.string.kone_dashboard_choose_node)
     Column(
         modifier
@@ -232,8 +235,10 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
                 val bounds = coordinates.boundsInRoot()
                 center = Offset(bounds.left + bounds.height / 2f, bounds.top + bounds.height / 2f)
             }
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClickLabel = action, role = Role.Button) { if (empty) onImport(center) else onChoose() }
+            .pressable(onClick = {
+                haptics.tick()
+                if (empty) onImport(center) else onChoose()
+            }, onClickLabel = action)
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {

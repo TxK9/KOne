@@ -382,6 +382,9 @@ internal fun KnineDashboard(
 
     val overlay = modeAnchor != null || dialAnchor != null
     val panelAlpha by animateFloatAsState(if (overlay) 0f else 1f, tween(320), label = "panelAlpha")
+    // With a sheet up the page behind steps back a little, smaller and quieter, as a card does
+    // when another is laid over it.
+    val recede by animateFloatAsState(if (shelfOpen || cardOpen) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "recede")
 
     BackdropContrastScope(Modifier.fillMaxSize()) {
         val ink = LocalContentColor.current
@@ -429,7 +432,12 @@ internal fun KnineDashboard(
                         .align(Alignment.TopStart)
                         .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
                         // Not before the top bar has its height, or the name would open over the wordmark.
-                        .graphicsLayer { alpha = if (topInset > 0.dp) panelAlpha else 0f },
+                        .graphicsLayer {
+                            alpha = (if (topInset > 0.dp) panelAlpha else 0f) * (1f - 0.3f * recede)
+                            scaleX = 1f - 0.05f * recede
+                            scaleY = 1f - 0.05f * recede
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                        },
                 )
                 // A soft shade rises from the foot of the city so the dock's type reads without a card.
                 Box(
@@ -469,7 +477,8 @@ internal fun KnineDashboard(
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(start = 24.dp, end = 16.dp, bottom = navInset + 18.dp)
-                        .graphicsLayer { alpha = panelAlpha },
+                        // Under a frosted sheet only the city should glow through, never these lines.
+                        .graphicsLayer { alpha = panelAlpha * (1f - recede) },
                 )
                 // The nodes rise in a sheet, only when asked for. The routing mode stays on the home
                 // page's own word (HomeDock), so the sheet stays low enough for the board above it.
