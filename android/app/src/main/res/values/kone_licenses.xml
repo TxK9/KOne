@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings → App: the licences shipped with KOne (LicensesScreen.kt). -->
+    <string name="kone_licenses">Open-source licenses</string>
+</resources>

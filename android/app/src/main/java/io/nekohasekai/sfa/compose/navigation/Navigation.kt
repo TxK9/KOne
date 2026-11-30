@@ -729,6 +729,16 @@ fun NavHost(
         }
 
         composable(
+            route = io.nekohasekai.sfa.compose.screen.settings.LICENSES_ROUTE,
+            enterTransition = slideInFromRight,
+            exitTransition = slideOutToLeft,
+            popEnterTransition = slideInFromLeft,
+            popExitTransition = slideOutToRight,
+        ) {
+            io.nekohasekai.sfa.compose.screen.settings.LicensesScreen(navController = navController)
+        }
+
+        composable(
             route = "settings/fdroid_mirror",
             enterTransition = slideInFromRight,
             exitTransition = slideOutToLeft,

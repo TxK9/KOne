@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -216,6 +217,27 @@ internal fun cascadeIn(distance: Dp = 10.dp): Modifier {
         }
         .rise(progress, distance)
 }
+
+/**
+ * What scrolls up under a page's clear top bar fades away over [fade] before it reaches [top], as
+ * print fades under a sheet of vellum, rather than running through the title. Put it before the
+ * scroll, so the fade stays with the screen while the page moves under it.
+ */
+internal fun Modifier.fadeUnder(top: Dp, fade: Dp = 24.dp): Modifier = this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val end = top.toPx()
+        drawRect(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+                0f to Color.Transparent,
+                1f to Color.Black,
+                startY = (end - fade.toPx()).coerceAtLeast(0f),
+                endY = end,
+            ),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+        )
+    }
 
 /** Rises [distance] into place and fades in as [progress] goes from 0 to 1. */
 internal fun Modifier.rise(progress: Animatable<Float, AnimationVector1D>, distance: Dp = 12.dp): Modifier = graphicsLayer {

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
@@ -416,6 +417,22 @@ fun AppSettingsScreen(
                         }) { Text(stringResource(R.string.kone_app_cache_clear)) }
                     }
                 },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+
+            // The licences of what KOne ships with, such as its serif, whose terms ask to travel with it.
+            // Laid out as the version and cache rows beside it, so the card keeps one left line.
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.kone_licenses), style = MaterialTheme.typography.bodyLarge) },
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Outlined.Description,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                trailingContent = { io.nekohasekai.sfa.compose.component.KnineChevron() },
+                modifier = Modifier.clickable(role = Role.Button) { navController.navigate(LICENSES_ROUTE) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             )
         }
