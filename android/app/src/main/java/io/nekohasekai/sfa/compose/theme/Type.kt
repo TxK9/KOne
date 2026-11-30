@@ -65,7 +65,7 @@ val Typography =
         // the top-level pages are named in, a size below those pages' own titles.
         titleLarge =
         TextStyle(
-            fontFamily = FontFamily.Serif,
+            fontFamily = KoneSerif,
             fontWeight = FontWeight.Normal,
             fontSize = 24.sp,
             lineHeight = 30.sp,

@@ -20,7 +20,7 @@ import io.nekohasekai.sfa.compose.theme.BackdropText
 
 /** The serif the home page names its city in, for the titles of the pages beside it. */
 internal val KoneTitleStyle = TextStyle(
-    fontFamily = FontFamily.Serif,
+    fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
     fontWeight = FontWeight.Normal,
     fontSize = 30.sp,
     lineHeight = 34.sp,

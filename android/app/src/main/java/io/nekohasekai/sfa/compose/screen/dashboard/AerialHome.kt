@@ -94,6 +94,7 @@ import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
+import io.nekohasekai.sfa.compose.theme.KoneSerif
 import io.nekohasekai.sfa.compose.theme.WallpaperCatalog
 import io.nekohasekai.sfa.compose.theme.WallpaperMode
 import io.nekohasekai.sfa.constant.Status
@@ -161,7 +162,7 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
         ) { shown ->
             FitText(
                 shown.city,
-                TextStyle(fontFamily = FontFamily.Serif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+                TextStyle(fontFamily = KoneSerif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
                 minSp = 32f,
                 lines = 2,
             )
@@ -184,7 +185,7 @@ internal fun CityLabel(city: String, country: String, time: String, modifier: Mo
     Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         FitText(
             city,
-            TextStyle(fontFamily = FontFamily.Serif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
+            TextStyle(fontFamily = KoneSerif, fontSize = 52.sp, lineHeight = 58.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.8).sp),
             minSp = 32f,
             lines = 2,
         )

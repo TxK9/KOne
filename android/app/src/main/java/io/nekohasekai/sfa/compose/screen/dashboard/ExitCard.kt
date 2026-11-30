@@ -71,6 +71,7 @@ import cc.txwd.kone.shared.Countries
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
+import io.nekohasekai.sfa.compose.theme.KoneSerif
 import io.nekohasekai.sfa.compose.util.FlagGlyph
 import kotlinx.coroutines.delay
 
@@ -172,7 +173,7 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
                     color = giltColor(),
                     maxLines = 1,
                 )
-                FlapText(place, TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp))
+                FlapText(place, TextStyle(fontFamily = KoneSerif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp))
             }
         }
         DoubleRule(Modifier.padding(bottom = 4.dp))

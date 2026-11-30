@@ -200,7 +200,7 @@ private fun LiveTraffic(live: io.nekohasekai.sfa.compose.screen.dashboard.Dashbo
 
 /** The serif the city and the node are named in. */
 private val SERIF = androidx.compose.ui.text.TextStyle(
-    fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
+    fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
     fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
     letterSpacing = (-0.3).sp,
 )

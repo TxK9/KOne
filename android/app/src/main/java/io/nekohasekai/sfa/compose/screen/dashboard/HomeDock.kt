@@ -54,6 +54,7 @@ import cc.txwd.kone.shared.Countries
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
+import io.nekohasekai.sfa.compose.theme.KoneSerif
 import io.nekohasekai.sfa.compose.util.FlagGlyph
 import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.constant.Status
@@ -259,7 +260,7 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
                 },
                 label = "nodeName",
             ) { shown ->
-                FitText(shown, TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp), minSp = 20f)
+                FitText(shown, TextStyle(fontFamily = KoneSerif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp), minSp = 20f)
             }
         }
         if (!empty && !waiting) {

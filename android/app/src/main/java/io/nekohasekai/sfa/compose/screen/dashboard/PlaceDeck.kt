@@ -82,6 +82,7 @@ import cc.txwd.kone.shared.Countries
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
+import io.nekohasekai.sfa.compose.theme.KoneSerif
 import io.nekohasekai.sfa.compose.util.FlagGlyph
 import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.database.Profile
@@ -283,7 +284,7 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
     val count = pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size)
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            FitText(place.name, TextStyle(fontFamily = FontFamily.Serif, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.4).sp), minSp = 22f)
+            FitText(place.name, TextStyle(fontFamily = KoneSerif, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.4).sp), minSp = 22f)
             BText(
                 (place.best?.let { "$count · ${it.label}" } ?: count).uppercase(locale),
                 style = indexCaps,
@@ -388,7 +389,7 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
                 // The number in an italic serif, as a catalogue numbers its plates; the node in use wears a gilt dot.
                 BText(
                     "%02d".format(index + 1),
-                    style = TextStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 15.sp, fontFeatureSettings = "tnum"),
+                    style = TextStyle(fontFamily = KoneSerif, fontStyle = FontStyle.Italic, fontSize = 15.sp, fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.graphicsLayer { alpha = 0.5f * (1f - mark.coerceIn(0f, 1f)) },
@@ -412,7 +413,7 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
             }
             FitText(
                 if (showFlag) node.name else shortName(node.name, code),
-                TextStyle(fontFamily = FontFamily.Serif, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
+                TextStyle(fontFamily = KoneSerif, fontSize = 19.sp, lineHeight = 24.sp, letterSpacing = (-0.1).sp),
                 minSp = 13f,
                 modifier = Modifier.weight(1f).graphicsLayer { alpha = shade },
             )
@@ -476,7 +477,7 @@ private fun SearchField(query: String, total: Int, onQuery: (String) -> Unit, on
     ) {
         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(19.dp).graphicsLayer { alpha = 0.7f })
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            val style = TextStyle(fontFamily = FontFamily.Serif, fontSize = 19.sp, lineHeight = 24.sp)
+            val style = TextStyle(fontFamily = KoneSerif, fontSize = 19.sp, lineHeight = 24.sp)
             if (query.isEmpty()) {
                 BText(stringResource(R.string.kone_places_search, total), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.45f })
             }
