@@ -1,0 +1,134 @@
+package io.nekohasekai.sfa.compose.screen.dashboard
+
+import android.graphics.Bitmap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import java.util.Random
+
+/*
+ * The finishing of a fine stationer's: one accent, gilt, kept to hairlines and small marks; rules
+ * set double, a fine line over a finer; a lozenge between two hairlines where a printer closes a
+ * section; and a faint laid grain in the paper. Nothing is loud: the quality is in the edges.
+ * Things come into view the way a page is set down, rising a few points as they settle.
+ */
+
+/** Gilt: pale champagne beside light ink at night, antique gold beside dark ink on day paper. */
+@Composable
+internal fun giltColor(): Color =
+    if (LocalContentColor.current.luminance() > 0.5f) Color(0xFFD9BE87) else Color(0xFF94702F)
+
+/** A stationer's double rule, a fine line over a finer one, drawn out from the middle as it appears. */
+@Composable
+internal fun DoubleRule(modifier: Modifier = Modifier, color: Color = giltColor(), alpha: Float = 0.6f) {
+    val motion = rememberMotionOn()
+    val drawn = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (drawn.value < 1f) drawn.animateTo(1f, tween(700, delayMillis = 140, easing = KnineArrive))
+    }
+    Canvas(modifier.fillMaxWidth().height(4.dp)) {
+        val width = size.width * drawn.value
+        val left = (size.width - width) / 2f
+        drawRect(color.copy(alpha = alpha), topLeft = Offset(left, 0f), size = Size(width, 1.dp.toPx()))
+        drawRect(color.copy(alpha = alpha * 0.7f), topLeft = Offset(left, 2.6.dp.toPx()), size = Size(width, 0.5.dp.toPx()))
+    }
+}
+
+/** In place of a grab bar, a small gilt lozenge between two hairlines, as a printer closes a section. */
+@Composable
+internal fun Fleuron(modifier: Modifier = Modifier, color: Color = giltColor()) {
+    Canvas(modifier.size(width = 76.dp, height = 10.dp)) {
+        val y = size.height / 2f
+        val x = size.width / 2f
+        val half = 3.2.dp.toPx()
+        val gap = 8.dp.toPx()
+        val line = 0.7.dp.toPx()
+        drawLine(color.copy(alpha = 0.55f), Offset(0f, y), Offset(x - gap, y), strokeWidth = line)
+        drawLine(color.copy(alpha = 0.55f), Offset(x + gap, y), Offset(size.width, y), strokeWidth = line)
+        val lozenge = Path().apply {
+            moveTo(x, y - half)
+            lineTo(x + half, y)
+            lineTo(x, y + half)
+            lineTo(x - half, y)
+            close()
+        }
+        drawPath(lozenge, color.copy(alpha = 0.9f))
+    }
+}
+
+/**
+ * A faint laid grain over a surface, behind what sits on it: light specks on the night sheet, dark
+ * ones on day paper, from one small tile repeated, so it costs one bitmap and never moves.
+ */
+internal fun Modifier.paperGrain(dark: Boolean): Modifier = drawWithCache {
+    val brush = ShaderBrush(ImageShader(grainTile(dark), TileMode.Repeated, TileMode.Repeated))
+    onDrawBehind { drawRect(brush) }
+}
+
+private var grainTiles: Pair<ImageBitmap?, ImageBitmap?> = null to null
+
+private fun grainTile(dark: Boolean): ImageBitmap {
+    (if (dark) grainTiles.first else grainTiles.second)?.let { return it }
+    val side = 128
+    val random = Random(1851)
+    val pixels = IntArray(side * side) {
+        val roll = random.nextFloat()
+        when {
+            roll < 0.055f -> if (dark) 0x12FFFFFF else 0x0E2A1F0A
+            roll > 0.975f -> if (dark) 0x0C000000 else 0x10FFFFFF
+            else -> 0
+        }
+    }
+    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888).apply { setPixels(pixels, 0, side, 0, 0, side, side) }
+    val tile = bitmap.asImageBitmap()
+    grainTiles = if (dark) tile to grainTiles.second else grainTiles.first to tile
+    return tile
+}
+
+/**
+ * How far something has come into view, 0 to 1, starting [delayMs] after it first appears; with
+ * the phone's animations off it is simply there.
+ */
+@Composable
+internal fun entrance(delayMs: Long, durationMs: Int = 560): Animatable<Float, AnimationVector1D> {
+    val motion = rememberMotionOn()
+    val progress = remember { Animatable(if (motion) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (progress.value < 1f) {
+            delay(delayMs)
+            progress.animateTo(1f, tween(durationMs, easing = KnineArrive))
+        }
+    }
+    return progress
+}
+
+/** Rises [distance] into place and fades in as [progress] goes from 0 to 1. */
+internal fun Modifier.rise(progress: Animatable<Float, AnimationVector1D>, distance: Dp = 12.dp): Modifier = graphicsLayer {
+    val shown = progress.value
+    alpha = shown
+    translationY = (1f - shown) * distance.toPx()
+}

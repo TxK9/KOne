@@ -96,6 +96,9 @@ internal object CityWallpapers {
     /** True while the city on screen is being flown away from: it blurs out (rememberCityBlur). */
     var leaving by mutableStateOf(false)
 
+    /** How many sheets are up over the home page; while any is, the city goes a little out of focus. */
+    var sheets by androidx.compose.runtime.mutableIntStateOf(0)
+
     /** True while the dashboard shows: the city comes up bright there and steps back behind reading pages. */
     var lively by mutableStateOf(false)
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
@@ -76,26 +77,70 @@ internal fun HomeDock(
     onMode: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val ink = LocalContentColor.current
+    val gilt = giltColor()
+    // Coming onto the page: the gilt rule draws out from the left, then the line of state, the
+    // node and the ring settle into place one after another.
+    val ruleIn = entrance(60, 820)
+    val stateIn = entrance(260)
+    val nodeIn = entrance(340)
+    val ringIn = entrance(300, 680)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(0.7.dp).background(ink.copy(alpha = 0.3f)))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp)
+                .height(0.8.dp)
+                .graphicsLayer {
+                    scaleX = ruleIn.value
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
+                .background(gilt.copy(alpha = 0.72f)),
+        )
+        Row(Modifier.fillMaxWidth().rise(stateIn, 8.dp), verticalAlignment = Alignment.CenterVertically) {
             StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f))
             if (uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
         }
         // The node's name sits right under the line of state; the ring hangs from the same top line.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp))
-            AerialConnect(status, onStart, onStop, outer = 88.dp, inner = 72.dp, glyphSize = 24.dp)
+            NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp).rise(nodeIn, 14.dp))
+            AerialConnect(
+                status,
+                onStart,
+                onStop,
+                modifier = Modifier.graphicsLayer {
+                    val shown = ringIn.value
+                    alpha = shown
+                    scaleX = 0.86f + 0.14f * shown
+                    scaleY = 0.86f + 0.14f * shown
+                },
+                outer = 88.dp,
+                inner = 72.dp,
+                glyphSize = 24.dp,
+            )
         }
     }
 }
 
-/** A tab's mark: a small dot of ink over the page you are on, nothing over the others. */
+/** A tab's mark: a small gilt dot that springs up over the page you go to and sinks from the one you leave. */
 @Composable
 internal fun KoneTabMark(on: Boolean) {
-    val ink = LocalContentColor.current
-    Box(Modifier.size(5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (on) ink else Color.Transparent))
+    val gilt = giltColor()
+    val shown by androidx.compose.animation.core.animateFloatAsState(
+        if (on) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "tabMark",
+    )
+    Box(
+        Modifier
+            .size(5.dp)
+            .graphicsLayer {
+                scaleX = shown
+                scaleY = shown
+                alpha = shown.coerceIn(0f, 1f)
+            }
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(gilt),
+    )
 }
 
 private val smallCaps: TextStyle

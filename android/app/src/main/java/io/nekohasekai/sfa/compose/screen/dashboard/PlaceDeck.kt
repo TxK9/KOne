@@ -1,7 +1,9 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -206,6 +208,8 @@ internal fun PlaceDeck(
                         shown,
                         onSearch = if (profiles.size >= SEARCH_FROM) ({ searching = true }) else null,
                     ) { shown.nodes.firstOrNull { rank(NodeLatency[it.id]) != Int.MAX_VALUE }?.let { onSelect(it.id) } }
+                    // A stationer's double rule under the place's name, drawn out from the middle each time a place opens.
+                    DoubleRule(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 6.dp))
                     NodeRows(shown.nodes, selectedId, code = shown.code, showFlags = false, onSelect = onSelect, onEdit = onEdit)
                 }
             }
@@ -219,7 +223,7 @@ internal fun PlaceDeck(
  */
 @Composable
 private fun PlaceIndex(places: List<NodePlace>, focus: String?, onFocus: (String?) -> Unit) {
-    val ink = LocalContentColor.current
+    val gilt = giltColor()
     val locale = LocalConfiguration.current.locales[0]
     val state = rememberLazyListState()
     val index = places.indexOfFirst { it.code == focus }.coerceAtLeast(0)
@@ -246,9 +250,9 @@ private fun PlaceIndex(places: List<NodePlace>, focus: String?, onFocus: (String
             ) {
                 Row(
                     Modifier.drawBehind {
-                        // The rule grows out from the word's start, a little under its baseline.
+                        // A gilt rule grows out from the word's start, a little under its baseline.
                         val y = size.height + 7.dp.toPx()
-                        drawRect(ink, topLeft = Offset(0f, y), size = Size(size.width * rule, 1.4.dp.toPx()))
+                        drawRect(gilt, topLeft = Offset(0f, y), size = Size(size.width * rule, 1.4.dp.toPx()))
                     },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -303,7 +307,7 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(15.dp), tint = giltColor())
                 BText(stringResource(R.string.kone_places_fastest).uppercase(locale), style = indexCaps, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             }
         }
@@ -315,6 +319,9 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
 private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit) {
     val state = rememberLazyListState()
     val more = nodes.size > VISIBLE_ROWS
+    // Rows that come in with the list rise into place one after another; rows scrolled to later simply show.
+    val openedAt = remember { android.os.SystemClock.uptimeMillis() }
+    val cascade = remember { intArrayOf(0) }
     LaunchedEffect(code) {
         val index = nodes.indexOfFirst { it.id == selectedId }
         if (index > 2) state.scrollToItem(index - 2) else state.scrollToItem(0)
@@ -328,7 +335,8 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
             .then(if (more) Modifier.fadeEdges(top = state.canScrollBackward, bottom = state.canScrollForward) else Modifier),
     ) {
         itemsIndexed(nodes, key = { _, it -> it.id }) { index, node ->
-            NodeLine(index, node, node.id == selectedId, code, showFlags, last = index == nodes.lastIndex, { onSelect(node.id) }, { onEdit(node.id) })
+            val step = remember { if (android.os.SystemClock.uptimeMillis() - openedAt < 450) cascade[0]++ else -1 }
+            NodeLine(index, node, node.id == selectedId, code, showFlags, last = index == nodes.lastIndex, step = step, { onSelect(node.id) }, { onEdit(node.id) })
         }
     }
 }
@@ -338,13 +346,30 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
  * hairline. The node in use is in full ink and wears a dot of ink where its number was.
  */
 @Composable
-private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?, showFlag: Boolean, last: Boolean, onSelect: () -> Unit, onEdit: () -> Unit) {
+private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?, showFlag: Boolean, last: Boolean, step: Int, onSelect: () -> Unit, onEdit: () -> Unit) {
     val ink = LocalContentColor.current
+    val gilt = giltColor()
     val reading = NodeLatency[node.id]
     val flag = if (showFlag) FlagIcons.codeFor(node.icon, node.name) else null
     val mark by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow), label = "nodeMark")
     val shade by animateFloatAsState(if (selected) 1f else 0.8f, tween(240), label = "nodeShade")
-    Box(Modifier.fillMaxWidth().height(ROW_HEIGHT)) {
+    val motion = rememberMotionOn()
+    val appear = remember { Animatable(if (step >= 0 && motion) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (appear.value < 1f) {
+            delay(90L + step.coerceAtMost(7) * 48L)
+            appear.animateTo(1f, tween(520, easing = KnineArrive))
+        }
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(ROW_HEIGHT)
+            .graphicsLayer {
+                alpha = appear.value
+                translationY = (1f - appear.value) * 14.dp.toPx()
+            },
+    ) {
         Row(
             Modifier
                 .fillMaxSize()
@@ -354,12 +379,13 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.width(NUMBER_COLUMN).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
+                // The number in an italic serif, as a catalogue numbers its plates; the node in use wears a gilt dot.
                 BText(
                     "%02d".format(index + 1),
-                    style = indexCaps,
+                    style = TextStyle(fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontSize = 15.sp, fontFeatureSettings = "tnum"),
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.graphicsLayer { alpha = 0.42f * (1f - mark.coerceIn(0f, 1f)) },
+                    modifier = Modifier.graphicsLayer { alpha = 0.5f * (1f - mark.coerceIn(0f, 1f)) },
                 )
                 Box(
                     Modifier
@@ -370,7 +396,7 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
                             scaleY = mark
                         }
                         .clip(CircleShape)
-                        .background(ink),
+                        .background(gilt),
                 )
             }
             if (showFlag) {
@@ -433,11 +459,11 @@ private fun SearchField(query: String, total: Int, onQuery: (String) -> Unit, on
     val ink = LocalContentColor.current
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    Column {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(52.dp)
-            .drawBehind { drawRect(ink.copy(alpha = 0.3f), topLeft = Offset(0f, size.height - 0.8.dp.toPx()), size = Size(size.width, 0.8.dp.toPx())) }
+            .height(50.dp)
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -460,6 +486,9 @@ private fun SearchField(query: String, total: Int, onQuery: (String) -> Unit, on
         Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.kone_places_clear), modifier = Modifier.size(17.dp))
         }
+    }
+    // Written on a ruled line: the stationer's double rule, drawn out as the field opens.
+    DoubleRule(alpha = 0.5f)
     }
 }
 

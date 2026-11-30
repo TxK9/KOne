@@ -372,7 +372,7 @@ internal fun rememberCityBlur(state: CityCanvasState, overlay: WallpaperOverlayS
     val target = when {
         Build.VERSION.SDK_INT < 31 -> 0.dp
         CityWallpapers.leaving -> LEAVE_BLUR
-        overlay.windows.intValue > 0 -> FOCUS_BLUR
+        overlay.windows.intValue > 0 || CityWallpapers.sheets > 0 -> FOCUS_BLUR
         state.dense && !CityWallpapers.lively -> DEPTH_BLUR
         else -> 0.dp
     }

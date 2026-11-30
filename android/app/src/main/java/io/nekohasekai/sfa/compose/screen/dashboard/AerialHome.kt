@@ -3,8 +3,15 @@ package io.nekohasekai.sfa.compose.screen.dashboard
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -129,6 +136,9 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
         next != null -> Departures.boardLine("${stringResource(R.string.kone_board_next)} · ${cityOf(next)}", Departures.nextMs)
         else -> "$time · ${choice.country}"
     }.uppercase(locale)
+    // Coming onto the page, the name settles first and the board follows it.
+    val nameIn = entrance(40, 760)
+    val boardIn = entrance(240, 620)
     Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         // A new city settles in over the old one; flown to, its name rolls in like the board's.
         AnimatedContent(
@@ -143,6 +153,7 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
             },
             contentKey = { it.id },
             label = "cityName",
+            modifier = Modifier.rise(nameIn, 18.dp),
         ) { shown ->
             FitText(
                 shown.city,
@@ -154,7 +165,10 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
         FlapText(
             board,
             MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
-            modifier = Modifier.graphicsLayer { alpha = 0.8f },
+            modifier = Modifier.graphicsLayer {
+                alpha = 0.8f * boardIn.value
+                translationY = (1f - boardIn.value) * 8.dp.toPx()
+            },
         )
     }
 }
@@ -357,7 +371,13 @@ internal fun BoxScope.NodeSheet(
 ) {
     val tone = knineTone()
     val ink = LocalContentColor.current
+    val gilt = giltColor()
     val density = LocalDensity.current
+    // While a sheet is up the city behind it goes a little out of focus, as a room does behind a letter read close.
+    DisposableEffect(visible) {
+        if (visible) CityWallpapers.sheets += 1
+        onDispose { if (visible) CityWallpapers.sheets -= 1 }
+    }
     AnimatedVisibility(visible, enter = fadeIn(tween(240)), exit = fadeOut(tween(200)), modifier = Modifier.matchParentSize()) {
         Box(
             Modifier
@@ -368,8 +388,9 @@ internal fun BoxScope.NodeSheet(
     }
     AnimatedVisibility(
         visible,
-        enter = slideInVertically(tween(380, easing = KnineArrive)) { it } + fadeIn(tween(200)),
-        exit = slideOutVertically(tween(260)) { it } + fadeOut(tween(200)),
+        // It rises on a soft spring that settles without a bounce, and goes down quickly and plainly.
+        enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 360f, visibilityThreshold = IntOffset.VisibilityThreshold)) { it } + fadeIn(tween(220)),
+        exit = slideOutVertically(tween(240, easing = FastOutLinearInEasing)) { it } + fadeOut(tween(200)),
         modifier = Modifier.align(Alignment.BottomCenter),
     ) {
         var pulled by remember { mutableFloatStateOf(0f) }
@@ -380,6 +401,18 @@ internal fun BoxScope.NodeSheet(
                 .graphicsLayer { translationY = pulled.coerceAtLeast(0f) }
                 .clip(shape)
                 .background(tone)
+                // Laid paper: a faint grain, and a fine gilt frame set just inside the edge.
+                .paperGrain(dark = ink.luminance() > 0.5f)
+                .drawBehind {
+                    val inset = 5.dp.toPx()
+                    drawRoundRect(
+                        gilt.copy(alpha = 0.3f),
+                        topLeft = Offset(inset, inset),
+                        size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height + 48.dp.toPx()),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(23.dp.toPx()),
+                        style = Stroke(0.7.dp.toPx()),
+                    )
+                }
                 .border(0.7.dp, ink.copy(alpha = 0.1f), shape)
                 // Taps on the sheet's own ground stop here rather than reaching the scrim behind. A
                 // gesture, not a click, so screen readers still reach each row on its own.
@@ -395,13 +428,7 @@ internal fun BoxScope.NodeSheet(
                 }
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomInset + 16.dp),
         ) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 36.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(ink.copy(alpha = 0.26f)),
-            )
+            Fleuron(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
             content()
             if (modes.size > 1) {

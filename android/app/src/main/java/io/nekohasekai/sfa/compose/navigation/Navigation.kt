@@ -83,6 +83,15 @@ import io.nekohasekai.sfa.compose.screen.usbip.USBIPServerScreen
 import io.nekohasekai.sfa.compose.screen.usbip.USBIPStatusViewModel
 import io.nekohasekai.sfa.constant.Status
 
+/** Material's emphasized deceleration: quick to arrive, gentle to land. */
+private val PageArrive = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** The top-level pages' entrance: a fade, a rise of a few points, and a settle from just under full size. */
+private fun pageSetDown(): androidx.compose.animation.EnterTransition =
+    fadeIn(tween(340, delayMillis = 90, easing = PageArrive)) +
+        androidx.compose.animation.slideInVertically(tween(480, easing = PageArrive)) { it / 40 } +
+        androidx.compose.animation.scaleIn(tween(480, easing = PageArrive), initialScale = 0.985f)
+
 // Sub-pages move a short way and fade over the still wallpaper; see KnineMotion.
 private val slideInFromRight: AnimatedContentTransitionScope<*>.() -> androidx.compose.animation.EnterTransition = {
     io.nekohasekai.sfa.compose.theme.KnineMotion.pageOpen()
@@ -124,10 +133,12 @@ fun NavHost(
         navController = navController,
         startDestination = Screen.Dashboard.route,
         modifier = modifier,
-        enterTransition = { fadeIn(tween(260, delayMillis = 140, easing = FastOutSlowInEasing)) },
-        exitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
-        popEnterTransition = { fadeIn(tween(260, delayMillis = 140, easing = FastOutSlowInEasing)) },
-        popExitTransition = { fadeOut(tween(140, easing = FastOutSlowInEasing)) },
+        // A page is set down rather than switched on: it fades in rising a few points and settling
+        // to full size as the last one quietly leaves, over the city, which stays where it is.
+        enterTransition = { pageSetDown() },
+        exitTransition = { fadeOut(tween(150, easing = FastOutSlowInEasing)) },
+        popEnterTransition = { pageSetDown() },
+        popExitTransition = { fadeOut(tween(150, easing = FastOutSlowInEasing)) },
     ) {
         composable(Screen.Dashboard.route) {
             if (dashboardViewModel != null) {
