@@ -25,6 +25,8 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
@@ -124,6 +126,40 @@ internal fun entrance(delayMs: Long, durationMs: Int = 560): Animatable<Float, A
         }
     }
     return progress
+}
+
+/** When the page on screen last changed, so rows composed with a new page know to come in. */
+internal object PageClock {
+    @Volatile
+    var openedAt = 0L
+}
+
+/**
+ * A row of a page coming into view: composed with a newly opened page, it rises into place a beat
+ * after the rows above it, its delay following how far down the screen it sits; composed later (a
+ * scroll, a change on the same page) it simply shows. Without motion it is simply there.
+ */
+@Composable
+internal fun cascadeIn(distance: Dp = 10.dp): Modifier {
+    val motion = rememberMotionOn()
+    val fresh = remember { android.os.SystemClock.uptimeMillis() - PageClock.openedAt < 700 }
+    val progress = remember { Animatable(if (fresh && motion) 0f else 1f) }
+    val screen = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx()
+    }
+    val top = remember { androidx.compose.runtime.mutableFloatStateOf(-1f) }
+    val placed = top.floatValue >= 0f
+    LaunchedEffect(placed) {
+        if (placed && progress.value < 1f) {
+            delay(90L + (top.floatValue / screen.coerceAtLeast(1f) * 380f).toLong().coerceIn(0L, 380L))
+            progress.animateTo(1f, tween(540, easing = KnineArrive))
+        }
+    }
+    return Modifier
+        .onGloballyPositioned { coordinates ->
+            if (top.floatValue < 0f) top.floatValue = coordinates.positionInRoot().y.coerceAtLeast(0f)
+        }
+        .rise(progress, distance)
 }
 
 /** Rises [distance] into place and fades in as [progress] goes from 0 to 1. */

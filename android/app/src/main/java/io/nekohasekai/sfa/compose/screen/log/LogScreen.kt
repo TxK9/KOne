@@ -83,7 +83,7 @@ fun LogScreen(
             val ink = androidx.compose.material3.LocalContentColor.current
             val started = serviceStatus == Status.Started
             val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 io.nekohasekai.sfa.compose.screen.dashboard.StatusDot(started = started, busy = serviceStatus == Status.Starting || serviceStatus == Status.Stopping)
                 Spacer(Modifier.width(8.dp))
                 Text(
@@ -163,7 +163,7 @@ private fun LiveTraffic(live: io.nekohasekai.sfa.compose.screen.dashboard.Dashbo
     val via = selected?.let { io.nekohasekai.sfa.selfuse.NodeChain.via(it.id) }?.let { id -> live.profiles.firstOrNull { it.id == id } }
     Column(Modifier.padding(top = 14.dp)) {
         if (selected != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(14.dp)), verticalAlignment = Alignment.CenterVertically) {
                 io.nekohasekai.sfa.compose.util.FlagIcons.codeFor(selected.icon, selected.name)?.let {
                     io.nekohasekai.sfa.compose.util.FlagGlyph(it, size = 18.dp)
                     Spacer(Modifier.width(10.dp))
@@ -182,13 +182,14 @@ private fun LiveTraffic(live: io.nekohasekai.sfa.compose.screen.dashboard.Dashbo
                 }
             }
         }
-        Rule(Modifier.padding(top = 20.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 18.dp)) {
+        // The stationer's gilt double rule under the node, drawn out as the page is set down.
+        io.nekohasekai.sfa.compose.screen.dashboard.DoubleRule(Modifier.padding(top = 20.dp))
+        Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(14.dp)).fillMaxWidth().padding(top = 18.dp)) {
             Speed(stringResource(R.string.download), live.downlink, Modifier.weight(1f))
             Speed(stringResource(R.string.upload), live.uplink, Modifier.weight(1f))
         }
-        TrafficTrace(live.downlinkHistory, live.uplinkHistory, Modifier.fillMaxWidth().height(96.dp).padding(top = 14.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
+        TrafficTrace(live.downlinkHistory, live.uplinkHistory, Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).fillMaxWidth().height(96.dp).padding(top = 14.dp))
+        Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
             Detail(stringResource(R.string.kone_status_received), live.downlinkTotal, Modifier.weight(1f))
             Detail(stringResource(R.string.kone_status_sent), live.uplinkTotal, Modifier.weight(1f))
             Detail(stringResource(R.string.title_connections), live.connectionsIn, Modifier.weight(1f))
@@ -234,7 +235,8 @@ private fun Detail(label: String, value: String, modifier: Modifier) {
 @Composable
 private fun TrafficTrace(down: List<Float>, up: List<Float>, modifier: Modifier) {
     val ink = androidx.compose.material3.LocalContentColor.current
-    val accent = androidx.compose.ui.graphics.Color(io.nekohasekai.sfa.compose.screen.dashboard.NodeWeather.Clear.pigment)
+    // Upload in gilt, the one accent of the finishing, over the ink wash of download.
+    val accent = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
     val peak by androidx.compose.animation.core.animateFloatAsState(
         maxOf(1f, (down + up).maxOrNull() ?: 1f), androidx.compose.animation.core.tween(600), label = "tracePeak",
     )

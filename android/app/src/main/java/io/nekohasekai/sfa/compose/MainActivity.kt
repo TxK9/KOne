@@ -474,6 +474,11 @@ class MainActivity :
         val navBackStackEntry by navController.currentBackStackEntryAsState()
         val currentDestination = navBackStackEntry?.destination
         val currentRoute = currentDestination?.route
+        // Each page opened is marked, before its rows compose, so they know to come in (cascadeIn).
+        remember(currentRoute) {
+            io.nekohasekai.sfa.compose.screen.dashboard.PageClock.openedAt = android.os.SystemClock.uptimeMillis()
+            currentRoute
+        }
         // The ink mountains keep their seal and birds for the dashboard alone.
         SideEffect { io.nekohasekai.sfa.compose.theme.InkStage.onDashboard.value = currentRoute == null || currentRoute == Screen.Dashboard.route }
         // The painting's weather belongs to a connection; without one it clears.

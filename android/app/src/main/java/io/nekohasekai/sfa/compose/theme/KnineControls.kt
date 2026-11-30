@@ -135,9 +135,10 @@ fun KnineSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
         spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
         label = "switch",
     )
-    // The track is faint ink when off and full ink when on; disabled dims it further. (Setting its
-    // alpha outright, as before, made the off track full ink, and the off switch a blank pill.)
-    val track = lerp(ink.copy(alpha = 0.18f), ink, t.coerceIn(0f, 1f))
+    // The track is faint ink when off and gilt when on (champagne beside light ink, antique gold
+    // beside dark), the one accent of the finishing; disabled dims it further.
+    val gilt = if (ink.luminance() > 0.5f) Color(0xFFD9BE87) else Color(0xFF94702F)
+    val track = lerp(ink.copy(alpha = 0.18f), gilt, t.coerceIn(0f, 1f))
     Box(
         modifier
             .size(46.dp, 28.dp)

@@ -92,6 +92,7 @@ internal fun SettingsSwitchRow(
             }
         },
         modifier = modifier
+            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn())
             .alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)
             .toggleable(value = checked, enabled = enabled && !busy, role = Role.Switch, onValueChange = onCheckedChange),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -116,7 +117,7 @@ internal fun SettingsPickRow(
     enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier.alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)) {
+    Box(modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)) {
         ListItem(
             headlineContent = { RowTitle(title) },
             supportingContent = value?.let { { RowLine(it) } },
@@ -212,7 +213,7 @@ internal fun SettingsLinkRow(
                 modifier = Modifier.size(20.dp),
             )
         },
-        modifier = modifier.clickable(role = Role.Button, onClick = onClick),
+        modifier = modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).clickable(role = Role.Button, onClick = onClick),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

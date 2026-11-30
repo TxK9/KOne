@@ -312,13 +312,15 @@ private fun numbered(name: String, index: Int, count: Int): String = if (count =
 @Composable
 private fun ToolsSection(text: String) {
     val locale = LocalConfiguration.current.locales[0]
+    // In gilt, as a catalogue heads its sections.
     Text(
         text.uppercase(locale),
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontWeight = FontWeight.Medium),
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium),
+        color = io.nekohasekai.sfa.compose.screen.dashboard.giltColor(),
         maxLines = 1,
         modifier = Modifier
-            .padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 2.dp)
-            .graphicsLayer { alpha = 0.6f },
+            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(6.dp))
+            .padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 2.dp),
     )
 }
 
@@ -341,6 +343,7 @@ private fun ToolRow(
     val ink = MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
+            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn())
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .combinedClickable(

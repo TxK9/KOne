@@ -1,6 +1,13 @@
 package io.nekohasekai.sfa.compose.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,9 +27,27 @@ internal val KoneTitleStyle = TextStyle(
     letterSpacing = (-0.3).sp,
 )
 
-/** A top-level page's title (Status, Tools, Settings) in the same voice as the city's name. */
+/**
+ * A top-level page's title (Status, Tools, Settings) in the same voice as the city's name, with a
+ * short gilt rule under it that draws out as the page is set down, as a letterhead is ruled.
+ */
 @Composable
 internal fun KonePageTitle(text: String) {
+    val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
+    val ruled = io.nekohasekai.sfa.compose.screen.dashboard.entrance(200, 780)
     // Indented to the rows' own margin (group inset plus row inset), so the page reads from one left line.
-    BackdropText(text, style = KoneTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 16.dp))
+    Column(Modifier.padding(start = 16.dp)) {
+        BackdropText(text, style = KoneTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(
+            Modifier
+                .padding(top = 5.dp, start = 2.dp)
+                .width(30.dp)
+                .height(1.dp)
+                .graphicsLayer {
+                    scaleX = ruled.value
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                }
+                .background(gilt.copy(alpha = 0.85f)),
+        )
+    }
 }

@@ -121,9 +121,11 @@ private fun FlapCell(char: Char, index: Int, startBlank: Boolean, style: TextSty
     LaunchedEffect(char) { target = char }
     AnimatedContent(
         targetState = target,
+        // Quick and close together, the old letter gone before the new is half in, so a line in the
+        // middle of turning never reads as a jumble.
         transitionSpec = {
-            (slideInVertically(tween(260, delayMillis = index * 25, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(200, delayMillis = index * 25))) togetherWith
-                (slideOutVertically(tween(200, delayMillis = index * 25)) { -it } + fadeOut(tween(160, delayMillis = index * 25)))
+            (slideInVertically(tween(220, delayMillis = index * 18, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(160, delayMillis = 40 + index * 18))) togetherWith
+                (slideOutVertically(tween(160, delayMillis = index * 18)) { -it } + fadeOut(tween(90, delayMillis = index * 18)))
         },
         label = "flap",
         modifier = modifier,
@@ -159,20 +161,23 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
     }
     val copied = stringResource(R.string.kone_card_copied)
     Column(modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(bottom = 8.dp).rise(entrance(60, 620), 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val code = info?.country
             if (code != null && country != null) FlagGlyph(code, size = 28.dp) else Icon(Icons.Outlined.Public, contentDescription = null, modifier = Modifier.size(26.dp))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                // "Exit" and the country in gilt, as an engraved card names its sender.
                 BText(
                     overline.uppercase(LocalConfiguration.current.locales[0]),
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp),
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
+                    color = giltColor(),
                     maxLines = 1,
-                    modifier = Modifier.graphicsLayer { alpha = 0.6f },
                 )
                 FlapText(place, TextStyle(fontFamily = FontFamily.Serif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp))
             }
         }
+        DoubleRule(Modifier.padding(bottom = 4.dp))
         CardLine(
+            appearAfter = 180,
             label = stringResource(R.string.kone_card_ip),
             value = info?.ip?.let { if (revealed) it else maskedIp(it) } ?: if (exit.detecting) "…" else "—",
             flap = true,
@@ -189,18 +194,20 @@ internal fun ExitCard(uiState: DashboardUiState, exit: ExitIpUi, host: KnineHost
                 )
             } else Modifier,
         )
-        CardLine(stringResource(R.string.kone_card_network), networkLine(info) ?: if (exit.detecting) "…" else "—", flap = true)
+        CardLine(stringResource(R.string.kone_card_network), networkLine(info) ?: if (exit.detecting) "…" else "—", flap = true, appearAfter = 230)
         CardLine(
             stringResource(R.string.kone_card_node),
             listOfNotNull(selected?.name, selected?.let { NodeLatency[it.id] }?.takeIf { !it.failed }?.label).joinToString("  ·  ").ifBlank { "—" },
+            appearAfter = 280,
         )
-        if (uptime.isNotEmpty()) CardLine(stringResource(R.string.kone_card_time), uptime)
-        CardLine(stringResource(R.string.kone_card_speed), "↓ ${uiState.downlink}   ↑ ${uiState.uplink}", rule = host.homeState != HomeState.None)
+        if (uptime.isNotEmpty()) CardLine(stringResource(R.string.kone_card_time), uptime, appearAfter = 330)
+        CardLine(stringResource(R.string.kone_card_speed), "↓ ${uiState.downlink}   ↑ ${uiState.uplink}", rule = host.homeState != HomeState.None, appearAfter = 380)
         if (host.homeState != HomeState.None) {
             // Only here does Home lead to its own page, and only when asked: the whole line opens it,
             // so its state is read in full rather than cut short beside a button.
             Row(
                 Modifier
+                    .rise(entrance(430), 10.dp)
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
@@ -237,10 +244,13 @@ private fun CardLabel(text: String) {
  * hairline like the rows of the node index ([rule] off for the last line).
  */
 @Composable
-private fun CardLine(label: String, value: String, modifier: Modifier = Modifier, flap: Boolean = false, rule: Boolean = true) {
+private fun CardLine(label: String, value: String, modifier: Modifier = Modifier, flap: Boolean = false, rule: Boolean = true, appearAfter: Long = 0L) {
     val ink = LocalContentColor.current
+    // Each line rises into place a beat after the one above it as the card opens.
+    val appear = entrance(appearAfter, 520)
     Row(
         Modifier
+            .rise(appear, 10.dp)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .then(

@@ -226,7 +226,7 @@ fun KnineConnectionBar(
                         // On the pages' own left edge, the one their titles and rows start on.
                         .padding(start = 32.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
                 ) {
-                    HorizontalDivider(Modifier.padding(end = 12.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), thickness = 0.5.dp)
+                    HorizontalDivider(Modifier.padding(end = 12.dp), color = io.nekohasekai.sfa.compose.screen.dashboard.giltColor().copy(alpha = 0.45f), thickness = 0.6.dp)
                     // One line, set like the home page's line of state: the dot, the state in small
                     // capitals, the clock and Home; at the end the connections, the groups and the
                     // power, each a figure or a glyph rather than a captioned button.

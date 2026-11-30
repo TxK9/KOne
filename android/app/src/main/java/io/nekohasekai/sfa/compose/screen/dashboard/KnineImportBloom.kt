@@ -93,6 +93,7 @@ private fun bloomAngles(count: Int, rising: Boolean): List<Float> {
 internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onClosed: () -> Unit) {
     val context = LocalContext.current
     val ink = LocalContentColor.current
+    val gilt = giltColor()
     val surface = knineSurface()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
@@ -163,8 +164,9 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
                     radius = spread,
                     center = center,
                 )
+                // The dial's arc in a gilt hairline.
                 drawArc(
-                    ink.copy(alpha = 0.26f * chrome),
+                    gilt.copy(alpha = 0.5f * chrome),
                     startAngle = if (rising) 270f else 90f,
                     sweepAngle = 90f * chrome,
                     useCenter = false,
@@ -192,7 +194,7 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
                         .size(54.dp)
                         .clip(CircleShape)
                         .background(if (item.lead) ink else surface.copy(alpha = 0.55f))
-                        .border(0.8.dp, ink.copy(alpha = if (item.lead) 0f else 0.22f), CircleShape)
+                        .border(0.8.dp, gilt.copy(alpha = if (item.lead) 0f else 0.55f), CircleShape)
                         .clickable(enabled = !closing && p > 0.5f, role = Role.Button) { close(item.action) },
                     contentAlignment = Alignment.Center,
                 ) {

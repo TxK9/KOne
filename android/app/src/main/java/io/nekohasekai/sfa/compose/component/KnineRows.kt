@@ -68,8 +68,11 @@ internal fun KnineNavRow(
     badgeDescription: String? = null,
     enabled: Boolean = true,
 ) {
+    // Opened with its page, the row rises into place a beat after those above it.
+    val appear = io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()
     Row(
         modifier = modifier
+            .then(appear)
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .clickable(enabled = enabled, role = Role.Button, onClick = { if (enabled) onClick() })
