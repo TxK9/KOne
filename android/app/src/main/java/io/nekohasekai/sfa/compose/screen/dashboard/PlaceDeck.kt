@@ -172,10 +172,15 @@ internal fun PlaceDeck(
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val place = places.firstOrNull { it.code == focus } ?: places.first()
-    // The city follows the eye only once it rests, so sweeping along the index loads nothing.
-    LaunchedEffect(place.code) {
-        delay(360)
-        onFocus(place.code)
+    // The board follows the eye only once it rests, so sweeping along the index flips nothing; a
+    // search across every place announces none.
+    LaunchedEffect(place.code, searching) {
+        if (searching) {
+            onFocus(null)
+        } else {
+            delay(360)
+            onFocus(place.code)
+        }
     }
     Column(modifier) {
         if (searching) {

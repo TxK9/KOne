@@ -476,7 +476,8 @@ internal fun KnineDashboard(
                 NodeSheet(
                     visible = shelfOpen,
                     onDismiss = ::closeShelf,
-                    bottomInset = navInset,
+                    // Searching brings up the keyboard; the sheet rises above it so the results show.
+                    bottomInset = bottomInset,
                     modes = emptyList(),
                     selectedMode = "",
                     onMode = {},
