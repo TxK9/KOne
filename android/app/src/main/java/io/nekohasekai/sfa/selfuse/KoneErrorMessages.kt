@@ -34,6 +34,9 @@ object KoneErrorMessages {
         "Cannot save the built-in rule set" to R.string.knine_error_ruleset_save,
     )
 
+    /** English messages that have a localized form; exposed so tests can check coverage. */
+    internal val knownMessages: Set<String> get() = messageToResource.keys
+
     /** Returns the localized form of [message], or [message] itself when unknown. Null stays null. */
     fun resolve(context: Context, message: String?): String? {
         if (message == null) return null
