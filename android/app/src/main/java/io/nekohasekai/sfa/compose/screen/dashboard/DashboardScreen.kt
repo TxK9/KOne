@@ -1,5 +1,12 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.core.content.ContextCompat
+import androidx.camera.lifecycle.ProcessCameraProvider
+import android.os.MessageQueue
+import android.os.Looper
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.foundation.layout.Arrangement
@@ -79,6 +86,23 @@ fun DashboardScreen(
     var showOthersMenu by remember { mutableStateOf(false) }
     // The dashboard panel keeps importing and adding categories in this menu, out of the photo.
     val kninePanel = LocalBackdrop.current != null && !isRemote
+    val appContext = LocalContext.current.applicationContext
+    DisposableEffect(kninePanel, appContext) {
+        val queue = Looper.myQueue()
+        val warmScanner = MessageQueue.IdleHandler {
+            // Only the scanner binds a capture session. Here CameraX caches device characteristics.
+            if (kninePanel && ContextCompat.checkSelfPermission(appContext, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                try {
+                    ProcessCameraProvider.getInstance(appContext)
+                } catch (_: RuntimeException) {
+                    // A deliberate scan retries initialization and presents its usual error if needed.
+                }
+            }
+            false
+        }
+        queue.addIdleHandler(warmScanner)
+        onDispose { queue.removeIdleHandler(warmScanner) }
+    }
     var addCategoryRequested by remember { mutableStateOf(false) }
     // The ways to import bloom out of the menu button.
     var menuAnchor by remember { mutableStateOf(Offset.Zero) }
