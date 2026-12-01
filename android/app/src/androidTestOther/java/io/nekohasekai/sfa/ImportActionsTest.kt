@@ -26,10 +26,10 @@ class ImportActionsTest {
         compose.setContent {
             MaterialTheme { ImportBloom(Offset(550f, 100f), actions) { calls.add("dismiss") } }
         }
-        listOf(R.string.kone_fan_scan, R.string.kone_fan_paste, R.string.knine_qr_image, R.string.kone_fan_file, R.string.kone_fan_manual).forEach { id ->
+        listOf(R.string.kone_fan_paste, R.string.knine_qr_image, R.string.kone_fan_file, R.string.kone_fan_manual).forEach { id ->
             compose.onNodeWithContentDescription(compose.activity.getString(id)).assertIsDisplayed()
         }
-        compose.onNodeWithContentDescription(compose.activity.getString(R.string.kone_fan_scan)).performClick()
-        compose.runOnIdle { assertEquals(listOf("dismiss", "scan"), calls) }
+        compose.onNodeWithContentDescription(compose.activity.getString(R.string.knine_qr_image)).performClick()
+        compose.runOnIdle { assertEquals(listOf("dismiss", "image"), calls) }
     }
 }

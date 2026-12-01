@@ -66,15 +66,16 @@ internal fun ScannerWindow(title: String, camera: Boolean, onDismiss: () -> Unit
 }
 
 @Composable
-internal fun ScannerHeading(title: String, colors: ScannerColors, onClose: () -> Unit,
+internal fun ScannerHeading(title: String, colors: ScannerColors, onClose: () -> Unit, shade: Color,
                             trailing: @Composable RowScope.() -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 20.dp, end = 6.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f).semantics { heading() }, fontFamily = KoneSerif, color = colors.ink,
-            fontSize = 24.sp, lineHeight = 32.sp)
-        trailing()
+    Row(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(shade, shade.copy(alpha = shade.alpha * 0.45f))))
+        .heightIn(min = 54.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onClose) {
             Icon(Icons.Default.Close, stringResource(R.string.close), Modifier.size(20.dp), tint = colors.ink)
         }
+        Text(title, Modifier.weight(1f).padding(start = 2.dp).semantics { heading() }, fontFamily = KoneSerif,
+            color = colors.ink, fontSize = 22.sp, lineHeight = 29.sp)
+        trailing()
     }
 }

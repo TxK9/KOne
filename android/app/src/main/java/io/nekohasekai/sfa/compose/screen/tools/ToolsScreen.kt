@@ -173,7 +173,7 @@ fun ToolsScreen(
                                 title = numbered(stringResource(R.string.tailscale), index, tailscaleTags.size),
                                 icon = Icons.Outlined.Hub,
                                 supporting = if (remoteServer == null && endpointTag == PairedProfile.HOME_TAG) {
-                                    tailscaleConnectionLabel(HomeSettings.isEnabled, serviceStatus, endpoint?.backendState, tailscaleState.hasUpdate)
+                                    stringResource(tailscaleConnectionLabel(HomeSettings.isEnabled, serviceStatus, endpoint?.backendState, tailscaleState.hasUpdate))
                                 } else {
                                     endpoint?.stateText.orEmpty()
                                 },
@@ -321,7 +321,7 @@ private fun ToolsSection(text: String) {
         maxLines = 1,
         modifier = Modifier
             .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(6.dp))
-            .padding(start = 32.dp, end = 24.dp, top = 22.dp, bottom = 2.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 3.dp),
     )
 }
 
@@ -353,11 +353,11 @@ private fun ToolRow(
                 onLongClick = onLongClick,
                 onLongClickLabel = if (onLongClick != null) onLongClickLabel else null,
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         io.nekohasekai.sfa.compose.component.KnineSeal(icon)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)

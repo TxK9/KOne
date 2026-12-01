@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.component.qr
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.nekohasekai.sfa.compose.screen.dashboard.pressable
 import io.nekohasekai.sfa.compose.theme.KoneSerif
@@ -13,6 +15,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -77,7 +81,8 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, viewModel: QRScanViewModel = viewModel(), startWithImage: Boolean = false) {
+fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, viewModel: QRScanViewModel = viewModel(), startWithImage: Boolean = false,
+                @androidx.annotation.StringRes titleRes: Int = R.string.profile_add_scan_qr_code) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsState()
@@ -90,7 +95,7 @@ fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, vie
     }
     var settingsRequired by rememberSaveable { mutableStateOf(false) }
     val activity = androidx.activity.compose.LocalActivity.current
-    val title = stringResource(R.string.profile_add_scan_qr_code)
+    val title = stringResource(titleRes)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -154,8 +159,15 @@ fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, vie
     var zoomOpen by remember { mutableStateOf(false) }
     var cameraAttempt by remember { mutableStateOf(0) }
     ScannerWindow(title, hasPermission, onDismiss) { colors ->
+        if (hasPermission) {
+            key(cameraAttempt) {
+                CameraPreview(Modifier.fillMaxSize(), viewModel, lifecycleOwner, uiState.result != null,
+                    showGuide = uiState.cameraReady && uiState.errorMessage == null)
+            }
+        }
+        val shade = if (hasPermission) Color.Black.copy(alpha = 0.73f) else colors.paper
         Column(Modifier.fillMaxSize()) {
-            ScannerHeading(title, colors, onDismiss) {
+            ScannerHeading(title, colors, onDismiss, shade) {
                 if (hasPermission) {
                     Box {
                         IconButton(onClick = { showMenu = true }) {
@@ -222,7 +234,7 @@ fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, vie
 
             if (zoomOpen && hasPermission && uiState.cameraReady && uiState.maxZoomRatio > 1f) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                    modifier = Modifier.fillMaxWidth().background(shade).padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val zoomOut = stringResource(R.string.kone_qr_zoom_out)
@@ -241,12 +253,7 @@ fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, vie
             }
 
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                if (hasPermission) {
-                    androidx.compose.runtime.key(cameraAttempt) {
-                        CameraPreview(Modifier.fillMaxSize(), viewModel, lifecycleOwner, uiState.result != null,
-                            showGuide = uiState.cameraReady && uiState.errorMessage == null)
-                    }
-                } else {
+                if (!hasPermission) {
                     Column(Modifier.align(Alignment.CenterStart).fillMaxWidth()
                         .verticalScroll(rememberScrollState()).padding(horizontal = 25.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -289,39 +296,42 @@ fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, vie
                     }
                 }
             }
-            val failure = uiState.errorMessage
-            if (failure != null) {
-                Text(failure, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp), color = colors.ink,
-                    adaptive = false, style = MaterialTheme.typography.bodyMedium)
-            }
-            Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 24.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+                if (hasPermission) Color.Black.copy(alpha = 0.16f) else colors.paper, shade,
+            )))) {
+                val failure = uiState.errorMessage
                 if (failure != null) {
-                    TextButton(onClick = {
-                        viewModel.dismissError()
-                        if (hasPermission && !uiState.cameraReady) cameraAttempt++
-                    }) {
-                        Text(stringResource(R.string.kone_scanner_retry), color = colors.ink, adaptive = false)
+                    Text(failure, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink,
+                        adaptive = false, style = MaterialTheme.typography.bodyMedium)
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    if (failure != null) {
+                        TextButton(onClick = {
+                            viewModel.dismissError()
+                            if (hasPermission && !uiState.cameraReady) cameraAttempt++
+                        }) {
+                            Text(stringResource(R.string.kone_scanner_retry), color = colors.ink, adaptive = false)
+                        }
+                        Spacer(Modifier.weight(1f))
+                    } else if (hasPermission) Text(stringResource(when {
+                        uiState.result != null -> R.string.kone_qr_read
+                        uiState.qrsMode -> R.string.knine_qr_animated_hint
+                        else -> R.string.kone_scan_aim
+                    }),
+                        color = colors.secondary, adaptive = false, style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).padding(end = 10.dp))
+                    else Spacer(Modifier.weight(1f))
+                    Row(Modifier.pressable(chooseImage, enabled = !uiState.isDecodingImage).heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(19.dp), tint = colors.ink)
+                        Text(stringResource(R.string.knine_qr_image), color = colors.ink, adaptive = false,
+                            style = MaterialTheme.typography.bodyLarge)
                     }
-                    Spacer(Modifier.weight(1f))
-                } else if (hasPermission) Text(stringResource(when {
-                    uiState.result != null -> R.string.kone_qr_read
-                    uiState.qrsMode -> R.string.knine_qr_animated_hint
-                    else -> R.string.kone_scan_aim
-                }),
-                    color = colors.secondary, adaptive = false, style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).padding(end = 10.dp))
-                else Spacer(Modifier.weight(1f))
-                Row(Modifier.pressable(chooseImage, enabled = !uiState.isDecodingImage).heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(19.dp), tint = colors.ink)
-                    Text(stringResource(R.string.knine_qr_image), color = colors.ink, adaptive = false,
-                        style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
     }
-
 }
 
 @Composable
@@ -332,36 +342,25 @@ private fun CameraPreview(
     recognized: Boolean,
     showGuide: Boolean,
 ) {
-    var previewView by remember { mutableStateOf<PreviewView?>(null) }
+    val context = LocalContext.current
+    val previewView = remember(context) {
+        PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
+    }
 
-    DisposableEffect(previewView) {
-        val attachedView = previewView
+    DisposableEffect(previewView, lifecycleOwner, viewModel) {
         val observer = Observer<PreviewView.StreamState> { state ->
             if (state == PreviewView.StreamState.STREAMING) viewModel.onPreviewStreamStateChanged(true)
         }
-        attachedView?.let { view ->
-            view.implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            view.previewStreamState.observe(lifecycleOwner, observer)
-            viewModel.startCamera(lifecycleOwner, view)
-        }
+        previewView.previewStreamState.observe(lifecycleOwner, observer)
+        viewModel.startCamera(lifecycleOwner, previewView)
         onDispose {
-            if (attachedView != null) {
-                attachedView.previewStreamState.removeObserver(observer)
-                viewModel.stopCamera()
-            }
+            previewView.previewStreamState.removeObserver(observer)
+            viewModel.stopCamera()
         }
     }
 
     Box(modifier = modifier) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { ctx ->
-                PreviewView(ctx).apply {
-                    implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                    previewView = this
-                }
-            },
-        )
+        AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
 
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (!showGuide) return@Canvas
@@ -372,7 +371,7 @@ private fun CameraPreview(
             drawRect(mask, Offset(0f, rect.bottom), androidx.compose.ui.geometry.Size(size.width, size.height - rect.bottom))
             drawRect(mask, Offset(0f, rect.top), androidx.compose.ui.geometry.Size(rect.left, rect.height))
             drawRect(mask, Offset(rect.right, rect.top), androidx.compose.ui.geometry.Size(size.width - rect.right, rect.height))
-            val edge = minOf(25.dp.toPx(), rect.width / 4f, rect.height / 4f)
+            val edge = minOf(17.dp.toPx(), rect.width / 4f, rect.height / 4f)
             val tint = if (recognized) Color.White else Color.White.copy(alpha = 0.88f)
             fun corner(x: Float, y: Float, dx: Float, dy: Float) {
                 val path = androidx.compose.ui.graphics.Path().apply {
@@ -380,8 +379,8 @@ private fun CameraPreview(
                     lineTo(x, y)
                     lineTo(x, y + dy * edge)
                 }
-                drawPath(path, Color.Black.copy(alpha = 0.5f), style = Stroke(4.dp.toPx()))
-                drawPath(path, tint, style = Stroke(2.dp.toPx()))
+                drawPath(path, Color.Black.copy(alpha = 0.5f), style = Stroke(2.7.dp.toPx()))
+                drawPath(path, tint, style = Stroke(1.4.dp.toPx()))
             }
             corner(rect.left, rect.top, 1f, 1f)
             corner(rect.right, rect.top, -1f, 1f)

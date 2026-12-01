@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.tools
 
+import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.constant.Status
 import io.nekohasekai.sfa.selfuse.PairedProfile
 import org.junit.Assert.assertEquals
@@ -19,17 +20,17 @@ class TailscalePresentationPolicyTest {
     }
 
     @Test fun staleRunningStatusCannotClaimConnectionAfterDisableOrStop() {
-        assertEquals("Off", tailscaleConnectionLabel(false, Status.Started, "Running", true))
-        assertEquals("Disconnected", tailscaleConnectionLabel(true, Status.Stopped, "Running", true))
-        assertEquals("Disconnecting", tailscaleConnectionLabel(true, Status.Stopping, "Running", true))
-        assertEquals("Connecting", tailscaleConnectionLabel(true, Status.Starting, null, false))
+        assertEquals(R.string.kone_off, tailscaleConnectionLabel(false, Status.Started, "Running", true))
+        assertEquals(R.string.kone_dashboard_disconnected, tailscaleConnectionLabel(true, Status.Stopped, "Running", true))
+        assertEquals(R.string.kone_dashboard_disconnecting, tailscaleConnectionLabel(true, Status.Stopping, "Running", true))
+        assertEquals(R.string.kone_dashboard_connecting, tailscaleConnectionLabel(true, Status.Starting, null, false))
     }
 
     @Test fun missingEndpointDistinguishesSyncFromUnsupportedConfiguration() {
-        assertEquals("Synchronizing status", tailscaleConnectionLabel(true, Status.Started, null, false))
-        assertEquals("Disabled in the current profile", tailscaleConnectionLabel(true, Status.Started, null, true))
-        assertEquals("Login required", tailscaleConnectionLabel(true, Status.Started, "NeedsLogin", true))
-        assertEquals("Approval required", tailscaleConnectionLabel(true, Status.Started, "NeedsMachineAuth", true))
-        assertEquals("Connected", tailscaleConnectionLabel(true, Status.Started, "Running", true))
+        assertEquals(R.string.kone_home_updating, tailscaleConnectionLabel(true, Status.Started, null, false))
+        assertEquals(R.string.kone_home_inactive, tailscaleConnectionLabel(true, Status.Started, null, true))
+        assertEquals(R.string.kone_home_login, tailscaleConnectionLabel(true, Status.Started, "NeedsLogin", true))
+        assertEquals(R.string.kone_home_approve, tailscaleConnectionLabel(true, Status.Started, "NeedsMachineAuth", true))
+        assertEquals(R.string.kone_dashboard_connected, tailscaleConnectionLabel(true, Status.Started, "Running", true))
     }
 }

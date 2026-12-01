@@ -463,6 +463,7 @@ internal fun KnineDashboard(
                     onStart = actions.start,
                     onStop = actions.stop,
                     onChoose = { shelfOpen = true },
+                    onScan = imports?.scan ?: actions.import,
                     onImport = { at ->
                         importFrom = at
                         actions.import()

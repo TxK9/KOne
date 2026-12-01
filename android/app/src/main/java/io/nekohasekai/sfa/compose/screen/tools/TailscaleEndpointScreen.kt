@@ -432,7 +432,7 @@ fun TailscaleEndpointScreen(
     ) {
         if (managed) {
             TailscaleSettingsSection(
-                stateText = tailscaleConnectionLabel(HomeSettings.isEnabled, serviceStatus, endpoint?.backendState, state.hasUpdate),
+                stateText = stringResource(tailscaleConnectionLabel(HomeSettings.isEnabled, serviceStatus, endpoint?.backendState, state.hasUpdate)),
                 onlineDevices = endpoint?.takeIf { it.backendState == "Running" }?.userGroups
                     ?.flatMap { it.peers }?.distinctBy { it.id }?.count { it.online && it.id != endpoint.selfPeer?.id },
                 onTerminalConfig = { navController.navigate("settings/tailscale/terminal_config") },

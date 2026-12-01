@@ -78,6 +78,7 @@ internal fun HomeDock(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onChoose: () -> Unit,
+    onScan: () -> Unit,
     onImport: (Offset) -> Unit,
     onDetails: () -> Unit,
     onMode: (String) -> Unit,
@@ -111,19 +112,23 @@ internal fun HomeDock(
             val haptics = rememberHaptics()
             var anchor by remember { mutableStateOf(Offset.Zero) }
             Row(
-                Modifier.fillMaxWidth().onGloballyPositioned {
-                    val bounds = it.boundsInRoot()
-                    anchor = Offset(bounds.right - bounds.height * 0.34f, bounds.center.y)
-                }
-                    .pressable(onClick = { haptics.tick(); onImport(anchor) }, pressedScale = 0.986f)
-                    .heightIn(min = 76.dp).rise(nodeIn, 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                Modifier.fillMaxWidth().heightIn(min = 72.dp).rise(nodeIn, 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                BText(stringResource(R.string.knine_import_nodes_title), modifier = Modifier.weight(1f),
-                    style = TextStyle(fontFamily = KoneSerif, fontSize = 29.sp, lineHeight = 36.sp))
-                Box(Modifier.size(52.dp).border(1.dp, gilt.copy(alpha = 0.78f), androidx.compose.foundation.shape.CircleShape),
+                Box(Modifier.weight(1f).heightIn(min = 52.dp).pressable(onClick = {
+                    haptics.tick()
+                    onScan()
+                }), contentAlignment = Alignment.CenterStart) {
+                    FitText(stringResource(R.string.kone_scan_import),
+                        TextStyle(fontFamily = KoneSerif, fontSize = 29.sp, lineHeight = 37.sp),
+                        minSp = 21f, lines = 2)
+                }
+                Box(Modifier.heightIn(min = 48.dp).onGloballyPositioned { anchor = it.boundsInRoot().center }
+                    .pressable(onClick = { haptics.tick(); onImport(anchor) }).padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Add, null, Modifier.size(23.dp))
+                    BText(stringResource(R.string.kone_import_other),
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.graphicsLayer { alpha = 0.84f })
                 }
             }
             return@Column

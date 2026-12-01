@@ -221,9 +221,16 @@
     <string name="kone_icons_social">Social</string>
     <string name="kone_icons_toggle">Toggle</string>
     <string name="kone_fan_paste">Paste</string>
-    <string name="kone_fan_scan">Scan</string>
     <string name="kone_fan_file">File</string>
     <string name="kone_fan_manual">Manual</string>
     <string name="kone_scanner_retry">Try again</string>
     <string name="kone_clock_accessibility">Connected for %1$d hours, %2$d minutes and %3$d seconds</string>
+    <string name="kone_scan_import">Scan to import</string>
+    <string name="kone_import_other">Other ways</string>
+    <string name="kone_status_selected_node">Selected node</string>
+    <string name="kone_off">Off</string>
+    <string name="kone_home_login">Login required</string>
+    <string name="kone_home_approve">Approval required</string>
+    <string name="kone_home_inactive">Disabled in the current profile</string>
+    <string name="kone_home_updating">Synchronizing status</string>
 </resources>

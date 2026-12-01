@@ -29,6 +29,20 @@ class ZxingQRCodeAnalyzer(
             val rotationDegrees = image.imageInfo.rotationDegrees
             val source = PlanarYUVLuminanceSource(yData, width, height, 0, 0, width, height, false)
 
+            // Try the middle of the visible sensor crop first. This avoids mixing finder marks
+            // from neighbouring printed codes. A code near the edge still gets the full-frame pass.
+            val visible = image.cropRect
+            val side = (minOf(visible.width(), visible.height(), width, height) * 0.58f).toInt()
+            if (side >= 40) {
+                val left = (visible.centerX() - side / 2).coerceIn(0, width - side)
+                val top = (visible.centerY() - side / 2).coerceIn(0, height - side)
+                val center = source.crop(left, top, side, side)
+                tryDecode(BinaryBitmap(HybridBinarizer(center)))?.let {
+                    onSuccess(it.text)
+                    return
+                }
+            }
+
             // Fast path: HybridBinarizer
             tryDecode(BinaryBitmap(HybridBinarizer(source)))?.let {
                 onSuccess(it.text)

@@ -141,7 +141,6 @@ android {
             }
             if (reviewBuild != null) {
                 applicationIdSuffix = ".review"
-                versionNameSuffix = "-review"
                 signingConfig = signingConfigs.getByName("debug")
             }
             if (koneVisualPreview) {

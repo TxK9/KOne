@@ -688,6 +688,7 @@ fun ProfilesCard(
     if (showQRScanSheet) {
         QRScanSheet(
             startWithImage = scanFromImage,
+            titleRes = R.string.kone_scan_import,
             onDismiss = { showQRScanSheet = false },
             onScanResult = { result ->
                 showQRScanSheet = false

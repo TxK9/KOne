@@ -1,5 +1,9 @@
 package io.nekohasekai.sfa.compose
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentResolver
@@ -1354,68 +1358,41 @@ class MainActivity :
                             val koneUpdate by io.nekohasekai.sfa.update.KoneUpdates.state.collectAsState()
                             val hasUpdate = UpdateState.hasUpdate.value || koneUpdate.release != null
                             BackdropContrastScope {
-                            NavigationBar(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                tonalElevation = 0.dp,
+                            Row(
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
+                                    .windowInsetsPadding(androidx.compose.material3.NavigationBarDefaults.windowInsets)
+                                    .selectableGroup().padding(horizontal = 6.dp),
                             ) {
                                 bottomNavigationScreens.forEach { screen ->
-                                    NavigationBarItem(
-                                        // One ink for every tab; the page you are on is marked by weight and its dot.
-                                        colors = NavigationBarItemDefaults.colors(
-                                            indicatorColor = Color.Transparent,
-                                            selectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                        ),
-                                        icon = {
-                                            if (screen == Screen.Settings && hasUpdate) {
-                                                BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
-                                                    io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
-                                                }
-                                            } else if (screen == Screen.Tools && taildropFailedCount > 0) {
-                                                BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("!", adaptive = false) } }) {
-                                                    io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
-                                                }
-                                            } else if (screen == Screen.Tools && toolsUnreadCount > 0) {
-                                                BadgedBox(badge = { Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$toolsUnreadCount", adaptive = false) } }) {
-                                                    io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
-                                                }
-                                            } else {
-                                                io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(currentRootRoute == screen.route)
-                                            }
-                                        },
-                                        // Small capitals, widely spaced, like the masthead; the page you are on is full ink.
-                                        label = {
-                                            val on = currentRootRoute == screen.route
-                                            Text(
-                                                stringResource(screen.titleRes).uppercase(),
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp),
-                                                ),
-                                                color = androidx.compose.material3.LocalContentColor.current.copy(alpha = if (on) 1f else 0.55f),
-                                                emphasized = on,
-                                                fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-                                            )
-                                        },
-                                        selected =
-                                        currentDestination?.hierarchy?.any {
-                                            it.route == screen.route
-                                        } == true,
-                                        onClick = {
+                                    val selected = currentRootRoute == screen.route
+                                    val label = stringResource(screen.titleRes)
+                                    Box(Modifier.weight(1f).heightIn(min = 56.dp)
+                                        .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.Tab) {
                                             navController.navigate(screen.route) {
-                                                // Pop up to the start destination of the graph to
-                                                // avoid building up a large stack of destinations
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
-                                                }
-                                                // Avoid multiple copies of the same destination
+                                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                                                 launchSingleTop = true
-                                                // Restore state when reselecting a previously selected item
                                                 restoreState = true
                                             }
-                                        },
-                                    )
+                                        }.padding(horizontal = 2.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            BadgedBox(badge = {
+                                                when {
+                                                    screen == Screen.Settings && hasUpdate -> Badge(containerColor = MaterialTheme.colorScheme.primary)
+                                                    screen == Screen.Tools && taildropFailedCount > 0 -> Badge(containerColor = MaterialTheme.colorScheme.error) { Text("!", adaptive = false) }
+                                                    screen == Screen.Tools && toolsUnreadCount > 0 -> Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$toolsUnreadCount", adaptive = false) }
+                                                }
+                                            }) {
+                                                Text(label, style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.72f),
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                            }
+                                            Spacer(Modifier.height(5.dp))
+                                            io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(selected)
+                                        }
+                                    }
                                 }
                             }
                             }

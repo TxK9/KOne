@@ -76,7 +76,7 @@ fun LogScreen(
     LazyColumn(
         Modifier.fillMaxSize().padding(LocalScaffoldPadding.current),
         // The page reads from the title's own left edge, as Settings does.
-        contentPadding = PaddingValues(start = 32.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
     ) {
         item(key = "state") {
             // The state as the home page's line says it: a dot and small capitals, the clock at the end.
@@ -105,6 +105,18 @@ fun LogScreen(
                         style = statusCaps,
                         maxLines = 1,
                         modifier = Modifier.graphicsLayer { alpha = 0.75f },
+                    )
+                }
+            }
+        }
+        if (!connected && selected != null) {
+            item(key = "selected-node") {
+                Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp)) {
+                    Caps(stringResource(R.string.kone_status_selected_node))
+                    io.nekohasekai.sfa.compose.screen.dashboard.FitText(
+                        selected.name,
+                        io.nekohasekai.sfa.compose.component.KoneTitleStyle.copy(fontSize = 27.sp, lineHeight = 35.sp),
+                        minSp = 20f, lines = 2, modifier = Modifier.padding(top = 5.dp),
                     )
                 }
             }

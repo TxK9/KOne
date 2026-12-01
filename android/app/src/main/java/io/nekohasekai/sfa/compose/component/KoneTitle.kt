@@ -37,13 +37,13 @@ internal fun KonePageTitle(text: String) {
     val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
     val ruled = io.nekohasekai.sfa.compose.screen.dashboard.entrance(200, 780)
     // Indented to the rows' own margin (group inset plus row inset), so the page reads from one left line.
-    Column(Modifier.padding(start = 16.dp)) {
+    Column(Modifier.padding(start = 8.dp)) {
         BackdropText(text, style = KoneTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(
             Modifier
                 .padding(top = 5.dp, start = 2.dp)
                 .width(30.dp)
-                .height(1.dp)
+                .height(0.8.dp)
                 .graphicsLayer {
                     scaleX = ruled.value
                     transformOrigin = TransformOrigin(0f, 0.5f)

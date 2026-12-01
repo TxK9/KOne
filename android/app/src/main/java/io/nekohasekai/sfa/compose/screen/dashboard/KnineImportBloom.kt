@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
@@ -129,7 +128,6 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
 
     val items = listOf(
         BloomItem(Icons.Default.ContentPaste, stringResource(R.string.kone_fan_paste), clipboardHasText, actions.clipboard),
-        BloomItem(Icons.Default.QrCodeScanner, stringResource(R.string.kone_fan_scan), false, actions.scan),
         BloomItem(Icons.Outlined.PhotoLibrary, stringResource(R.string.knine_qr_image), false, actions.image),
         BloomItem(Icons.Outlined.Description, stringResource(R.string.kone_fan_file), false, actions.file),
         BloomItem(Icons.Outlined.Edit, stringResource(R.string.kone_fan_manual), false, actions.manual),
@@ -156,7 +154,7 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
             // opened from below, centred a little above the button so the dial clears it.
             val center = if (rising) Offset(anchor.x, anchor.y - 40.dp.toPx()) else Offset(anchor.x - 10.dp.toPx(), anchor.y + 62.dp.toPx())
             // Five items need a wider arc to keep their circles apart.
-            val radius = minOf(150.dp.toPx(), screenWidth * 0.44f)
+            val radius = minOf(132.dp.toPx(), screenWidth * 0.40f)
             // Labels start just past their circle's rim, whatever their length or the text size.
             val rim = radius + 27.dp.toPx() + 10.dp.toPx()
             val margin = 8.dp.toPx()

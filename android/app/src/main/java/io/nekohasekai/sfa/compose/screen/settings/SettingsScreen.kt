@@ -105,7 +105,8 @@ fun SettingsScreen(navController: NavController) {
                 supporting = if (hasUpdate) {
                     stringResource(R.string.kone_update_available_badge)
                 } else {
-                    stringResource(R.string.kone_settings_app_version, stringResource(R.string.app_name), BuildConfig.VERSION_NAME)
+                    val version = if (BuildConfig.KONE_REVIEW) "${BuildConfig.VERSION_NAME} · b${BuildConfig.VERSION_CODE}" else BuildConfig.VERSION_NAME
+                    stringResource(R.string.kone_settings_app_version, stringResource(R.string.app_name), version)
                 },
                 badge = if (hasUpdate) MaterialTheme.colorScheme.primary else null,
                 badgeDescription = stringResource(R.string.kone_update_available_badge),
@@ -113,7 +114,7 @@ fun SettingsScreen(navController: NavController) {
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         KnineRowGroup {
             KnineNavRow(
                 title = stringResource(R.string.service),
@@ -132,7 +133,7 @@ fun SettingsScreen(navController: NavController) {
             )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(10.dp))
         KnineRowGroup {
             KnineNavRow(
                 title = stringResource(R.string.remote_control),
@@ -155,7 +156,7 @@ fun SettingsScreen(navController: NavController) {
 
         // Feedback reaches the service that issued the access key, so only a linked copy offers it.
         if (linked) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
             KnineRowGroup {
                 KnineNavRow(
                     title = stringResource(R.string.kone_feedback),

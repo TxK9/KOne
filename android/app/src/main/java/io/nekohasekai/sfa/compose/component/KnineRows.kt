@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.component
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -49,7 +50,7 @@ import io.nekohasekai.sfa.compose.theme.KnineBadge as Badge
 @Composable
 internal fun KnineRowGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(content = content)
@@ -81,12 +82,12 @@ internal fun KnineNavRow(
             // Pressed, the row sinks a hair and dims rather than washing over with a ripple.
             .pressable(onClick = { if (enabled) onClick() }, enabled = enabled, pressedScale = 0.985f)
             .then(if (badge != null && badgeDescription != null) Modifier.semantics { stateDescription = badgeDescription } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The icon as a small gilt-ringed seal; its fixed size keeps every row's words on one line.
         KnineSeal(icon)
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
@@ -107,13 +108,15 @@ internal fun KnineNavRow(
 
 /** The line under a row's title, in the serif's italic, as a value is written in by hand on a printed form. */
 internal val KnineRowLineStyle: androidx.compose.ui.text.TextStyle
-    get() = androidx.compose.ui.text.TextStyle(
-        fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
-        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-        fontSize = androidx.compose.ui.unit.TextUnit(17.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-        lineHeight = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
-        fontFeatureSettings = "lnum",
-    )
+    @Composable get() {
+        val chinese = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "zh"
+        return if (chinese) MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, lineHeight = 19.sp)
+        else androidx.compose.ui.text.TextStyle(
+            fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
+            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+            fontSize = 17.sp, lineHeight = 22.sp, fontFeatureSettings = "lnum",
+        )
+    }
 
 /**
  * A row's icon as a small seal: the glyph in the page's ink, centred in a gilt hairline ring, as a
@@ -125,8 +128,8 @@ internal fun KnineSeal(icon: ImageVector, modifier: Modifier = Modifier) {
     val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
     Box(
         modifier
-            .size(34.dp)
-            .border(0.8.dp, gilt.copy(alpha = 0.55f), androidx.compose.foundation.shape.CircleShape),
+            .size(32.dp)
+            .border(0.8.dp, gilt.copy(alpha = 0.36f), androidx.compose.foundation.shape.CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp), tint = ink.copy(alpha = 0.86f))

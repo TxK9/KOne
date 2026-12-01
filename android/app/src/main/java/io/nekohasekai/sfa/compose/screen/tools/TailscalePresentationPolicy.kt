@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.screen.tools
 
+import io.nekohasekai.sfa.R
+import androidx.annotation.StringRes
 import io.nekohasekai.sfa.constant.Status
 import io.nekohasekai.sfa.selfuse.PairedProfile
 
@@ -7,16 +9,17 @@ import io.nekohasekai.sfa.selfuse.PairedProfile
 internal fun tailscaleEntryTags(runtimeTags: List<String>, local: Boolean): List<String> =
     if (local) (listOf(PairedProfile.HOME_TAG) + runtimeTags).distinct() else runtimeTags.distinct()
 
-internal fun tailscaleConnectionLabel(enabled: Boolean, service: Status, backendState: String?, hasUpdate: Boolean): String = when {
-    !enabled -> "Off"
-    service == Status.Stopped -> "Disconnected"
-    service == Status.Stopping -> "Disconnecting"
-    service == Status.Starting -> "Connecting"
-    backendState == "Running" -> "Connected"
-    backendState == "NeedsLogin" -> "Login required"
-    backendState == "NeedsMachineAuth" -> "Approval required"
-    backendState == "Starting" -> "Connecting"
-    backendState == "Stopped" -> "Stopped"
-    backendState == null && hasUpdate -> "Disabled in the current profile"
-    else -> "Synchronizing status"
+@StringRes
+internal fun tailscaleConnectionLabel(enabled: Boolean, service: Status, backendState: String?, hasUpdate: Boolean): Int = when {
+    !enabled -> R.string.kone_off
+    service == Status.Stopped -> R.string.kone_dashboard_disconnected
+    service == Status.Stopping -> R.string.kone_dashboard_disconnecting
+    service == Status.Starting -> R.string.kone_dashboard_connecting
+    backendState == "Running" -> R.string.kone_dashboard_connected
+    backendState == "NeedsLogin" -> R.string.kone_home_login
+    backendState == "NeedsMachineAuth" -> R.string.kone_home_approve
+    backendState == "Starting" -> R.string.kone_dashboard_connecting
+    backendState == "Stopped" -> R.string.kone_device_stopped
+    backendState == null && hasUpdate -> R.string.kone_home_inactive
+    else -> R.string.kone_home_updating
 }

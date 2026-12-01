@@ -220,9 +220,16 @@
     <string name="kone_icons_social">社交</string>
     <string name="kone_icons_toggle">开关</string>
     <string name="kone_fan_paste">粘贴</string>
-    <string name="kone_fan_scan">扫码</string>
     <string name="kone_fan_file">文件</string>
     <string name="kone_fan_manual">手动</string>
     <string name="kone_scanner_retry">重试</string>
     <string name="kone_clock_accessibility">已连接 %1$d 小时 %2$d 分 %3$d 秒</string>
+    <string name="kone_scan_import">扫码导入</string>
+    <string name="kone_import_other">其他方式</string>
+    <string name="kone_status_selected_node">已选节点</string>
+    <string name="kone_off">关闭</string>
+    <string name="kone_home_login">需要登录</string>
+    <string name="kone_home_approve">等待批准</string>
+    <string name="kone_home_inactive">当前配置未启用</string>
+    <string name="kone_home_updating">正在同步状态</string>
 </resources>

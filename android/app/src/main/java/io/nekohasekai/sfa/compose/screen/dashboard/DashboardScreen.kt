@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -53,6 +55,8 @@ import io.nekohasekai.sfa.utils.RemoteControlManager
 import io.nekohasekai.sfa.compose.base.UiEvent
 import kotlinx.coroutines.launch
 
+private enum class DashboardImport { Scan, Samples }
+
 data class CardRenderItem(val cards: List<CardGroup>, val isRow: Boolean)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +69,7 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var addSamplesRequested by remember { mutableStateOf(false) }
+    var requestedImport by remember { mutableStateOf<DashboardImport?>(null) }
     val remoteServer by RemoteControlManager.remoteServer.collectAsState()
     val remoteConnected by RemoteControlManager.isConnected.collectAsState()
     val isRemote = remoteServer != null
@@ -98,6 +102,11 @@ fun DashboardScreen(
                 }
             },
             actions = {
+                if (kninePanel && uiState.profiles.isNotEmpty()) {
+                    IconButton(onClick = { requestedImport = DashboardImport.Scan }) {
+                        Icon(Icons.Outlined.QrCodeScanner, stringResource(R.string.kone_scan_import), modifier = Modifier.size(21.dp))
+                    }
+                }
                 Box {
                     IconButton(
                         onClick = { showOthersMenu = true },
@@ -114,7 +123,7 @@ fun DashboardScreen(
                     ) {
                         if (kninePanel) {
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.kone_dashboard_import)) },
+                                text = { Text(stringResource(R.string.kone_import_other)) },
                                 // The menu's own ink, like every line laid over the city.
                                 leadingIcon = { Icon(imageVector = Icons.Default.ContentPaste, contentDescription = null) },
                                 onClick = {
@@ -125,7 +134,7 @@ fun DashboardScreen(
                             if (io.nekohasekai.sfa.BuildConfig.DEBUG) {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.kone_import_samples)) }, onClick = {
                                     showOthersMenu = false
-                                    addSamplesRequested = true
+                                    requestedImport = DashboardImport.Samples
                                 })
                             }
                             DropdownMenuItem(
@@ -220,11 +229,13 @@ fun DashboardScreen(
             onHideProfilePickerSheet = viewModel::hideProfilePickerSheet,
             onOpenNewProfile = onOpenNewProfile,
             panel = { imports ->
-                androidx.compose.runtime.LaunchedEffect(addSamplesRequested) {
-                    if (addSamplesRequested) {
-                        addSamplesRequested = false
-                        imports.samples?.invoke()
+                androidx.compose.runtime.LaunchedEffect(requestedImport) {
+                    when (requestedImport) {
+                        DashboardImport.Scan -> imports.scan()
+                        DashboardImport.Samples -> imports.samples?.invoke()
+                        null -> return@LaunchedEffect
                     }
+                    requestedImport = null
                 }
                 KnineDashboard(
                     uiState = uiState,
