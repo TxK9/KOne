@@ -320,6 +320,7 @@ private fun OrbitBody(
     val pressed by source.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 0.9f else 1f, spring(dampingRatio = 0.45f, stiffness = 650f), label = "bodyPress")
     val (_, word) = engineState(row.availability, row.status)
+    val engineTitle = row.kind.title
     val driven = row.availability == Availability.Ready
     val accent = when (row.status?.state) {
         RunState.Running -> weatherInk(NodeWeather.Clear, ink)
@@ -339,7 +340,7 @@ private fun OrbitBody(
             }
             .clip(CircleShape)
             .semantics {
-                contentDescription = "${row.kind.title}, $word"
+                contentDescription = "$engineTitle, $word"
                 selected = chosen
             }
             .clickable(source, InkBleed, role = Role.Tab, onClick = onClick)

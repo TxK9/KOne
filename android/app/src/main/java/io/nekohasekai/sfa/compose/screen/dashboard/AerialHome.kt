@@ -117,8 +117,10 @@ import java.time.format.FormatStyle
 internal fun CityCaption(modifier: Modifier = Modifier) {
     if (WallpaperCatalog.mode != WallpaperMode.City) return
     val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
     val scene = CityWallpapers.shown
-    val choice = remember(scene) { CityWallpapers.choices(context).firstOrNull { it.id == scene } } ?: return
+    val choices = remember(context, locale) { CityWallpapers.choices(context) }
+    val choice = remember(choices, scene) { choices.firstOrNull { it.id == scene } } ?: return
     val zone = remember(choice.zone) { runCatching { ZoneId.of(choice.zone) }.getOrDefault(ZoneId.systemDefault()) }
     var now by remember(zone) { mutableStateOf(ZonedDateTime.now(zone)) }
     LaunchedEffect(zone) {
@@ -127,75 +129,56 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
             delay(60_000L - System.currentTimeMillis() % 60_000L)
         }
     }
-    val locale = LocalConfiguration.current.locales[0]
-    val time = remember(now.hour, now.minute, locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(now) }
-    fun cityOf(id: String) = CityWallpapers.choices(context).firstOrNull { it.id == id }?.city.orEmpty()
-    // The board under the name: the route while a flight is in the air, the next city while a
-    // place is in view in the sheet, otherwise the city's own time and country. It flips like a
-    // departure board whenever it changes, the minutes included.
+    val clock = android.text.format.DateFormat.is24HourFormat(context)
+    val formatter = remember(locale, clock) {
+        DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, if (clock) "Hm" else "hm"), locale)
+    }
+    fun cityOf(id: String) = choices.firstOrNull { it.id == id }?.city.orEmpty()
     val flight = Departures.flight
     val next = Departures.next
     val board = when {
-        // A dash, as departure boards set a route: an arrow sits low among small capitals.
-        flight != null -> Departures.boardLine("${cityOf(flight.from)} — ${cityOf(flight.to)}", flight.ms)
-        next != null -> Departures.boardLine("${stringResource(R.string.kone_board_next)} · ${cityOf(next)}", Departures.nextMs)
-        else -> "$time · ${choice.country}"
-    }.uppercase(locale)
-    // Coming onto the page, the name settles first and the board follows it.
-    val nameIn = entrance(40, 760)
-    val boardIn = entrance(240, 620)
-    Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // A new city settles in over the old one; flown to, its name rolls in like the board's.
-        AnimatedContent(
-            targetState = choice,
-            transitionSpec = {
-                if (Departures.flight != null) {
-                    (slideInVertically(tween(560, delayMillis = 60, easing = KnineArrive)) { it / 3 } + fadeIn(tween(420, delayMillis = 60))) togetherWith
-                        (slideOutVertically(tween(300)) { -it / 3 } + fadeOut(tween(220)))
-                } else {
-                    fadeIn(tween(600, delayMillis = 120)) togetherWith fadeOut(tween(320))
-                }
-            },
-            contentKey = { it.id },
-            label = "cityName",
-            modifier = Modifier.rise(nameIn, 18.dp),
-        ) { shown ->
-            FitText(
-                shown.city,
-                TextStyle(fontFamily = KoneSerif, fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.6).sp),
-                minSp = 32f,
-                lines = 2,
-            )
-        }
-        FlapText(
-            board,
-            MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
-            modifier = Modifier.graphicsLayer {
-                alpha = 0.8f * boardIn.value
-                translationY = (1f - boardIn.value) * 8.dp.toPx()
-            },
-        )
+        flight != null -> Departures.boardLine("${cityOf(flight.from)}  →  ${cityOf(flight.to)}", flight.ms)
+        next != null -> Departures.boardLine("${stringResource(R.string.kone_board_next)}  ·  ${cityOf(next)}", Departures.nextMs)
+        else -> stringResource(R.string.kone_city_local_time, formatter.format(now))
     }
+    CityLabel(choice.city, choice.country, board, modifier)
 }
 
-/** The city's name in the serif, and under it its local time and country in small capitals. */
+/** A country line, a display face for the city, and a quiet line for its clock or route. */
 @Composable
 internal fun CityLabel(city: String, country: String, time: String, modifier: Modifier = Modifier) {
     val locale = LocalConfiguration.current.locales[0]
-    Column(modifier.semantics(mergeDescendants = true) { heading() }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        FitText(
-            city,
-            TextStyle(fontFamily = KoneSerif, fontSize = 56.sp, lineHeight = 62.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.6).sp),
-            minSp = 32f,
-            lines = 2,
-        )
-        BText(
-            "$time · $country".uppercase(locale),
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.6.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium),
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.graphicsLayer { alpha = 0.8f },
-        )
+    val chinese = locale.language == "zh"
+    val metal = giltInk()
+    val motion = rememberMotionOn()
+    val titleIn = entrance(15, 400)
+    Column(modifier.semantics(mergeDescendants = true) { heading() }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Spacer(Modifier.size(24.dp, 1.dp).background(metal))
+            BText(country.uppercase(locale), style = MaterialTheme.typography.labelSmall.copy(
+                letterSpacing = if (chinese) 1.sp else 1.6.sp,
+            ), fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Spacer(Modifier.height(if (chinese) 8.dp else 2.dp))
+        AnimatedContent(
+            targetState = city,
+            transitionSpec = {
+                if (motion) {
+                    (slideInVertically(tween(320, easing = KnineArrive)) { it / 5 } + fadeIn(tween(280))) togetherWith
+                        (slideOutVertically(tween(170)) { -it / 7 } + fadeOut(tween(150)))
+                } else fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            },
+            label = "cityTitle",
+            modifier = Modifier.rise(titleIn, 8.dp),
+        ) { name ->
+            FitText(name, TextStyle(fontFamily = KoneSerif, fontWeight = FontWeight.Normal,
+                fontSize = if (chinese) 49.sp else 62.sp, lineHeight = if (chinese) 62.sp else 66.sp,
+                letterSpacing = if (chinese) 1.sp else (-1.1).sp), minSp = 30f, lines = 2)
+        }
+        Spacer(Modifier.height(5.dp))
+        FlapText(time, MaterialTheme.typography.labelMedium.copy(
+            letterSpacing = if (chinese) 0.4.sp else 0.8.sp, fontFeatureSettings = "lnum, tnum",
+        ), modifier = Modifier.graphicsLayer { alpha = 0.84f })
     }
 }
 
@@ -233,23 +216,26 @@ internal fun AerialConnect(
     val glyph by animateColorAsState(if (started) ok else ink, tween(480), label = "glyph")
     val ringWidth by animateDpAsState(if (started) 2.dp else 1.dp, tween(480), label = "ringWidth")
     val halo by animateFloatAsState(if (started) 1f else 0f, tween(700), label = "halo")
-    val transition = rememberInfiniteTransition(label = "connect")
-    val sweep by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "sweep")
-    val breath by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath")
+    val sweep = if (busy && moving) rememberInfiniteTransition(label = "connecting").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "sweep") else null
+    val breath = if (started && moving) rememberInfiniteTransition(label = "connected").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath") else null
     // The moment the connection holds: a gilt ring spreads from the button and fades, as a seal
     // pressed into wax, with one firm tap under the thumb. Not when the page opens already connected.
     val gilt = giltColor()
     val seal = remember { Animatable(1f) }
     var wasStarted by remember { mutableStateOf(started) }
     LaunchedEffect(started) {
-        if (started && !wasStarted) {
+        val justConnected = started && !wasStarted
+        wasStarted = started
+        if (!started) seal.snapTo(1f)
+        if (justConnected) {
             haptics.confirm()
             if (moving) {
                 seal.snapTo(0f)
                 seal.animateTo(1f, tween(1150, easing = FastOutSlowInEasing))
             }
         }
-        wasStarted = started
     }
     Box(modifier.size(outer), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(outer)) {
@@ -262,7 +248,7 @@ internal fun AerialConnect(
         }
         if (halo > 0f) {
             Canvas(Modifier.size(outer)) {
-                val pulse = if (moving) 0.65f + 0.35f * breath else 1f
+                val pulse = 0.65f + 0.35f * (breath?.value ?: 1f)
                 drawCircle(ok.copy(alpha = 0.13f * halo * pulse), radius = size.minDimension / 2f)
             }
         }
@@ -282,7 +268,7 @@ internal fun AerialConnect(
                         }
                         else -> Unit
                     }
-                }, onClickLabel = label, pressedScale = 0.92f)
+                }, enabled = !busy, onClickLabel = label, pressedScale = 0.94f)
                 .clip(CircleShape)
                 .background(tone.copy(alpha = 0.28f))
                 .border(ringWidth, ring, CircleShape)
@@ -294,7 +280,7 @@ internal fun AerialConnect(
                     val stroke = 2.dp.toPx()
                     drawArc(
                         color = ink,
-                        startAngle = if (moving) sweep - 90f else -90f,
+                        startAngle = (sweep?.value ?: 0f) - 90f,
                         sweepAngle = 72f,
                         useCenter = false,
                         topLeft = Offset(stroke / 2f, stroke / 2f),

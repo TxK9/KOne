@@ -28,6 +28,9 @@ val koneVisualPreview = providers.gradleProperty("koneVisualPreview").map(String
 require(!koneVisualPreview || gradle.startParameter.taskNames.none { it.contains("release", ignoreCase = true) }) {
     "KOne visual preview is debug-only. Remove -PkoneVisualPreview for release builds."
 }
+// A side-by-side build runs the real activities on a clean profile for UI review.
+val reviewBuild = providers.gradleProperty("koneReviewBuild").orNull?.toInt()?.also { require(it > 0) }
+require(reviewBuild == null || !koneVisualPreview)
 val knineVisualTests = koneVisualPreview || providers.gradleProperty("knineVisualTests").map(String::toBoolean).getOrElse(false)
 // One source, two editions: private builds can include local wallpapers and Home defaults;
 // managed builds omit those assets and require explicit Home configuration.
@@ -80,7 +83,7 @@ fun getVersionProps(propName: String): String {
 // Aggregate tasks must not create a release APK from the preview manifest either.
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (koneVisualPreview) variant.enable = false
+        if (koneVisualPreview || reviewBuild != null) variant.enable = false
     }
 }
 
@@ -103,9 +106,10 @@ android {
         applicationId = if (koneShare) "cc.txwd.kone" else "cc.txwd.tianxiawudi.proxy"
         minSdk = 24
         targetSdk = 37
-        versionCode = koneVersionCode
+        versionCode = reviewBuild ?: koneVersionCode
         versionName = koneVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "KONE_REVIEW", (reviewBuild != null).toString())
         buildConfigField("boolean", "KNINE_OWNER", (!koneShare).toString())
         // Managed builds require a console-issued access key; private builds do not.
         buildConfigField("boolean", "KONE_ACTIVATION", koneShare.toString())
@@ -134,6 +138,11 @@ android {
         debug {
             if (getProps("KEYSTORE_PASS").isNotEmpty()) {
                 signingConfig = signingConfigs.getByName("release")
+            }
+            if (reviewBuild != null) {
+                applicationIdSuffix = ".review"
+                versionNameSuffix = "-review"
+                signingConfig = signingConfigs.getByName("debug")
             }
             if (koneVisualPreview) {
                 applicationIdSuffix = ".visual"
@@ -184,8 +193,8 @@ android {
         }
     }
 
-    if (koneShare) {
-        // Managed builds must not include local wallpaper assets,
+    if (koneShare || reviewBuild != null) {
+        // Managed and review builds must not include local wallpaper assets,
         // even as hidden resources. IDs remain available as transparent shapes
         // so the shared source can compile without loading a wallpaper.
         val photoNames = listOf("portrait_backdrop", "sunset_backdrop") + (1..6).map { "owner_wallpaper_$it" }

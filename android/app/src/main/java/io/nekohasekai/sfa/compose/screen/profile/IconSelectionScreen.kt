@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.profile
 
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -360,7 +361,7 @@ fun IconSelectionScreen(currentIconId: String?, onIconSelected: (String?) -> Uni
             }
         }
 
-        val currentLabel = currentIcon?.let { (id, _) -> MaterialIconsLibrary.getAllIcons().find { it.id == id }?.label ?: id } ?: currentFlag?.label
+        val currentLabel = currentIcon?.let { (id, _) -> MaterialIconsLibrary.getAllIcons().find { it.id == id }?.label ?: id } ?: currentFlag?.displayName()
         if (currentLabel != null) {
             // What the node wears now, in one line at the foot of the page.
             Row(
@@ -411,7 +412,7 @@ private fun CategoryRow(category: IconCategory, hasSelectedIcon: Boolean, onClic
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = category.name,
+                text = stringResource(category.title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = if (hasSelectedIcon) FontWeight.SemiBold else FontWeight.Normal,
             )
@@ -506,8 +507,14 @@ private fun IconGridItem(icon: ProfileIcon, isSelected: Boolean, onClick: () -> 
 }
 
 @Composable
+private fun Country.displayName(): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return if (locale.language == "zh") java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(locale) else label
+}
+
+@Composable
 private fun FlagGridItem(country: Country, isSelected: Boolean, onClick: () -> Unit) {
-    GridCell(country.label, isSelected, onClick) { FlagGlyph(country.code, size = 30.dp) }
+    GridCell(country.displayName(), isSelected, onClick) { FlagGlyph(country.code, size = 30.dp) }
 }
 
 @Composable

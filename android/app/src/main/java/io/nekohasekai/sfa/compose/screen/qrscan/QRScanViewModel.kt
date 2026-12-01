@@ -75,7 +75,6 @@ data class QRScanUiState(
     val vendorAnalyzerAvailable: Boolean = false,
     val qrsMode: Boolean = false,
     val qrsProgress: Pair<Int, Int>? = null,
-    val cropArea: QRCodeCropArea? = null,
     val errorMessage: String? = null,
     val result: QRScanResult? = null,
     val zoomRatio: Float = 1f,
@@ -108,7 +107,6 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     private val vendorAnalyzer: ImageAnalysis.Analyzer? = Vendor.createQRCodeAnalyzer(
         onSuccess = { rawValue -> handleScanSuccess(rawValue) },
         onFailure = { exception -> handleScanFailure(exception) },
-        onCropArea = ::updateCropArea,
     )
 
     init {
@@ -128,16 +126,6 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
         handleScanFailure(exception)
     }
 
-    private fun updateCropArea(area: QRCodeCropArea?) {
-        _uiState.update { state ->
-            if (state.cropArea == area) {
-                state
-            } else {
-                state.copy(cropArea = area)
-            }
-        }
-    }
-
     private fun handleScanSuccess(rawValue: String) {
         if (!sessionOpen || pickingImage || showingError.get() || _uiState.value.result != null) return
         Log.d(TAG, "QR payload recognized")
@@ -149,7 +137,6 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                 imageAnalyzer?.let { imageAnalysis?.setAnalyzer(analysisExecutor, it) }
             }
         } else {
-            updateCropArea(null)
             if (_uiState.value.qrsMode) {
                 resetQRSState()
             }
@@ -160,7 +147,6 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun handleScanFailure(exception: Exception) {
         if (!sessionOpen || pickingImage) return
-        updateCropArea(null)
         imageAnalysis?.clearAnalyzer()
         if (showingError.compareAndSet(false, true)) {
             resetAnalyzer()
@@ -168,7 +154,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             // would stop analysis while leaving the error dialog invisible.
             Log.w(TAG, "QR analysis paused: ${exception.javaClass.simpleName}")
             _uiState.update {
-                it.copy(errorMessage = "QR scanning was interrupted. Try again or scan an image.", isLoading = false)
+                it.copy(errorMessage = getApplication<Application>().getString(R.string.knine_qr_error_interrupted), isLoading = false)
             }
         }
     }
@@ -177,7 +163,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.useVendorAnalyzer && vendorAnalyzer != null) {
             _uiState.update { it.copy(useVendorAnalyzer = false) }
             imageAnalysis?.clearAnalyzer()
-            imageAnalyzer = ZxingQRCodeAnalyzer(onSuccess, onFailure, onCropArea = ::updateCropArea)
+            imageAnalyzer = ZxingQRCodeAnalyzer(onSuccess, onFailure)
             imageAnalysis?.setAnalyzer(analysisExecutor, imageAnalyzer!!)
         }
     }
@@ -190,7 +176,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
         val cameraProviderFuture = try {
             ProcessCameraProvider.getInstance(context)
         } catch (e: Exception) {
-            showScanError("The camera could not start. Reopen the scanner or scan an image.")
+            showScanError(getApplication<Application>().getString(R.string.knine_qr_error_camera_start))
             return
         }
 
@@ -221,13 +207,13 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                 imageAnalyzer = if (_uiState.value.useVendorAnalyzer && vendorAnalyzer != null) {
                     vendorAnalyzer
                 } else {
-                    ZxingQRCodeAnalyzer(onSuccess, onFailure, onCropArea = ::updateCropArea)
+                    ZxingQRCodeAnalyzer(onSuccess, onFailure)
                 }
                 imageAnalysis?.setAnalyzer(analysisExecutor, imageAnalyzer!!)
 
                 bindCamera(lifecycleOwner)
             } catch (e: Exception) {
-                showScanError("The camera could not start. Reopen the scanner or scan an image.")
+                showScanError(getApplication<Application>().getString(R.string.knine_qr_error_camera_start))
             }
         }, ContextCompat.getMainExecutor(context))
     }
@@ -259,7 +245,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             }
             Log.d(TAG, "QR camera bound")
         } catch (e: Exception) {
-            showScanError("Cannot connect to the camera. Check camera permissions or scan an image.")
+            showScanError(getApplication<Application>().getString(R.string.knine_qr_error_camera_connect))
         }
     }
 
@@ -272,7 +258,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
         resetQRSState()
         Log.d(TAG, "QR scan session opened")
         _uiState.update {
-            it.copy(errorMessage = null, result = null, cropArea = null, isLoading = true, isDecodingImage = false,
+            it.copy(errorMessage = null, result = null, isLoading = true, isDecodingImage = false,
                 cameraReady = false, hasFlashUnit = false, torchEnabled = false, zoomRatio = 1f, maxZoomRatio = 1f)
         }
     }
@@ -328,13 +314,12 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
 
         val newState = !_uiState.value.useVendorAnalyzer
         _uiState.update { it.copy(useVendorAnalyzer = newState) }
-        updateCropArea(null)
 
         imageAnalysis?.clearAnalyzer()
         imageAnalyzer = if (newState) {
             vendorAnalyzer
         } else {
-            ZxingQRCodeAnalyzer(onSuccess, onFailure, onCropArea = ::updateCropArea)
+            ZxingQRCodeAnalyzer(onSuccess, onFailure)
         }
         imageAnalysis?.setAnalyzer(analysisExecutor, imageAnalyzer!!)
     }
@@ -357,7 +342,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
 
     fun imagePickerUnavailable() {
         pickingImage = false
-        showScanError("Cannot open the image picker. Try again later.")
+        showScanError(getApplication<Application>().getString(R.string.knine_qr_error_picker))
     }
 
     private fun resumeAnalyzer() {
@@ -405,13 +390,13 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(isDecodingImage = false) }
             val content = result.getOrNull()
             when {
-                result.isFailure -> showScanError("Cannot read this image. Choose another image or save it to the device first.")
-                content == null -> showScanError("No QR code found. Choose a clear image of the complete node QR code.")
+                result.isFailure -> showScanError(getApplication<Application>().getString(R.string.knine_qr_error_read_image))
+                content == null -> showScanError(getApplication<Application>().getString(R.string.knine_qr_error_not_found))
                 else -> {
                     handleScanSuccess(content)
                     if (_uiState.value.qrsMode && _uiState.value.result == null && !showingError.get()) {
                         resetQRSState()
-                        showScanError("This image contains one frame of an animated QR code. Scan the full animation with the camera.")
+                        showScanError(getApplication<Application>().getString(R.string.knine_qr_error_single_frame))
                     }
                 }
             }
@@ -428,7 +413,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearResult() {
         resetQRSState()
-        _uiState.update { it.copy(result = null, cropArea = null) }
+        _uiState.update { it.copy(result = null) }
     }
 
     private fun extractQRSPayload(content: String): ByteArray? {
@@ -500,7 +485,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             if (progress.error != null) {
                 Log.e(TAG, "QRS validation failed")
                 resetQRSState()
-                showScanError("Animated QR verification failed. Scan the full animation again or export a new configuration QR code.")
+                showScanError(getApplication<Application>().getString(R.string.knine_qr_error_qrs_verify))
             } else if (progress.data != null) {
                 imageAnalysis?.clearAnalyzer()
                 Log.d(TAG, "QRS complete! Data size: ${progress.data.size}")
@@ -549,7 +534,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(result = QRScanResult.QRSData(actualData)) }
         } catch (e: Exception) {
             resetQRSState()
-            showScanError("Cannot read the QR configuration. Export a complete sing-box configuration QR code again.")
+            showScanError(getApplication<Application>().getString(R.string.knine_qr_error_config))
         }
     }
 
@@ -583,7 +568,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(result = QRScanResult.SubscriptionLink(link)) }
                 return true
             }
-            showScanError("This QR code contains no recognized node link, subscription or sing-box remote configuration.")
+            showScanError(getApplication<Application>().getString(R.string.kone_qr_no_link))
             return false
         } catch (e: Exception) {
             showScanError(QRImportErrors.controlledMessage(e))

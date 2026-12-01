@@ -8,6 +8,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ConnectionChecksTest {
+    private val englishDetails by lazy {
+        val file = java.io.File("src/main/res/values/kone_interface.xml")
+        val nodes = javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
+            .parse(file).getElementsByTagName("string")
+        (0 until nodes.length).associate { i ->
+            val string = nodes.item(i) as org.w3c.dom.Element
+            string.getAttribute("name") to string.textContent
+        }
+    }
+
+    private val ConnectionCheckItem.englishDetail: String
+        get() {
+            val field = io.nekohasekai.sfa.R.string::class.java.fields.first { it.getInt(null) == detail }
+            return englishDetails.getValue(field.name)
+        }
+
     private fun source(home: Boolean = false) = PairedProfile.fromLink(
         "vless://00000000-0000-0000-0000-000000000001@node.invalid:443?security=tls&type=tcp",
         HomeLink.Home(home, listOf("192.168.1.0/24"), "example"),
@@ -33,8 +49,8 @@ class ConnectionChecksTest {
         for (id in listOf(ConnectionCheckId.Vpn, ConnectionCheckId.Mode, ConnectionCheckId.Capture, ConnectionCheckId.Dns)) {
             assertEquals(ConnectionCheckLevel.Configured, result.items.single { it.id == id }.level)
         }
-        assertTrue(check(input(), ConnectionCheckId.Capture).detail.contains("untested"))
-        assertTrue(check(input(), ConnectionCheckId.Calling).detail.contains("unverified"))
+        assertTrue(check(input(), ConnectionCheckId.Capture).englishDetail.contains("untested"))
+        assertTrue(check(input(), ConnectionCheckId.Calling).englishDetail.contains("unverified"))
     }
 
     @Test fun stoppedRemoteUnknownOwnerAndUnsettledNetworkNeverKeepConfirmedResults() {
@@ -96,7 +112,7 @@ class ConnectionChecksTest {
         val accepted = GlobalRoutingPolicy.apply(original.toString(), directPackages = setOf("org.example.one", "org.example.two"))
         val result = check(input(accepted), ConnectionCheckId.Exceptions)
         assertEquals(2, result.count)
-        assertFalse(result.detail.contains("Import"))
+        assertFalse(result.englishDetail.contains("Import"))
         assertFalse(result.toString().contains("org.example"))
         assertEquals(ConnectionCheckLevel.Configured, check(input(accepted), ConnectionCheckId.Dns).level)
     }
@@ -104,7 +120,7 @@ class ConnectionChecksTest {
     @Test fun includeOnlyMeansAnUnboundedComplementRatherThanZeroDirectApps() {
         val result = check(input(runtime(include = setOf("org.example.allowed"))), ConnectionCheckId.Exceptions)
         assertNull(result.count)
-        assertTrue(result.detail.contains("Only selected apps use the proxy"))
+        assertTrue(result.englishDetail.contains("Only selected apps use the proxy"))
     }
 
     @Test fun emptyIncludeOnlyListMeansKnownAppsMayDirectAndNeverZeroExceptions() {
@@ -112,10 +128,10 @@ class ConnectionChecksTest {
         val result = check(value, ConnectionCheckId.Exceptions)
         assertEquals(ConnectionCheckLevel.Information, result.level)
         assertNull(result.count)
-        assertTrue(result.detail.contains("recognized apps to connect directly"))
-        assertFalse(result.detail.contains("No explicit"))
+        assertTrue(result.englishDetail.contains("recognized apps to connect directly"))
+        assertFalse(result.englishDetail.contains("No explicit"))
         assertEquals(ConnectionCheckLevel.Configured, check(value, ConnectionCheckId.Dns).level)
-        assertTrue(check(value, ConnectionCheckId.Calling).detail.contains("Direct-app"))
+        assertTrue(check(value, ConnectionCheckId.Calling).englishDetail.contains("Direct-app"))
     }
 
     @Test fun unfamiliarOrPublicDirectRulesBeforeGlobalAreNotSilentlyApproved() {
@@ -142,9 +158,9 @@ class ConnectionChecksTest {
         val value = input(runtime(direct = setOf("org.example.direct"), calling = true))
         val calling = check(value, ConnectionCheckId.Calling)
         assertEquals(ConnectionCheckLevel.Information, calling.level)
-        assertTrue(calling.detail.contains("Direct-app"))
-        assertTrue(calling.detail.contains("unverified"))
-        assertFalse(calling.detail.contains("1280"))
+        assertTrue(calling.englishDetail.contains("Direct-app"))
+        assertTrue(calling.englishDetail.contains("unverified"))
+        assertFalse(calling.englishDetail.contains("1280"))
         assertEquals(ConnectionCheckLevel.Attention, check(value.copy(mode = ConnectionCheckMode.Direct), ConnectionCheckId.Calling).level)
     }
 
@@ -193,9 +209,9 @@ class ConnectionChecksTest {
     @Test fun unspecifiedNetworkIsNotReportedAsDynamicallyVerifiedUdp() {
         val calling = check(input(runtime(calling = true)), ConnectionCheckId.Calling)
         assertEquals(ConnectionCheckLevel.Information, calling.level)
-        assertTrue(calling.detail.contains("UDP availability"))
-        assertTrue(calling.detail.contains("unverified"))
-        assertFalse(calling.detail.contains("UDP available"))
+        assertTrue(calling.englishDetail.contains("UDP availability"))
+        assertTrue(calling.englishDetail.contains("unverified"))
+        assertFalse(calling.englishDetail.contains("UDP available"))
     }
 
     @Test fun anUnselectedUnsafeChoiceStillPreventsGraphConfirmation() {
@@ -211,8 +227,8 @@ class ConnectionChecksTest {
         assertEquals(ConnectionCheckLevel.Configured, check(value, ConnectionCheckId.Mode).level)
         val dns = check(value, ConnectionCheckId.Dns)
         assertEquals(ConnectionCheckLevel.Configured, dns.level)
-        assertTrue(dns.detail.contains("bootstrap resolution"))
-        assertTrue(dns.detail.contains("Home domains"))
+        assertTrue(dns.englishDetail.contains("bootstrap resolution"))
+        assertTrue(dns.englishDetail.contains("Home domains"))
     }
 
     @Test fun systemFlagsAreIndependentAndUnsupportedIsNotDisabled() {

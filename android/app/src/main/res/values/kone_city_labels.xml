@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Scene IDs are stable across language changes. English names come from the artwork catalog. -->
+    <string-array name="kone_city_labels">
+
+    </string-array>
+</resources>

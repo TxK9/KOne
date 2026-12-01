@@ -1,5 +1,9 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.ui.res.stringResource
+import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.theme.KoneSerif
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import androidx.activity.compose.BackHandler
@@ -19,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Icon
@@ -56,7 +59,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.nekohasekai.sfa.compose.theme.knineSurface
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
@@ -69,6 +71,7 @@ class KnineImportActions(
     val scan: () -> Unit,
     val file: () -> Unit,
     val manual: () -> Unit,
+    val image: () -> Unit,
     /** Debug builds only: imports [DebugSampleNodes] for trying the node sheet on an emulator. */
     val samples: (() -> Unit)? = null,
 )
@@ -94,10 +97,11 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
     val context = LocalContext.current
     val ink = LocalContentColor.current
     val gilt = giltColor()
-    val surface = knineSurface()
+    val surface = knineTone()
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
-    val open = remember { Animatable(0f) }
+    val motion = rememberMotionOn()
+    val open = remember { Animatable(if (motion) 0f else 1f) }
     var closing by remember { mutableStateOf(false) }
     var origin by remember { mutableStateOf<Offset?>(null) }
     // Only the clip's description is read; reading its text would show the system paste notice.
@@ -106,28 +110,34 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
             it.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || it.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML)
         } == true
     }
-    LaunchedEffect(Unit) { open.animateTo(1f, tween(720, easing = LinearEasing)) }
+    LaunchedEffect(motion) { if (motion) open.animateTo(1f, tween(330, easing = LinearEasing)) else open.snapTo(1f) }
 
     fun close(chosen: (() -> Unit)? = null) {
         if (closing) return
         closing = true
-        chosen?.invoke()
+        if (chosen != null) {
+            onClosed()
+            chosen()
+            return
+        }
         scope.launch {
-            open.animateTo(0f, tween(300, easing = LinearEasing))
+            if (motion) open.animateTo(0f, tween(150, easing = LinearEasing))
             onClosed()
         }
     }
     BackHandler { close() }
 
-    val items = listOfNotNull(
-        BloomItem(Icons.Default.ContentPaste, "Clipboard", clipboardHasText, actions.clipboard),
-        BloomItem(Icons.Default.QrCodeScanner, "Scan QR code", false, actions.scan),
-        BloomItem(Icons.Outlined.Description, "File", false, actions.file),
-        BloomItem(Icons.Outlined.Edit, "Manual", false, actions.manual),
-        actions.samples?.let { BloomItem(Icons.Default.Science, "Sample nodes", false, it) },
+    val items = listOf(
+        BloomItem(Icons.Default.ContentPaste, stringResource(R.string.kone_fan_paste), clipboardHasText, actions.clipboard),
+        BloomItem(Icons.Default.QrCodeScanner, stringResource(R.string.kone_fan_scan), false, actions.scan),
+        BloomItem(Icons.Outlined.PhotoLibrary, stringResource(R.string.knine_qr_image), false, actions.image),
+        BloomItem(Icons.Outlined.Description, stringResource(R.string.kone_fan_file), false, actions.file),
+        BloomItem(Icons.Outlined.Edit, stringResource(R.string.kone_fan_manual), false, actions.manual),
     )
     val halo = TextStyle(shadow = Shadow(surface.copy(alpha = 0.95f), Offset.Zero, with(density) { 12.dp.toPx() }))
-    val screenHeight = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val config = LocalConfiguration.current
+    val screenHeight = with(density) { config.screenHeightDp.dp.toPx() }
+    val screenWidth = with(density) { config.screenWidthDp.dp.toPx() }
 
     Box(
         Modifier
@@ -138,13 +148,15 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
         val start = origin ?: return@Box
         val anchor = anchorInRoot - start
         val rising = anchorInRoot.y > screenHeight / 2f
+        val opensRight = anchorInRoot.x < screenWidth / 2f
+        val mirror = if (opensRight == rising) 1f else -1f
         val angles = bloomAngles(items.size, rising)
         with(density) {
             // Centred just under the top bar and a little in from the edge, so nothing sits under the bar;
             // opened from below, centred a little above the button so the dial clears it.
             val center = if (rising) Offset(anchor.x, anchor.y - 40.dp.toPx()) else Offset(anchor.x - 10.dp.toPx(), anchor.y + 62.dp.toPx())
             // Five items need a wider arc to keep their circles apart.
-            val radius = (if (items.size > 4) 150 else 130).dp.toPx()
+            val radius = minOf(150.dp.toPx(), screenWidth * 0.44f)
             // Labels start just past their circle's rim, whatever their length or the text size.
             val rim = radius + 27.dp.toPx() + 10.dp.toPx()
             val margin = 8.dp.toPx()
@@ -167,7 +179,12 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
                 // The dial's arc in a gilt hairline.
                 drawArc(
                     gilt.copy(alpha = 0.5f * chrome),
-                    startAngle = if (rising) 270f else 90f,
+                    startAngle = when {
+                        rising && opensRight -> 270f
+                        rising -> 180f
+                        opensRight -> 0f
+                        else -> 90f
+                    },
                     sweepAngle = 90f * chrome,
                     useCenter = false,
                     topLeft = center - Offset(radius, radius),
@@ -177,7 +194,7 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
             }
             items.forEachIndexed { i, item ->
                 val angle = Math.toRadians(angles[i].toDouble())
-                val direction = Offset(cos(angle).toFloat(), sin(angle).toFloat())
+                val direction = Offset(cos(angle).toFloat() * mirror, sin(angle).toFloat())
                 val target = center + direction * radius
                 // Closer items leave first and come back last.
                 val p = backOut(((t - i * 0.09f) / 0.62f).coerceIn(0f, 1f))
@@ -188,7 +205,7 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
                             val s = 0.3f + 0.7f * p
                             scaleX = s
                             scaleY = s
-                            rotationZ = (1f - p) * -90f
+                            rotationZ = (1f - p) * -20f
                             alpha = p.coerceIn(0f, 1f)
                         }
                         .size(54.dp)
@@ -205,7 +222,8 @@ internal fun ImportBloom(anchorInRoot: Offset, actions: KnineImportActions, onCl
                 Text(
                     item.label,
                     color = ink,
-                    fontSize = 13.sp,
+                    fontFamily = KoneSerif,
+                    fontSize = 16.sp,
                     fontWeight = if (item.lead) FontWeight.SemiBold else FontWeight.Medium,
                     style = halo,
                     maxLines = 1,

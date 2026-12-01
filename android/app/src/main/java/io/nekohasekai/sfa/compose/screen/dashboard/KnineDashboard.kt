@@ -381,7 +381,7 @@ internal fun KnineDashboard(
         }
     }
 
-    val overlay = modeAnchor != null || dialAnchor != null
+    val overlay = modeAnchor != null || dialAnchor != null || (uiState.showAddProfileSheet && imports != null)
     val panelAlpha by animateFloatAsState(if (overlay) 0f else 1f, tween(320), label = "panelAlpha")
     // With a sheet up the page behind steps back a little, smaller and quieter, as a card does
     // when another is laid over it.

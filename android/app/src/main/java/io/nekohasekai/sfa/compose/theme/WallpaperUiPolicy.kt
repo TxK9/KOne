@@ -8,7 +8,10 @@ import androidx.compose.ui.graphics.Color
 
 /** Dark photos use only text and controls; bright photos keep readable panels. */
 internal val LocalTransparentUi = staticCompositionLocalOf { false }
-internal class WallpaperOverlayState { val windows = mutableIntStateOf(0) }
+internal class WallpaperOverlayState {
+    val windows = mutableIntStateOf(0)
+    val opaqueWindows = mutableIntStateOf(0)
+}
 internal val LocalWallpaperOverlay = staticCompositionLocalOf<WallpaperOverlayState?> { null }
 
 @Composable

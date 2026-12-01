@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.util.icons
 
+import io.nekohasekai.sfa.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.nekohasekai.sfa.compose.util.ProfileIcon
 
@@ -31,33 +32,36 @@ object MaterialIconsLibrary {
      */
     val categories: List<IconCategory> =
         listOf(
-            IconCategory("Action", ActionIcons.icons),
-            IconCategory("Alert", AlertIcons.icons),
-            IconCategory("Audio & Video", AVIcons.icons),
-            IconCategory("Communication", CommunicationIcons.icons),
-            IconCategory("Content", ContentIcons.icons),
-            IconCategory("Device", DeviceIcons.icons),
-            IconCategory("Editor", EditorIcons.icons),
-            IconCategory("File", FileIcons.icons),
-            IconCategory("Hardware", HardwareIcons.icons),
-            IconCategory("Image", ImageIcons.icons),
-            IconCategory("Maps", MapsIcons.icons),
-            IconCategory("Navigation", NavigationIcons.icons),
-            IconCategory("Notification", NotificationIcons.icons),
-            IconCategory("Places", PlacesIcons.icons),
-            IconCategory("Social", SocialIcons.icons),
-            IconCategory("Toggle", ToggleIcons.icons),
+            IconCategory("Action", R.string.kone_icons_action, ActionIcons.icons),
+            IconCategory("Alert", R.string.kone_icons_alert, AlertIcons.icons),
+            IconCategory("Audio & Video", R.string.kone_icons_audio_video, AVIcons.icons),
+            IconCategory("Communication", R.string.kone_icons_communication, CommunicationIcons.icons),
+            IconCategory("Content", R.string.kone_icons_content, ContentIcons.icons),
+            IconCategory("Device", R.string.kone_icons_device, DeviceIcons.icons),
+            IconCategory("Editor", R.string.kone_icons_editor, EditorIcons.icons),
+            IconCategory("File", R.string.kone_icons_file, FileIcons.icons),
+            IconCategory("Hardware", R.string.kone_icons_hardware, HardwareIcons.icons),
+            IconCategory("Image", R.string.kone_icons_image, ImageIcons.icons),
+            IconCategory("Maps", R.string.kone_icons_maps, MapsIcons.icons),
+            IconCategory("Navigation", R.string.kone_icons_navigation, NavigationIcons.icons),
+            IconCategory("Notification", R.string.kone_icons_notification, NotificationIcons.icons),
+            IconCategory("Places", R.string.kone_icons_places, PlacesIcons.icons),
+            IconCategory("Social", R.string.kone_icons_social, SocialIcons.icons),
+            IconCategory("Toggle", R.string.kone_icons_toggle, ToggleIcons.icons),
         )
 
     /**
      * Get all icons from all categories
      */
-    fun getAllIcons(): List<ProfileIcon> = categories.flatMap { it.icons }
+    private val indexedIcons by lazy { categories.flatMap { it.icons } }
+    private val byId by lazy { indexedIcons.distinctBy { it.id }.associateBy { it.id } }
+
+    fun getAllIcons(): List<ProfileIcon> = indexedIcons
 
     /**
      * Get an icon by its ID
      */
-    fun getIconById(id: String): ImageVector? = getAllIcons().find { it.id == id }?.icon
+    fun getIconById(id: String): ImageVector? = byId[id]?.icon
 
     /**
      * Get the category name for a given icon ID

@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.screen.devices
 
+import androidx.compose.ui.res.stringResource
+import io.nekohasekai.sfa.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
@@ -105,17 +107,17 @@ internal fun DeviceManagementScreen(navController: NavController, viewModel: Dev
 
     OverrideTopBar {
         TopAppBar(
-            title = { Text("Device management") },
+            title = { Text(stringResource(R.string.kone_device_device_management)) },
             navigationIcon = {
                 IconButton(onClick = { navController.navigateUp() }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.kone_device_back))
                 }
             },
             actions = {
                 val kind = selection
                 if (kind != null && overview.engines.getOrNull(kind.ordinal)?.availability == Availability.Ready) {
                     IconButton(onClick = { viewModel.refresh(kind) }) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = "Refresh")
+                        Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.kone_device_refresh))
                     }
                 }
             },
@@ -139,7 +141,7 @@ internal fun DeviceManagementContent(viewModel: DeviceManagementViewModel, modif
         if (devices.size > 1) {
             Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = TestGutter, vertical = 6.dp), contentAlignment = Alignment.Center) {
                 KnineSegmented(
-                    options = devices.map { if (it.role == DeviceRole.ThisDevice) "This device" else it.name },
+                    options = devices.map { if (it.role == DeviceRole.ThisDevice) stringResource(R.string.kone_device_this_device) else it.name },
                     selected = devices.indexOfFirst { it.id == overview.device.id },
                     onSelect = { viewModel.select(devices[it]) },
                 )
@@ -189,7 +191,7 @@ private fun DeviceTitle(overview: DeviceOverviewState) {
         Text(overview.device.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(5.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val kind = if (overview.device.role == DeviceRole.ThisDevice) "This device" else overview.device.platform
+            val kind = if (overview.device.role == DeviceRole.ThisDevice) stringResource(R.string.kone_device_this_device) else overview.device.platform
             if (kind != null) {
                 Text(kind, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.graphicsLayer { alpha = 0.62f })
                 Text("  ·  ", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.graphicsLayer { alpha = 0.35f })
@@ -209,76 +211,77 @@ private fun DeviceSurface(overview: DeviceOverviewState, problem: DeviceResult<N
     Column(Modifier.fillMaxWidth()) {
         if (!live) {
             Spacer(Modifier.height(12.dp))
-            Whisper("Device management activates once an integration is connected.")
+            Whisper(stringResource(R.string.kone_device_connect_hint))
         }
         problem?.let { ProblemLine(problemText(it), Modifier.padding(top = 8.dp)) }
 
-        SectionRule("Status")
+        SectionRule(stringResource(R.string.kone_device_status))
         val (linkWeather, linkWord) = linkState(overview.integration, overview.link)
         val (serviceWeather, serviceWord) = serviceSummary(overview)
         val configuration = overview.configuration
         val (configWeather, configWord) = when {
             overview.configurationAvailability != Availability.Ready -> NodeWeather.Rest to overview.configurationAvailability.word().orEmpty()
-            configuration == null -> NodeWeather.Mist to "Waiting"
+            configuration == null -> NodeWeather.Mist to stringResource(R.string.kone_device_waiting)
             else -> NodeWeather.Clear to (configuration.name ?: configuration.revision ?: Dash)
         }
         Stations(
             listOf(
-                Station("Link", linkWord, linkWeather, live),
-                Station("Service", serviceWord, serviceWeather, live),
-                Station("Configuration", configWord, configWeather, live && overview.configurationAvailability == Availability.Ready),
+                Station(stringResource(R.string.kone_device_link), linkWord, linkWeather, live),
+                Station(stringResource(R.string.kone_device_service), serviceWord, serviceWeather, live),
+                Station(stringResource(R.string.kone_device_configuration), configWord, configWeather, live && overview.configurationAvailability == Availability.Ready),
             ),
         )
 
-        SectionRule("Traffic", overview.traffic?.connections?.let { "$it active" })
+        SectionRule(stringResource(R.string.kone_device_traffic), overview.traffic?.connections?.let { stringResource(R.string.kone_device_active, it) })
         Waterline(overview.history, overview.traffic, TRAFFIC_SLOTS)
-        if (live) overview.trafficAvailability.word()?.let { Whisper("Traffic · $it", Modifier.padding(top = 6.dp)) }
+        if (live) overview.trafficAvailability.word()?.let { Whisper(stringResource(R.string.kone_device_traffic_availability, it), Modifier.padding(top = 6.dp)) }
 
-        SectionRule("Device")
+        SectionRule(stringResource(R.string.kone_device_device))
         val info = overview.info
         SpecSheet(
             if (info == null) {
-                listOf("Details" to (overview.integration.word() ?: Dash))
+                listOf(stringResource(R.string.kone_device_details) to (overview.integration.word() ?: Dash))
             } else {
                 listOfNotNull(
-                    info.model?.let { "Model" to it },
-                    info.manufacturer?.let { "Maker" to it },
-                    info.system?.let { "System" to it },
-                    info.software?.let { "Software" to it },
-                    info.architecture?.let { "Architecture" to it },
+                    info.model?.let { stringResource(R.string.kone_device_model) to it },
+                    info.manufacturer?.let { stringResource(R.string.kone_device_maker) to it },
+                    info.system?.let { stringResource(R.string.kone_device_system) to it },
+                    info.software?.let { stringResource(R.string.kone_device_software) to it },
+                    info.architecture?.let { stringResource(R.string.kone_device_architecture) to it },
                 ) + info.extra
             },
         )
 
-        SectionRule("Other devices")
+        SectionRule(stringResource(R.string.kone_device_other_devices))
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = TestGutter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val ready = discovery == Availability.Ready
-            Text("Find devices", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).graphicsLayer { alpha = if (ready) 1f else DimAlpha })
+            Text(stringResource(R.string.kone_device_find_devices), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).graphicsLayer { alpha = if (ready) 1f else DimAlpha })
             if (!ready) {
                 WeatherGlyph(NodeWeather.Rest, size = 15.dp)
                 Spacer(Modifier.width(5.dp))
             }
-            Text(discovery.word() ?: "${deviceCount - 1} found", style = MaterialTheme.typography.bodySmall, modifier = Modifier.graphicsLayer { alpha = 0.6f })
+            Text(discovery.word() ?: stringResource(R.string.kone_device_found, deviceCount - 1), style = MaterialTheme.typography.bodySmall, modifier = Modifier.graphicsLayer { alpha = 0.6f })
         }
     }
 }
 
 /** How the device's engines are doing, from what they reported. */
+@Composable
 private fun serviceSummary(overview: DeviceOverviewState): Pair<NodeWeather, String> {
     overview.integration.word()?.let { return NodeWeather.Rest to it }
     val driven = overview.engines.filter { it.availability == Availability.Ready }
-    if (driven.isEmpty()) return NodeWeather.Rest to "No engines"
+    if (driven.isEmpty()) return NodeWeather.Rest to stringResource(R.string.kone_device_no_engines)
     val reported = driven.mapNotNull { it.status }
-    if (reported.isEmpty()) return NodeWeather.Mist to "Waiting"
-    if (reported.any { it.state == RunState.Failed }) return NodeWeather.Cut to "Failed"
+    if (reported.isEmpty()) return NodeWeather.Mist to stringResource(R.string.kone_device_waiting)
+    if (reported.any { it.state == RunState.Failed }) return NodeWeather.Cut to stringResource(R.string.kone_device_failed)
     val running = reported.count { it.state == RunState.Running }
     return when {
-        running == 0 -> NodeWeather.Rest to "Stopped"
-        running == driven.size -> NodeWeather.Clear to "Running"
-        else -> NodeWeather.Mist to "$running of ${driven.size} running"
+        running == 0 -> NodeWeather.Rest to stringResource(R.string.kone_device_stopped)
+        running == driven.size -> NodeWeather.Clear to stringResource(R.string.kone_device_running)
+        else -> NodeWeather.Mist to stringResource(R.string.kone_device_running_count, running, driven.size)
     }
 }
 
@@ -301,40 +304,40 @@ private fun EngineSurface(kind: EngineKind, viewModel: DeviceManagementViewModel
     Column(Modifier.fillMaxWidth()) {
         EngineHeading(kind, page)
         when (page.reach) {
-            Availability.NotConnected -> Whisper("Controls activate once an integration for ${kind.title} is connected on $deviceName.", Modifier.padding(top = 14.dp))
-            Availability.Unsupported -> Whisper("The integration for $deviceName does not manage ${kind.title}.", Modifier.padding(top = 14.dp))
+            Availability.NotConnected -> Whisper(stringResource(R.string.kone_device_unbound, kind.title, deviceName), Modifier.padding(top = 14.dp))
+            Availability.Unsupported -> Whisper(stringResource(R.string.kone_device_unsupported, kind.title, deviceName), Modifier.padding(top = 14.dp))
             Availability.Ready -> page.status?.message?.let { Whisper(it, Modifier.padding(top = 14.dp)) }
         }
         page.activity.problem?.let { problem ->
             ProblemLine(problemText(problem), Modifier.padding(top = 8.dp).clickable { viewModel.dismissProblem(kind) })
         }
 
-        SectionRule("Power")
+        SectionRule(stringResource(R.string.kone_device_power))
         val canControl = ready(EngineFeature.Power) && idle
         Row(Modifier.fillMaxWidth().padding(horizontal = TestGutter), horizontalArrangement = Arrangement.SpaceEvenly) {
             InkStone(
-                Icons.Outlined.PlayArrow, "Start",
+                Icons.Outlined.PlayArrow, stringResource(R.string.kone_device_start),
                 enabled = canControl && state != RunState.Running && state != RunState.Starting,
                 emphasized = state == RunState.Stopped || state == RunState.Failed,
                 onClick = { viewModel.start(kind) },
             )
             InkStone(
-                Icons.Outlined.Stop, "Stop",
+                Icons.Outlined.Stop, stringResource(R.string.kone_device_stop),
                 enabled = canControl && (state == RunState.Running || state == RunState.Starting),
                 emphasized = state == RunState.Running,
                 onClick = { viewModel.stop(kind) },
             )
             InkStone(
-                Icons.Outlined.RestartAlt, "Restart",
+                Icons.Outlined.RestartAlt, stringResource(R.string.kone_device_restart),
                 enabled = canControl && state == RunState.Running,
                 onClick = { viewModel.restart(kind) },
             )
         }
         Spacer(Modifier.height(8.dp))
-        InkSwitchRow("Enabled", checked = page.status?.enabled, enabled = canControl) { viewModel.setEnabled(kind, it) }
-        if (live) page.availability(EngineFeature.Power).word()?.let { Whisper("Start and stop · $it") }
+        InkSwitchRow(stringResource(R.string.kone_device_enabled), checked = page.status?.enabled, enabled = canControl) { viewModel.setEnabled(kind, it) }
+        if (live) page.availability(EngineFeature.Power).word()?.let { Whisper(stringResource(R.string.kone_device_service_availability, it)) }
 
-        SectionRule("Proxy mode")
+        SectionRule(stringResource(R.string.kone_device_proxy_mode))
         val modes = ProxyMode.entries
         val canMode = ready(EngineFeature.Mode) && idle
         BrushSelector(
@@ -344,14 +347,14 @@ private fun EngineSurface(kind: EngineKind, viewModel: DeviceManagementViewModel
             onSelect = { viewModel.selectMode(kind, modes[it]) },
             optionEnabled = { canMode && modes[it] in page.supportedModes },
         )
-        if (live) page.availability(EngineFeature.Mode).word()?.let { Whisper("Proxy mode · $it") }
+        if (live) page.availability(EngineFeature.Mode).word()?.let { Whisper(stringResource(R.string.kone_device_mode_availability, it)) }
 
-        SectionRule("Traffic", page.traffic?.connections?.let { "$it active" })
+        SectionRule(stringResource(R.string.kone_device_traffic), page.traffic?.connections?.let { stringResource(R.string.kone_device_active, it) })
         Waterline(page.history, page.traffic, TRAFFIC_SLOTS)
-        if (live) page.availability(EngineFeature.Traffic).word()?.let { Whisper("Statistics · $it", Modifier.padding(top = 6.dp)) }
+        if (live) page.availability(EngineFeature.Traffic).word()?.let { Whisper(stringResource(R.string.kone_device_stats_availability, it), Modifier.padding(top = 6.dp)) }
 
         Spacer(Modifier.height(22.dp))
-        InkFold("Nodes", page.availability(EngineFeature.Nodes).word() ?: page.snapshot.groups?.let { "${it.size} groups" }, "nodes" in open, { toggle("nodes") }) {
+        InkFold(stringResource(R.string.kone_device_nodes), page.availability(EngineFeature.Nodes).word() ?: page.snapshot.groups?.let { stringResource(R.string.kone_device_groups, it.size) }, "nodes" in open, { toggle("nodes") }) {
             NodeGroups(
                 groups = page.snapshot.groups.orEmpty(),
                 enabled = ready(EngineFeature.Nodes) && idle,
@@ -359,22 +362,22 @@ private fun EngineSurface(kind: EngineKind, viewModel: DeviceManagementViewModel
                 onMeasure = { viewModel.measure(kind, it) },
             )
         }
-        InkFold("Routing rules", page.availability(EngineFeature.Routing).word() ?: page.snapshot.routing?.let { "${it.rules.size} rules" }, "routing" in open, { toggle("routing") }) {
+        InkFold(stringResource(R.string.kone_device_routing_rules), page.availability(EngineFeature.Routing).word() ?: page.snapshot.routing?.let { stringResource(R.string.kone_device_rules, it.rules.size) }, "routing" in open, { toggle("routing") }) {
             RuleLines(page.snapshot.routing?.rules.orEmpty())
         }
-        InkFold("Configuration", page.availability(EngineFeature.Configuration).word() ?: page.snapshot.configuration?.name, "config" in open, { toggle("config") }) {
+        InkFold(stringResource(R.string.kone_device_configuration), page.availability(EngineFeature.Configuration).word() ?: page.snapshot.configuration?.name, "config" in open, { toggle("config") }) {
             val summary = page.snapshot.configuration
             SpecSheet(
                 listOf(
-                    "Profile" to (summary?.name ?: Dash),
-                    "Revision" to (summary?.revision ?: Dash),
-                    "Format" to (summary?.format ?: Dash),
-                    "Updated" to (summary?.updatedAt?.let(::time) ?: Dash),
+                    stringResource(R.string.kone_device_profile) to (summary?.name ?: Dash),
+                    stringResource(R.string.kone_device_revision) to (summary?.revision ?: Dash),
+                    stringResource(R.string.kone_device_format) to (summary?.format ?: Dash),
+                    stringResource(R.string.kone_device_updated) to (summary?.updatedAt?.let(::time) ?: Dash),
                 ),
             )
-            QuietAction(Icons.Outlined.Refresh, "Reload", ready(EngineFeature.Configuration) && idle) { viewModel.refresh(kind) }
+            QuietAction(Icons.Outlined.Refresh, stringResource(R.string.kone_device_reload), ready(EngineFeature.Configuration) && idle) { viewModel.refresh(kind) }
         }
-        InkFold("Logs", page.availability(EngineFeature.Logs).word() ?: page.logs.takeIf { it.isNotEmpty() }?.let { "${it.size} lines" }, "logs" in open, { toggle("logs") }) {
+        InkFold(stringResource(R.string.kone_device_logs), page.availability(EngineFeature.Logs).word() ?: page.logs.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.kone_device_lines, it.size) }, "logs" in open, { toggle("logs") }) {
             LogLines(page.logs)
         }
         // The last fold's own rule, so the column ends on a line like the others begin.
@@ -393,7 +396,7 @@ private fun EngineSurface(kind: EngineKind, viewModel: DeviceManagementViewModel
 private fun EngineHeading(kind: EngineKind, page: EnginePageState) {
     val (weather, word) = engineState(page.reach, page.status)
     val status = page.status
-    val since = status?.since?.takeIf { status.state == RunState.Running }?.let { "since " + clock(it) }
+    val since = status?.since?.takeIf { status.state == RunState.Running }?.let { stringResource(R.string.kone_device_since, clock(it)) }
     Row(Modifier.fillMaxWidth().padding(start = TestGutter, end = TestGutter, top = 22.dp), verticalAlignment = Alignment.Bottom) {
         Column(Modifier.weight(1f)) {
             FitLine(kind.title, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium))
@@ -417,8 +420,8 @@ private fun EngineHeading(kind: EngineKind, page: EnginePageState) {
 @Composable
 private fun NodeGroups(groups: List<NodeGroup>, enabled: Boolean, onSelect: (String, String) -> Unit, onMeasure: (String) -> Unit) {
     if (groups.isEmpty()) {
-        Whisper("No node groups", Modifier.padding(vertical = 10.dp))
-        QuietAction(Icons.Outlined.Speed, "Test delay", false) {}
+        Whisper(stringResource(R.string.kone_device_no_node_groups), Modifier.padding(vertical = 10.dp))
+        QuietAction(Icons.Outlined.Speed, stringResource(R.string.kone_device_test_delay), false) {}
         return
     }
     var shown by rememberSaveable { mutableStateOf(groups.first().id) }
@@ -446,7 +449,7 @@ private fun NodeGroups(groups: List<NodeGroup>, enabled: Boolean, onSelect: (Str
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
-                if (chosen) Icon(Icons.Filled.Check, contentDescription = "Selected", modifier = Modifier.size(16.dp))
+                if (chosen) Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.kone_device_selected), modifier = Modifier.size(16.dp))
             }
             // A long name wraps; it is never cut.
             Text(node.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(start = 10.dp))
@@ -465,13 +468,13 @@ private fun NodeGroups(groups: List<NodeGroup>, enabled: Boolean, onSelect: (Str
             Text(delay?.let { "$it ms" } ?: Dash, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = 0.75f })
         }
     }
-    QuietAction(Icons.Outlined.Speed, "Test delay", enabled) { onMeasure(group.id) }
+    QuietAction(Icons.Outlined.Speed, stringResource(R.string.kone_device_test_delay), enabled) { onMeasure(group.id) }
 }
 
 @Composable
 private fun RuleLines(rules: List<RoutingRule>) {
     if (rules.isEmpty()) {
-        Whisper("No rules", Modifier.padding(vertical = 10.dp))
+        Whisper(stringResource(R.string.kone_device_no_rules), Modifier.padding(vertical = 10.dp))
         return
     }
     val ink = LocalContentColor.current
@@ -490,13 +493,13 @@ private fun RuleLines(rules: List<RoutingRule>) {
             Text(rule.target, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth(0.4f).wrapContentWidth(Alignment.End))
         }
     }
-    if (rules.size > RULES_SHOWN) Whisper("${rules.size - RULES_SHOWN} more", Modifier.padding(top = 6.dp))
+    if (rules.size > RULES_SHOWN) Whisper(stringResource(R.string.kone_device_more, rules.size - RULES_SHOWN), Modifier.padding(top = 6.dp))
 }
 
 @Composable
 private fun LogLines(lines: List<EngineLogLine>) {
     if (lines.isEmpty()) {
-        Whisper("No log lines", Modifier.padding(vertical = 10.dp))
+        Whisper(stringResource(R.string.kone_device_no_log_lines), Modifier.padding(vertical = 10.dp))
         return
     }
     val ink = LocalContentColor.current

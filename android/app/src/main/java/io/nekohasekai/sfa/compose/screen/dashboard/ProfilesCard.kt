@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.net.Uri
 import android.content.ClipboardManager
 import android.content.Context
@@ -145,7 +146,8 @@ fun ProfilesCard(
     var pendingQrsData by remember { mutableStateOf<ByteArray?>(null) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
 
-    var showQRScanSheet by remember { mutableStateOf(false) }
+    var showQRScanSheet by rememberSaveable { mutableStateOf(false) }
+    var scanFromImage by rememberSaveable { mutableStateOf(false) }
 
     val importFromFileLauncher =
         rememberLauncherForActivityResult(
@@ -318,7 +320,8 @@ fun ProfilesCard(
         panel(
             KnineImportActions(
                 clipboard = ::importFromClipboard,
-                scan = { showQRScanSheet = true },
+                scan = { scanFromImage = false; showQRScanSheet = true },
+                image = { scanFromImage = true; showQRScanSheet = true },
                 file = { importFromFileLauncher.launch("*/*") },
                 manual = { onOpenNewProfile(NewProfileArgs()) },
                 // Debug builds only: sample nodes at documentation addresses, for trying the sheets.
@@ -544,6 +547,7 @@ fun ProfilesCard(
                 ListItem(
                     modifier = Modifier.clickable {
                         onHideAddProfileSheet()
+                        scanFromImage = false
                         showQRScanSheet = true
                     },
                     leadingContent = {
@@ -683,6 +687,7 @@ fun ProfilesCard(
 
     if (showQRScanSheet) {
         QRScanSheet(
+            startWithImage = scanFromImage,
             onDismiss = { showQRScanSheet = false },
             onScanResult = { result ->
                 showQRScanSheet = false

@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.tools
 
+import io.nekohasekai.sfa.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -63,20 +64,20 @@ internal fun SpeedTestScreen(
         }
     }
 
-    val route by produceState("Direct", connected) {
+    val route by produceState(context.getString(R.string.kone_mode_direct), connected) {
         value = if (!connected) {
-            "Disconnected · Test the local network directly"
+            context.getString(R.string.kone_speed_direct)
         } else {
-            withContext(Dispatchers.IO) { ProfileManager.get(Settings.selectedProfile)?.name }?.let { "Via $it" } ?: "Via current node"
+            withContext(Dispatchers.IO) { ProfileManager.get(Settings.selectedProfile)?.name }?.let { context.getString(R.string.kone_via, it) } ?: context.getString(R.string.kone_via_current)
         }
     }
 
     if (enabled && state.showMeteredWarning) {
         AlertDialog(
             onDismissRequest = { viewModel.dismissMeteredWarning() },
-            title = { Text("Uses mobile data") },
-            text = { Text("This speed test may use several hundred MB of data. Continue?") },
-            confirmButton = { TextButton(onClick = { if (enabled) viewModel.confirmMeteredStart(connected) }) { Text("Continue") } },
+            title = { Text(stringResource(R.string.kone_mobile)) },
+            text = { Text(stringResource(R.string.kone_mobile_detail)) },
+            confirmButton = { TextButton(onClick = { if (enabled) viewModel.confirmMeteredStart(connected) }) { Text(stringResource(R.string.endpoint_continue)) } },
             dismissButton = { TextButton(onClick = { viewModel.dismissMeteredWarning() }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
@@ -100,7 +101,7 @@ internal fun SpeedTestScreen(
     }
 }
 
-private enum class Stage(val label: String) { Ready("Start"), Latency("Measuring latency"), Download("Downloading"), Upload("Uploading"), Done("Test again") }
+private enum class Stage(@androidx.annotation.StringRes val label: Int) { Ready(R.string.tailscale_ping_start), Latency(R.string.kone_measuring), Download(R.string.kone_downloading), Upload(R.string.kone_uploading), Done(R.string.kone_again) }
 
 private fun stageOf(state: NetworkQualityState): Stage = when {
     !state.isRunning && state.phase == Libbox.NetworkQualityPhaseDone -> Stage.Done
@@ -145,10 +146,10 @@ private fun Gauge(state: NetworkQualityState, enabled: Boolean, onTap: () -> Uni
             when (shown) {
                 Stage.Download, Stage.Upload -> RingNumber(mbps(live), "Mbps")
                 Stage.Latency -> RingNumber(if (state.idleLatencyMs > 0) "${state.idleLatencyMs}" else "…")
-                else -> RingWord(shown.label)
+                else -> RingWord(stringResource(shown.label))
             }
         }
-        if (running) RingCaption(stage.label)
+        if (running) RingCaption(stringResource(stage.label))
     }
 }
 
@@ -157,18 +158,18 @@ private fun Gauge(state: NetworkQualityState, enabled: Boolean, onTap: () -> Uni
 private fun Results(state: NetworkQualityState) {
     val measured = state.downloadCapacity > 0 || state.uploadCapacity > 0 || state.idleLatencyMs > 0
     TestFigures(measured) {
-        TestFigure("Download", mbps(state.downloadCapacity), "Mbps")
-        TestFigure("Upload", mbps(state.uploadCapacity), "Mbps")
-        TestFigure("Latency", if (state.idleLatencyMs > 0) "${state.idleLatencyMs}" else "—", "ms")
+        TestFigure(stringResource(R.string.network_quality_download), mbps(state.downloadCapacity), "Mbps")
+        TestFigure(stringResource(R.string.network_quality_upload), mbps(state.uploadCapacity), "Mbps")
+        TestFigure(stringResource(R.string.kone_detail_latency), if (state.idleLatencyMs > 0) "${state.idleLatencyMs}" else "—", "ms")
     }
     val rpm = maxOf(state.downloadRPM, state.uploadRPM)
     if (rpm > 0 && !state.isRunning) {
         Spacer(Modifier.height(22.dp))
         // Apple's networkQuality scale: under 300 round trips a minute under load is low, over 1000 high.
         val verdict = when {
-            rpm >= 1000 -> "Responsive under load"
-            rpm >= 300 -> "Slightly slower under load"
-            else -> "Much slower under load"
+            rpm >= 1000 -> stringResource(R.string.kone_under_load_good)
+            rpm >= 300 -> stringResource(R.string.kone_under_load_medium)
+            else -> stringResource(R.string.kone_under_load_low)
         }
         RingLine(verdict)
     }

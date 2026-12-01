@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.screen.devices
 
+import androidx.compose.ui.res.stringResource
+import io.nekohasekai.sfa.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,7 +42,7 @@ import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 
 /*
  * The words device management speaks, and the page it is laid on. A surface nothing drives yet
- * says "Not connected"; one the connected integration lacks says "Not available". Neither ever
+ * says stringResource(R.string.kone_device_not_connected); one the connected integration lacks says stringResource(R.string.kone_device_not_available). Neither ever
  * shows a value it was not given.
  */
 
@@ -82,24 +84,24 @@ internal fun ProblemLine(text: String, modifier: Modifier = Modifier) {
 
 // ---- Words ------------------------------------------------------------------------------------
 
-internal const val NotConnectedWord = "Not connected"
-internal const val NotAvailableWord = "Not available"
+internal val NotConnectedWord: String @Composable get() = stringResource(R.string.kone_device_not_connected)
+internal val NotAvailableWord: String @Composable get() = stringResource(R.string.kone_device_not_available)
 internal const val Dash = "—"
 
 internal val EngineKind.title: String
-    get() = when (this) {
+    @Composable get() = when (this) {
         EngineKind.SingBox -> "sing-box"
         EngineKind.Mihomo -> "Mihomo"
         EngineKind.Xray -> "Xray"
-        EngineKind.Custom -> "Custom engine"
+        EngineKind.Custom -> stringResource(R.string.kone_device_custom_engine)
     }
 
 internal val EngineKind.family: String
-    get() = when (this) {
-        EngineKind.SingBox -> "Universal proxy platform"
+    @Composable get() = when (this) {
+        EngineKind.SingBox -> stringResource(R.string.kone_device_universal_proxy_platform)
         EngineKind.Mihomo -> "Clash Meta"
         EngineKind.Xray -> "Project X"
-        EngineKind.Custom -> "Your own integration"
+        EngineKind.Custom -> stringResource(R.string.kone_device_your_own_integration)
     }
 
 internal val EngineKind.icon: ImageVector
@@ -111,43 +113,48 @@ internal val EngineKind.icon: ImageVector
     }
 
 internal val ProxyMode.label: String
-    get() = when (this) {
-        ProxyMode.Global -> "Global"
-        ProxyMode.Rule -> "Rule"
-        ProxyMode.Direct -> "Direct"
+    @Composable get() = when (this) {
+        ProxyMode.Global -> stringResource(R.string.kone_device_global)
+        ProxyMode.Rule -> stringResource(R.string.kone_device_rule)
+        ProxyMode.Direct -> stringResource(R.string.kone_device_direct)
     }
 
 /** A surface that has no value to show: why, in a word. Null when it is ready. */
+@Composable
 internal fun Availability.word(): String? = when (this) {
     Availability.NotConnected -> NotConnectedWord
     Availability.Unsupported -> NotAvailableWord
     Availability.Ready -> null
 }
 
+@Composable
 internal fun engineState(availability: Availability, status: EngineStatus?): Pair<NodeWeather, String> = when {
     availability != Availability.Ready -> NodeWeather.Rest to availability.word().orEmpty()
-    status == null -> NodeWeather.Mist to "Waiting"
+    status == null -> NodeWeather.Mist to stringResource(R.string.kone_device_waiting)
     else -> runState(status.state)
 }
 
+@Composable
 internal fun runState(state: RunState): Pair<NodeWeather, String> = when (state) {
-    RunState.Running -> NodeWeather.Clear to "Running"
-    RunState.Starting -> NodeWeather.Mist to "Starting"
-    RunState.Stopping -> NodeWeather.Mist to "Stopping"
-    RunState.Stopped -> NodeWeather.Rest to "Stopped"
-    RunState.Failed -> NodeWeather.Cut to "Failed"
+    RunState.Running -> NodeWeather.Clear to stringResource(R.string.kone_device_running)
+    RunState.Starting -> NodeWeather.Mist to stringResource(R.string.kone_device_starting)
+    RunState.Stopping -> NodeWeather.Mist to stringResource(R.string.kone_device_stopping)
+    RunState.Stopped -> NodeWeather.Rest to stringResource(R.string.kone_device_stopped)
+    RunState.Failed -> NodeWeather.Cut to stringResource(R.string.kone_device_failed)
 }
 
+@Composable
 internal fun linkState(integration: Availability, link: LinkState): Pair<NodeWeather, String> = when {
     integration != Availability.Ready -> NodeWeather.Rest to integration.word().orEmpty()
     else -> when (link) {
         LinkState.NotConnected -> NodeWeather.Rest to NotConnectedWord
-        LinkState.Connecting -> NodeWeather.Mist to "Connecting"
-        LinkState.Connected -> NodeWeather.Clear to "Connected"
-        is LinkState.Lost -> NodeWeather.Cut to "Connection lost"
+        LinkState.Connecting -> NodeWeather.Mist to stringResource(R.string.kone_device_connecting)
+        LinkState.Connected -> NodeWeather.Clear to stringResource(R.string.kone_device_connected)
+        is LinkState.Lost -> NodeWeather.Cut to stringResource(R.string.kone_device_connection_lost)
     }
 }
 
+@Composable
 internal fun problemText(problem: DeviceResult<Nothing>): String = when (problem) {
     DeviceResult.NotConnected -> NotConnectedWord
     DeviceResult.Unsupported -> NotAvailableWord

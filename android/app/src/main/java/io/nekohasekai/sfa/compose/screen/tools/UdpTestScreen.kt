@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.screen.tools
 
+import androidx.compose.ui.res.stringResource
+import io.nekohasekai.sfa.R
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
@@ -54,10 +56,10 @@ internal fun UdpTestScreen(
     val context = LocalContext.current
     val targetProfileId = profileId ?: runtime?.id
         ?: io.nekohasekai.sfa.database.Settings.selectedProfile.takeIf { it > 0 }
-    val savedName by produceState("current node", targetProfileId) {
+    val savedName by produceState(context.getString(R.string.kone_current_node), targetProfileId) {
         value = targetProfileId?.let { id ->
             withContext(Dispatchers.IO) { ProfileManager.get(id)?.name }
-        } ?: "current node"
+        } ?: context.getString(R.string.kone_current_node)
     }
     val running = runtime
     val target = remember(running, selections, serviceStatus, remote, profileId, enabled) {
@@ -67,11 +69,11 @@ internal fun UdpTestScreen(
     LaunchedEffect(target) { checker.bind(target) }
     DisposableEffect(checker) { onDispose { checker.cancel() } }
     val unavailable = when {
-        remote != null -> "Return to the local connection before testing"
-        serviceStatus != Status.Started -> "Connect to a node first"
-        profileId != null && running?.id != profileId -> "Switch to this node before testing."
-        !enabled -> "Return to this page to test"
-        else -> "Loading routes. Select a proxy node if the current route is direct."
+        remote != null -> stringResource(R.string.kone_local_return)
+        serviceStatus != Status.Started -> stringResource(R.string.kone_connect_first)
+        profileId != null && running?.id != profileId -> stringResource(R.string.kone_switch_first)
+        !enabled -> stringResource(R.string.kone_return_to_test)
+        else -> stringResource(R.string.kone_load_routes)
     }
     val visibleState = if (state.target == target) state else UdpCheckState()
     BackdropContrastScope(Modifier.fillMaxSize()) {
@@ -97,7 +99,7 @@ internal fun UdpTestScreen(
                         editable = running?.id == targetProfileId && serviceStatus == Status.Started && remote == null && enabled,
                     )
                 } else {
-                    TestNote("Connect to a node to set up call compatibility.", Modifier.padding(vertical = 8.dp))
+                    TestNote(stringResource(R.string.kone_calling_connect), Modifier.padding(vertical = 8.dp))
                 }
             })
     }
@@ -136,41 +138,41 @@ internal fun UdpTestPanel(name: String, state: UdpCheckState, unavailable: Strin
             when {
                 running -> {
                     RingNumber("…")
-                    RingCaption("Testing")
+                    RingCaption(stringResource(R.string.kone_testing))
                 }
-                target != null && target.tcpOnly -> RingWord("TCP only")
-                passed || failed -> RingWord("Test again")
-                else -> RingWord("Start")
+                target != null && target.tcpOnly -> RingWord(stringResource(R.string.kone_tcp_only))
+                passed || failed -> RingWord(stringResource(R.string.kone_again))
+                else -> RingWord(stringResource(R.string.tailscale_ping_start))
             }
         }
         Spacer(Modifier.height(18.dp))
-        RingLine(if (target == null) unavailable else "Via $name")
+        RingLine(if (target == null) unavailable else stringResource(R.string.kone_via, name))
         Spacer(Modifier.height(36.dp))
         TestFigures(measured = passed || failed) {
             TestFigure(
-                "UDP",
+                stringResource(R.string.kone_udp),
                 weather = when {
                     passed -> NodeWeather.Clear
                     failed -> NodeWeather.Cut
                     else -> null
                 },
                 word = when {
-                    passed -> "Available"
-                    failed -> "No reply"
-                    target != null && target.tcpOnly -> "Off"
+                    passed -> stringResource(R.string.remote_available)
+                    failed -> stringResource(R.string.kone_health_no_reply)
+                    target != null && target.tcpOnly -> stringResource(R.string.kone_node_chain_off)
                     else -> "—"
                 },
             )
-            TestFigure("Reply", latency?.toString() ?: "—", "ms")
+            TestFigure(stringResource(R.string.kone_reply), latency?.toString() ?: "—", "ms")
         }
         Spacer(Modifier.height(28.dp))
         var wifiOpen by rememberSaveable { mutableStateOf(false) }
-        TestFold("Wi-Fi Calling", wifiOpen, { wifiOpen = !wifiOpen })
+        TestFold(stringResource(R.string.kone_wifi_calling), wifiOpen, { wifiOpen = !wifiOpen })
         AnimatedVisibility(wifiOpen, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
             Column(Modifier.fillMaxWidth()) {
                 connectionSettings()
-                TestLink("Open system settings", onWifiSettings)
-                TestNote("A UDP reply does not confirm Wi-Fi Calling: the carrier, the SIM and the system's call route decide that.", Modifier.padding(top = 4.dp))
+                TestLink(stringResource(R.string.kone_system_settings), onWifiSettings)
+                TestNote(stringResource(R.string.kone_udp_scope), Modifier.padding(top = 4.dp))
             }
         }
     }

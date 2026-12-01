@@ -63,7 +63,7 @@ internal fun CallingOptionsSection(profileId: Long, editable: Boolean = true) {
 
 private val MtuChoices = listOf(0, 1280, 1400, 1500)
 
-private const val PROFILE_MTU = "Use profile setting"
+
 
 private enum class CallingField { Dns, Mtu }
 
@@ -84,15 +84,15 @@ internal fun CallingOptionsEditor(options: CallingOptions, saving: Boolean, mess
         )
         // One row, like a setting: the name, a word only while it cannot simply be switched, the switch.
         SwitchRow(
-            title = "Call compatibility",
-            detail = if (saving) "Applying" else if (!enabled) "Connect to a node to edit" else null,
+            title = stringResource(R.string.kone_calling),
+            detail = if (saving) stringResource(R.string.kone_applying) else if (!enabled) stringResource(R.string.kone_connect_edit) else null,
             checked = options.enabled,
             enabled = editable,
             onChange = { onChange(options.copy(enabled = it)) },
         )
         if (message.isNotEmpty()) TestNote(message, Modifier.padding(bottom = 8.dp))
         if (options.enabled) {
-            TestFold("Advanced options", advanced, { advanced = !advanced }, enabled = editable)
+            TestFold(stringResource(R.string.kone_advanced), advanced, { advanced = !advanced }, enabled = editable)
             AnimatedVisibility(advanced, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
                 Column(Modifier.fillMaxWidth()) {
                     ChoiceRow(
@@ -113,7 +113,7 @@ internal fun CallingOptionsEditor(options: CallingOptions, saving: Boolean, mess
                         value = mtuLabel(options.mtu),
                         open = opened == CallingField.Mtu,
                         enabled = editable,
-                        choices = MtuChoices.map(::mtuLabel),
+                        choices = MtuChoices.map { mtuLabel(it) },
                         selected = MtuChoices.indexOf(options.mtu),
                         onToggle = { editing = if (opened == CallingField.Mtu) null else CallingField.Mtu },
                         onChoose = { index ->
@@ -123,12 +123,13 @@ internal fun CallingOptionsEditor(options: CallingOptions, saving: Boolean, mess
                     )
                 }
             }
-            TestNote("Direct rules come first, and only call traffic that enters KOne is changed. The node must carry UDP.", Modifier.padding(top = 4.dp))
+            TestNote(stringResource(R.string.kone_calling_scope), Modifier.padding(top = 4.dp))
         }
     }
 }
 
-private fun mtuLabel(mtu: Int): String = if (mtu == 0) PROFILE_MTU else mtu.toString()
+@Composable
+private fun mtuLabel(mtu: Int): String = if (mtu == 0) stringResource(R.string.kone_profile_default) else mtu.toString()
 
 /** A setting and its switch on the tests' gutter; the line under the title appears only when there is one. */
 @Composable

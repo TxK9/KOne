@@ -82,7 +82,7 @@ class ConnectionCheckPanelTest {
 
     @Test fun aChangedConnectionShowsUnconfirmedRowsAndPausedUiCannotCheck() {
         var enabled by mutableStateOf(true)
-        var report by mutableStateOf(ConnectionCheckReport(listOf(ConnectionCheckItem(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, "Number of active explicitly direct apps.", 2))))
+        var report by mutableStateOf(ConnectionCheckReport(listOf(ConnectionCheckItem(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, io.nekohasekai.sfa.R.string.kone_check_explicit_apps, 2))))
         compose.setContent { MaterialTheme { Surface(Modifier.fillMaxSize()) { ConnectionCheckPanel(report, enabled, {}, {}) } } }
         compose.onNodeWithText("2 apps").performScrollTo().assertIsDisplayed()
         compose.runOnIdle { report = ConnectionChecks.changed(); enabled = false }
@@ -141,7 +141,7 @@ class ConnectionCheckPanelTest {
             compose.onNodeWithText("2 apps").performScrollTo().assertIsDisplayed()
             savePreview("connection-check-$tone-routes.png")
 
-            val calling = report.items.single { it.id == ConnectionCheckId.Calling }.detail
+            val calling = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().getString(report.items.single { it.id == ConnectionCheckId.Calling }.detail)
             // Information rows keep their reason folded until tapped.
             compose.onNodeWithText(calling).assertDoesNotExist()
             compose.onNodeWithText("Wi-Fi Calling").performScrollTo().performClick()

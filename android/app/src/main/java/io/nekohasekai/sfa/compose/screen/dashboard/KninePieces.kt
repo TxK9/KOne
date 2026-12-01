@@ -76,9 +76,11 @@ internal fun knineTone(): Color {
  */
 @Composable
 internal fun rememberMotionOn(): Boolean {
+    val scale = androidx.compose.runtime.rememberCoroutineScope().coroutineContext[androidx.compose.ui.MotionDurationScale]
+    if (scale != null) return scale.scaleFactor > 0f
     val resolver = LocalContext.current.contentResolver
     return remember(resolver) {
-        runCatching { android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) > 0f
+        android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
     }
 }
 
@@ -93,13 +95,23 @@ internal fun Modifier.knineFilm(shape: Shape, alpha: Float, surface: Color, ink:
  * is true when even [minSp] does not fit, and the text has to wrap at that size instead.
  */
 internal fun fitType(measurer: TextMeasurer, text: String, style: TextStyle, maxWidth: Int, minSp: Float): Pair<TextStyle, Boolean> {
-    var current = style
-    if (maxWidth == Constraints.Infinity || !style.fontSize.isSp) return current to false
-    while (measurer.measure(text, current, maxLines = 1, softWrap = false).size.width > maxWidth) {
-        if (current.fontSize.value <= minSp) return current to true
-        current = current.copy(fontSize = (current.fontSize.value - 0.5f).sp)
+    if (maxWidth == Constraints.Infinity || !style.fontSize.isSp) return style to false
+    val largest = style.fontSize.value
+    val floor = minOf(minSp, largest)
+    fun fits(candidate: TextStyle) = measurer.measure(text, candidate, maxLines = 1, softWrap = false).size.width <= maxWidth
+    if (fits(style)) return style to false
+    val smallest = style.copy(fontSize = floor.sp)
+    if (!fits(smallest)) return smallest to true
+
+    val steps = kotlin.math.ceil((largest - floor) * 2f).toInt()
+    var low = 1
+    var high = steps
+    while (low < high) {
+        val step = (low + high) / 2
+        val size = (largest - step * 0.5f).coerceAtLeast(floor)
+        if (fits(style.copy(fontSize = size.sp))) high = step else low = step + 1
     }
-    return current to false
+    return style.copy(fontSize = (largest - low * 0.5f).coerceAtLeast(floor).sp) to false
 }
 
 /** Below this a single word still shrinks rather than breaking across lines. */
@@ -130,8 +142,8 @@ internal fun FitText(
     }
     BoxWithConstraints(modifier, contentAlignment = alignment) {
         val maxWidth = constraints.maxWidth
-        val (fitted, wrap) = remember(text, style, measureAs, maxWidth) {
-            val floor = if (lines > 1 && text.none(Char::isWhitespace)) minOf(minSp, ONE_WORD_FLOOR_SP) else minSp
+        val (fitted, wrap) = remember(measurer, text, style, measureAs, maxWidth, minSp, lines) {
+            val floor = if (lines > 1 && text.all { it.code < 128 && !it.isWhitespace() }) minOf(minSp, ONE_WORD_FLOOR_SP) else minSp
             val (sized, wrap) = fitType(measurer, text, measureAs ?: style, maxWidth, floor)
             style.copy(fontSize = sized.fontSize) to wrap
         }

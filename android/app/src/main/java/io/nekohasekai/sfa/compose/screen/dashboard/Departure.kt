@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -55,6 +56,7 @@ internal object Departures {
         private set
 
     private var flights = 0L
+    private var journey: Job? = null
 
     fun announce(scene: String?, ms: Int?) {
         next = scene
@@ -67,13 +69,16 @@ internal object Departures {
      */
     fun depart(scope: CoroutineScope, context: Context, to: String, ms: Int?, motion: Boolean, boarding: Long = 0L) {
         announce(null, null)
+        if (motion && flight?.to == to) return
+        // Only the latest selection may change the wallpaper or finish a transition.
+        flight = null
+        journey?.cancel()
+        journey = null
+        CityWallpapers.leaving = false
         val from = CityWallpapers.selected
         if (to == from) return
         if (!motion) {
-            scope.launch {
-                delay(boarding)
-                CityWallpapers.show(to)
-            }
+            CityWallpapers.show(to)
             return
         }
         val choices = CityWallpapers.choices(context)
@@ -81,7 +86,7 @@ internal object Departures {
         // The board turns from NEXT to the route straight away; the take-off waits for the sheet.
         val flight = Flight(from, to, offset(to) >= offset(from), ms, boarding, ++flights)
         this.flight = flight
-        scope.launch {
+        journey = scope.launch {
             try {
                 delay(boarding)
                 CityWallpapers.leaving = true
@@ -122,6 +127,8 @@ internal fun DepartureRoute(modifier: Modifier = Modifier) {
         progress.animateTo(1f, tween(Departures.ROUTE_MS, easing = FastOutSlowInEasing))
         shown.animateTo(0f, tween(420))
     }
+    val route = remember { Path() }
+    val gilt = giltColor()
     Canvas(modifier) {
         if (shown.value <= 0f) return@Canvas
         val margin = 24.dp.toPx()
@@ -137,16 +144,15 @@ internal fun DepartureRoute(modifier: Modifier = Modifier) {
         }
         val t = progress.value
         val fade = shown.value
-        val steps = 48
-        val route = Path().apply {
-            moveTo(from.x, from.y)
-            val last = (steps * t).toInt()
-            for (i in 1..last) at(i / steps.toFloat()).let { lineTo(it.x, it.y) }
-            at(t).let { lineTo(it.x, it.y) }
-        }
-        drawPath(route, ink.copy(alpha = 0.8f * fade), style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
         val tip = at(t)
-        drawCircle(ink.copy(alpha = 0.18f * fade), radius = 11.dp.toPx(), center = tip)
+        val handle = from + (control - from) * t
+        route.reset()
+        route.moveTo(from.x, from.y)
+        route.quadraticTo(handle.x, handle.y, tip.x, tip.y)
+        drawCircle(gilt.copy(alpha = 0.75f * fade), 3.4.dp.toPx(), from, style = Stroke(1.dp.toPx()))
+        drawCircle(gilt.copy(alpha = 0.55f * fade), 3.4.dp.toPx(), to, style = Stroke(1.dp.toPx()))
+        drawPath(route, ink.copy(alpha = 0.76f * fade), style = Stroke(1.dp.toPx(), cap = StrokeCap.Round))
+        drawCircle(gilt.copy(alpha = 0.26f * fade), radius = 7.dp.toPx(), center = tip)
         drawCircle(ink.copy(alpha = fade), radius = 3.4.dp.toPx(), center = tip)
     }
 }

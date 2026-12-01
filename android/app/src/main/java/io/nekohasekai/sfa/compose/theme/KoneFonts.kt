@@ -11,28 +11,10 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 
-/*
- * KOne's two faces, all under the SIL Open Font License (free to bundle and sell with):
- *
- * The serif, for the city, the node, the places and the titles: Cormorant Garamond, a classical
- * book face with the bearing of an engraved card, with 思源宋体 (Noto Serif SC) behind it for
- * Chinese, so a name like 英国 伦敦 03 is serif throughout and its Chinese stays upright when the
- * Latin is in italic. Until the files are there, the system serif.
- *
- *   res/font/cormorant_garamond_regular.ttf   res/font/noto_serif_sc_regular.ttf
- *   res/font/cormorant_garamond_medium.ttf    res/font/noto_serif_sc_semibold.ttf
- *   res/font/cormorant_garamond_semibold.ttf
- *   res/font/cormorant_garamond_italic.ttf
- *
- * The sans, for everything read rather than looked at (rows, buttons, labels, small capitals):
- * Jost, a geometric face in the Futura line, crisp beside the serif. Until its files are there,
- * the system sans. Chinese in it falls back to the system's own sans, which suits it.
- *
- *   res/font/jost_regular.ttf  res/font/jost_medium.ttf  res/font/jost_semibold.ttf
- *
- * The files are looked up by name, so the app builds and runs the same without them and takes
- * them up by itself once added. Cormorant's Medium stands in for normal text (its Regular is a
- * little light on a screen), its SemiBold for medium and semibold.
+/**
+ * Display type uses Cormorant Garamond with a bundled Noto Serif SC subset for Chinese.
+ * On Android 10 and later the two families form a single native fallback chain. The platform
+ * supplies glyphs outside the subset. Jost carries the Latin labels and reading text.
  */
 internal val KoneSerif: FontFamily by lazy { serifWithChinese() ?: bundledSerif() ?: FontFamily.Serif }
 
@@ -100,9 +82,11 @@ private fun serifWithChinese(): FontFamily? {
         fun chinese() = android.graphics.fonts.FontFamily.Builder(font(cjkRegular, 400))
             .apply { if (cjkBold != cjkRegular) addFont(font(cjkBold, 600)) }
             .build()
+        val latinFamily = latin()
+        val chineseFamily = chinese()
         fun typeface(weight: Int, italic: Boolean = false): android.graphics.Typeface =
-            android.graphics.Typeface.CustomFallbackBuilder(latin())
-                .addCustomFallback(chinese())
+            android.graphics.Typeface.CustomFallbackBuilder(latinFamily)
+                .addCustomFallback(chineseFamily)
                 .setStyle(
                     android.graphics.fonts.FontStyle(
                         weight,

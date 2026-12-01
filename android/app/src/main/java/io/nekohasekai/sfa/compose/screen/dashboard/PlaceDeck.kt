@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -33,6 +34,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
@@ -108,7 +117,7 @@ internal const val PLACES_FROM = 13
 internal const val PLACE_STRIP_TAG = "kone-places"
 
 /** From this many nodes a search button joins the place's heading. */
-private const val SEARCH_FROM = 25
+private const val SEARCH_FROM = PLACES_FROM
 
 /** The node list's height in rows: enough to choose from, never enough to cover the city. */
 private const val VISIBLE_ROWS = 3.5f
@@ -131,6 +140,13 @@ internal fun nodePlaces(profiles: List<Profile>, chinese: Boolean, elsewhere: St
         val country = Countries.byCode(code)
         NodePlace(code, country?.let { if (chinese) it.zh else it.en } ?: elsewhere, sorted, sorted.firstOrNull()?.let { reading(it.id) }?.takeIf { !it.failed })
     }.sortedWith(compareBy({ it.code == null }, { rank(it.best) }, { it.name }))
+
+/** Name, country and ISO code are all useful search terms for the same index entry. */
+internal fun nodeMatchesQuery(name: String, code: String?, query: String): Boolean {
+    val country = Countries.byCode(code)
+    return name.contains(query, ignoreCase = true) || country != null && (
+        country.en.contains(query, ignoreCase = true) || country.zh.contains(query) || country.code.equals(query, ignoreCase = true))
+}
 
 private val REGIONAL = Regex("[\\x{1F1E6}-\\x{1F1FF}]")
 private const val SEPARATORS = " -_|·:：/\t"
@@ -170,7 +186,7 @@ internal fun PlaceDeck(
     val elsewhere = stringResource(R.string.kone_places_elsewhere)
     val places = nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] }
     if (places.isEmpty()) return
-    val home = places.firstOrNull { place -> place.nodes.any { it.id == selectedId } }?.code ?: places.first().code
+    val home = (places.firstOrNull { place -> place.nodes.any { it.id == selectedId } } ?: places.first()).code
     var focus by rememberSaveable { mutableStateOf(home) }
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -187,15 +203,26 @@ internal fun PlaceDeck(
     }
     Column(modifier) {
         if (searching) {
-            SearchField(query, profiles.size, onQuery = { query = it }, onClose = { searching = false; query = "" })
-            Spacer(Modifier.height(8.dp))
-            // Searching lists every node at once, fastest first, and narrows as the words come.
+            val allNodes = places.flatMap { group -> group.nodes }
             val words = query.trim()
-            val found = profiles.filter { profile ->
-                profile.name.contains(words, ignoreCase = true) ||
-                    Countries.byCode(FlagIcons.codeFor(profile.icon, profile.name))?.let { it.zh.contains(words) || it.en.contains(words, ignoreCase = true) } == true
+            val found = allNodes.filter { profile ->
+                nodeMatchesQuery(profile.name, FlagIcons.codeFor(profile.icon, profile.name), words)
             }.sortedBy { rank(NodeLatency[it.id]) }
-            NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect, onEdit = onEdit)
+            fun closeSearch() { query = ""; searching = false }
+            BackHandler { closeSearch() }
+            SearchField(query, profiles.size, onQuery = { query = it }, onClose = ::closeSearch)
+            if (found.isEmpty()) {
+                Column(Modifier.fillMaxWidth().heightIn(min = 114.dp).padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    BText(stringResource(R.string.kone_places_no_match), style = TextStyle(fontFamily = KoneSerif, fontSize = 22.sp))
+                    TextButton(onClick = { query = "" }) { BText(stringResource(R.string.kone_places_clear), color = giltInk(), adaptive = false) }
+                }
+            } else {
+                BText(pluralStringResource(R.plurals.kone_places_nodes, found.size, found.size),
+                    style = indexCaps, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect, onEdit = onEdit, query = words)
+            }
+
         } else {
             PlaceIndex(places, place.code) { focus = it }
             AnimatedContent(
@@ -320,14 +347,14 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
 
 /** Nodes in a list of its own height that scrolls inside the sheet, its edges fading when there is more. */
 @Composable
-private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit) {
+private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit, query: String? = null) {
     val state = rememberLazyListState()
     val more = nodes.size > VISIBLE_ROWS
     // Rows that come in with the list rise into place one after another; rows scrolled to later simply show.
     val openedAt = remember { android.os.SystemClock.uptimeMillis() }
     val cascade = remember { intArrayOf(0) }
-    LaunchedEffect(code) {
-        val index = nodes.indexOfFirst { it.id == selectedId }
+    LaunchedEffect(code, query) {
+        val index = if (query.isNullOrEmpty()) nodes.indexOfFirst { it.id == selectedId } else 0
         if (index > 2) state.scrollToItem(index - 2) else state.scrollToItem(0)
     }
     LazyColumn(
@@ -464,38 +491,35 @@ private fun IndexTime(reading: NodeReading) {
 @Composable
 private fun SearchField(query: String, total: Int, onQuery: (String) -> Unit, onClose: () -> Unit) {
     val ink = LocalContentColor.current
+    val keyboard = LocalSoftwareKeyboardController.current
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val label = stringResource(R.string.kone_places_search_open)
+    val style = TextStyle(fontFamily = KoneSerif, fontSize = 21.sp, lineHeight = 26.sp, fontFeatureSettings = "lnum")
+    LaunchedEffect(Unit) { focus.requestFocus() }
     Column {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(50.dp)
-            .padding(start = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(19.dp).graphicsLayer { alpha = 0.7f })
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            val style = TextStyle(fontFamily = KoneSerif, fontSize = 20.sp, lineHeight = 25.sp, fontFeatureSettings = "lnum")
-            if (query.isEmpty()) {
-                BText(stringResource(R.string.kone_places_search, total), style = style, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.45f })
-            }
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack,
+                stringResource(R.string.content_description_back), Modifier.size(20.dp)) }
             BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = style.copy(color = ink),
-                cursorBrush = SolidColor(ink),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                value = query, onValueChange = onQuery, singleLine = true,
+                textStyle = style.copy(color = ink), cursorBrush = SolidColor(giltInk()),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = label },
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) BText(stringResource(R.string.kone_places_search, total), style = style,
+                            maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.65f })
+                        field()
+                    }
+                },
             )
+            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
+                Icon(Icons.Default.Close, stringResource(R.string.kone_places_clear), Modifier.size(18.dp))
+            }
         }
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.kone_places_clear), modifier = Modifier.size(17.dp))
-        }
-    }
-    // Written on a ruled line: the stationer's double rule, drawn out as the field opens.
-    DoubleRule(alpha = 0.5f)
+        DoubleRule(alpha = 0.55f)
     }
 }
 
@@ -504,7 +528,8 @@ private fun Modifier.fadeEdges(top: Boolean, bottom: Boolean): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
-        val edge = 28.dp.toPx() / size.height
+        if (size.height <= 0f) return@drawWithContent
+        val edge = (28.dp.toPx() / size.height).coerceAtMost(0.5f)
         drawRect(
             Brush.verticalGradient(
                 0f to if (top) Color.Transparent else Color.Black,

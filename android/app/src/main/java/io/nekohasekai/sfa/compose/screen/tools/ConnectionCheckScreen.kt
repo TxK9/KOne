@@ -1,5 +1,8 @@
 package io.nekohasekai.sfa.compose.screen.tools
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import io.nekohasekai.sfa.R
 import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.LinkProperties
@@ -174,15 +177,16 @@ internal fun ConnectionCheckLevel.weather(): NodeWeather? = when (this) {
 }
 
 /** The whole check in one weather and a few words, for the ring and the line under it. */
+@Composable
 internal fun ConnectionCheckReport.verdict(): Pair<NodeWeather, String> {
     val attention = items.count { it.level == ConnectionCheckLevel.Attention }
     val unknown = items.count { it.level == ConnectionCheckLevel.Unknown }
     // One reason for every row (not connected, the network moved): say it once, not eight times.
-    items.map { it.detail }.distinct().singleOrNull()?.takeIf { unknown == items.size }?.let { return NodeWeather.Rest to it }
+    items.map { it.detail }.distinct().singleOrNull()?.takeIf { unknown == items.size }?.let { return NodeWeather.Rest to stringResource(it) }
     return when {
-        attention > 0 -> NodeWeather.Mist to if (attention == 1) "1 to look at" else "$attention to look at"
-        unknown > 0 -> NodeWeather.Rest to if (unknown == 1) "1 unconfirmed" else "$unknown unconfirmed"
-        else -> NodeWeather.Clear to "All in place"
+        attention > 0 -> NodeWeather.Mist to stringResource(R.string.kone_check_attention, attention)
+        unknown > 0 -> NodeWeather.Rest to stringResource(R.string.kone_check_unknown, unknown)
+        else -> NodeWeather.Clear to stringResource(R.string.kone_check_ok)
     }
 }
 
@@ -208,14 +212,14 @@ internal fun ConnectionCheckPanel(
                 accent = verdict?.let { ringAccent(it.first) },
             ) {
                 if (verdict == null) {
-                    RingWord("Check")
+                    RingWord(stringResource(R.string.kone_check))
                 } else {
                     WeatherGlyph(verdict.first, size = 44.dp, modifier = Modifier.padding(bottom = 10.dp))
-                    RingCaption("Check again")
+                    RingCaption(stringResource(R.string.kone_recheck))
                 }
             }
             Spacer(Modifier.height(18.dp))
-            RingLine(verdict?.second ?: "Not checked")
+            RingLine(verdict?.second ?: stringResource(R.string.kone_not_checked))
             Spacer(Modifier.height(24.dp))
             if (rows != null) {
                 // Reopened rows stay open while the same report is shown, and close for a new one.
@@ -225,10 +229,10 @@ internal fun ConnectionCheckPanel(
                     // What needs a look says why at once; the rest says it when asked.
                     val shown = item.level == ConnectionCheckLevel.Attention
                     TestRow(
-                        title = item.id.title,
+                        title = stringResource(item.id.title),
                         weather = weather,
-                        value = item.count?.let { if (it == 1) "1 app" else "$it apps" },
-                        detail = item.detail,
+                        value = item.count?.let { pluralStringResource(R.plurals.kone_check_apps, it, it) },
+                        detail = stringResource(item.detail),
                         open = shown != (item.id in opened),
                         onToggle = { opened = if (item.id in opened) opened - item.id else opened + item.id },
                     )
@@ -236,15 +240,15 @@ internal fun ConnectionCheckPanel(
                 Spacer(Modifier.height(12.dp))
             }
             var scopeOpen by remember { mutableStateOf(false) }
-            TestFold("Test scope", scopeOpen, { scopeOpen = !scopeOpen })
+            TestFold(stringResource(R.string.kone_scope), scopeOpen, { scopeOpen = !scopeOpen })
             AnimatedVisibility(scopeOpen, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TestNote("Reads the active configuration and system switches on this phone. Nothing is sent, so it cannot rule out every leak.")
-                    TestNote("Actual DNS and IPv6 egress, network changes, other apps, secondary profiles and system call routes require separate device tests.")
-                    TestNote("Direct rules are explicit exceptions. Node bootstrap DNS, LAN traffic and private-network DNS must be evaluated separately.", Modifier.padding(bottom = 8.dp))
+                    TestNote(stringResource(R.string.kone_scope_config))
+                    TestNote(stringResource(R.string.kone_scope_network))
+                    TestNote(stringResource(R.string.kone_scope_rules), Modifier.padding(bottom = 8.dp))
                 }
             }
-            TestLink("Open system VPN settings", onVpnSettings, enabled = enabled)
+            TestLink(stringResource(R.string.kone_vpn_settings), onVpnSettings, enabled = enabled)
         }
     }
 }

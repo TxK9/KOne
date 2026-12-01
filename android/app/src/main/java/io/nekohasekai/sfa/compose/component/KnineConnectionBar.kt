@@ -335,11 +335,12 @@ private fun StableUptimeText(startTime: Long) {
     val minutes = elapsed % 3_600 / 60
     val seconds = elapsed % 60
     val clock = "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+    val elapsedLabel = stringResource(R.string.kone_clock_accessibility, hours, minutes, seconds)
     Text(
         text = clock,
         style = barCaps,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.alpha(0.75f).clearAndSetSemantics { contentDescription = "Running for $hours h $minutes m $seconds s" },
+        modifier = Modifier.alpha(0.75f).clearAndSetSemantics { contentDescription = elapsedLabel },
     )
 }

@@ -242,6 +242,17 @@ class MainActivity :
         // Light or dark as chosen in Settings → App → Appearance, before anything is drawn.
         io.nekohasekai.sfa.compose.theme.KnineAppearance.applyTheme()
         super.onCreate(savedInstanceState)
+        if (BuildConfig.KONE_REVIEW) {
+            val preferences = getSharedPreferences("interface_review", MODE_PRIVATE)
+            if (!preferences.getBoolean("language_initialized", false)) {
+                preferences.edit().putBoolean("language_initialized", true).apply()
+                if (androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().isEmpty) {
+                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
+                        androidx.core.os.LocaleListCompat.forLanguageTags("zh-CN"),
+                    )
+                }
+            }
+        }
         ConfigurationCompat.getLocales(resources.configuration)[0]?.let { locale ->
             runCatching {
                 Libbox.setLocale(locale.toLanguageTag())

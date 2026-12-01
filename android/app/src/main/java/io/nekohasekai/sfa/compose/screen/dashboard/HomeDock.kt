@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -23,7 +24,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -79,6 +84,7 @@ internal fun HomeDock(
     modifier: Modifier = Modifier,
 ) {
     val gilt = giltColor()
+    val empty = uiState.profilesLoaded && !uiState.isLoading && uiState.profiles.isEmpty() && status == Status.Stopped
     // Coming onto the page: the gilt rule draws out from the left, then the line of state, the
     // node and the ring settle into place one after another.
     val ruleIn = entrance(60, 820)
@@ -98,8 +104,29 @@ internal fun HomeDock(
                 .background(gilt.copy(alpha = 0.72f)),
         )
         Row(Modifier.fillMaxWidth().rise(stateIn, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f))
-            if (uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
+            StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f), empty = empty)
+            if (!empty && uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
+        }
+        if (empty) {
+            val haptics = rememberHaptics()
+            var anchor by remember { mutableStateOf(Offset.Zero) }
+            Row(
+                Modifier.fillMaxWidth().onGloballyPositioned {
+                    val bounds = it.boundsInRoot()
+                    anchor = Offset(bounds.right - bounds.height * 0.34f, bounds.center.y)
+                }
+                    .pressable(onClick = { haptics.tick(); onImport(anchor) }, pressedScale = 0.986f)
+                    .heightIn(min = 76.dp).rise(nodeIn, 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                BText(stringResource(R.string.knine_import_nodes_title), modifier = Modifier.weight(1f),
+                    style = TextStyle(fontFamily = KoneSerif, fontSize = 29.sp, lineHeight = 36.sp))
+                Box(Modifier.size(52.dp).border(1.dp, gilt.copy(alpha = 0.78f), androidx.compose.foundation.shape.CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Add, null, Modifier.size(23.dp))
+                }
+            }
+            return@Column
         }
         // The node's name sits right under the line of state; the ring hangs from the same top line.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -133,7 +160,7 @@ internal fun KoneTabMark(on: Boolean) {
     )
     Box(
         Modifier
-            .size(5.dp)
+            .size(16.dp, 2.dp)
             .graphicsLayer {
                 scaleX = shown
                 scaleY = shown
@@ -149,14 +176,14 @@ private val smallCaps: TextStyle
 
 /** The connection's state in small capitals. Connected, it opens the connection card. */
 @Composable
-private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDetails: () -> Unit, modifier: Modifier) {
+private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDetails: () -> Unit, modifier: Modifier, empty: Boolean) {
     val ink = LocalContentColor.current
     val started = status == Status.Started
     val uptime = rememberUptime(if (started) startTime else null)
     val locale = LocalConfiguration.current.locales[0]
     val label = stringResource(
         when (status) {
-            Status.Stopped -> R.string.kone_home_ready
+            Status.Stopped -> if (empty) R.string.kone_home_no_nodes else R.string.kone_home_ready
             Status.Starting -> R.string.kone_dashboard_connecting
             Status.Started -> R.string.kone_dashboard_connected
             Status.Stopping -> R.string.kone_dashboard_disconnecting
@@ -164,7 +191,7 @@ private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDeta
     )
     Row(
         modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 48.dp)
             .then(if (started) Modifier.pressable(onClick = onDetails, onClickLabel = stringResource(R.string.kone_card_details)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -188,26 +215,35 @@ private fun StatusLine(status: Status, startTime: Long?, host: KnineHost, onDeta
     }
 }
 
-/** The routing mode as one word; a tap moves it to the next, and the word flips like the board. */
+/** Show the active routing mode and let the user choose a new one explicitly. */
 @Composable
 private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> Unit) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val haptics = rememberHaptics()
-    val next = modes[(modes.indexOf(selected) + 1).mod(modes.size)]
-    Row(
-        Modifier
-            .heightIn(min = 40.dp)
-            .pressable(onClick = {
-                haptics.tick()
-                onMode(next)
-            }, onClickLabel = routeModeLabel(next, context), pressedScale = 0.94f)
-            .padding(start = 12.dp, end = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        FlapText(routeModeLabel(selected, context).uppercase(locale), smallCaps, fontWeight = FontWeight.Bold)
-        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(15.dp).graphicsLayer { alpha = 0.6f })
+    var expanded by remember { mutableStateOf(false) }
+    val label = routeModeLabel(selected, context)
+    Box {
+        Row(
+            Modifier.heightIn(min = 48.dp).pressable(onClick = { expanded = true },
+                onClickLabel = stringResource(R.string.kone_routing_mode)).padding(start = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FlapText(label.uppercase(locale), smallCaps, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Default.ExpandMore, null, Modifier.size(16.dp), tint = giltInk())
+        }
+        KnineDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            modes.forEach { mode ->
+                val active = mode == selected
+                DropdownMenuItem(text = { BText(routeModeLabel(mode, context)) },
+                    modifier = Modifier.semantics { this.selected = active },
+                    trailingIcon = { if (active) Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = giltInk()) },
+                    onClick = {
+                        expanded = false
+                        if (!active) { haptics.tick(); onMode(mode) }
+                    })
+            }
+        }
     }
 }
 
@@ -239,7 +275,7 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
             .pressable(onClick = {
                 haptics.tick()
                 if (empty) onImport(center) else onChoose()
-            }, onClickLabel = action)
+            }, enabled = !waiting, onClickLabel = action)
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -261,7 +297,7 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
                 label = "nodeName",
             ) { shown ->
                 // Lining figures: the serif's old-style ones sit low and small beside Chinese.
-                FitText(shown, TextStyle(fontFamily = KoneSerif, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.3).sp, fontFeatureSettings = "lnum"), minSp = 20f)
+                FitText(shown, TextStyle(fontFamily = KoneSerif, fontSize = if (chinese) 27.sp else 32.sp, lineHeight = 36.sp, letterSpacing = if (chinese) 0.6.sp else (-0.3).sp, fontFeatureSettings = "lnum"), minSp = 20f)
             }
         }
         if (!empty && !waiting) {

@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.connection
 
+import androidx.annotation.StringRes
+import io.nekohasekai.sfa.R
 import java.net.InetAddress
 import org.json.JSONArray
 import org.json.JSONObject
@@ -37,16 +39,16 @@ internal enum class VpnOwnership { Ours, Other, Unknown }
 internal enum class ConnectionCheckLevel(val label: String) {
     Configured("Configured"), Attention("Attention"), Unknown("Unconfirmed"), Information("Details"),
 }
-internal enum class ConnectionCheckId(val title: String) {
-    Vpn("Active VPN"), Mode("Proxy mode"), Capture("IPv4 / IPv6"), Dns("App DNS"),
-    Exceptions("Direct exceptions"), Calling("Wi-Fi Calling"), AlwaysOn("Always-on VPN"), Lockdown("Block connections without VPN"),
+internal enum class ConnectionCheckId(@StringRes val title: Int) {
+    Vpn(R.string.kone_check_vpn), Mode(R.string.kone_check_mode), Capture(R.string.kone_check_capture), Dns(R.string.kone_check_dns),
+    Exceptions(R.string.kone_check_exceptions), Calling(R.string.kone_check_calling), AlwaysOn(R.string.kone_check_always_on), Lockdown(R.string.kone_check_lockdown),
 }
 
 /** The display boundary contains fixed text and safe counts, never configuration strings. */
 internal data class ConnectionCheckItem(
     val id: ConnectionCheckId,
     val level: ConnectionCheckLevel,
-    val detail: String,
+    @StringRes val detail: Int,
     val count: Int? = null,
 )
 internal data class ConnectionCheckReport(val items: List<ConnectionCheckItem>)
@@ -55,23 +57,23 @@ internal data class ConnectionCheckReport(val items: List<ConnectionCheckItem>)
 internal object ConnectionChecks {
     fun inspect(input: ConnectionCheckInput): ConnectionCheckReport {
         val unavailable = when {
-            !input.local -> "Return to the local connection before checking."
-            !input.selectedProfileMatches -> "The selection and active connection differ. Check again shortly."
-            !input.started || input.runtimeConfig == null || (input.runtimeEpoch ?: 0L) <= 0L -> "Connect to a node first."
-            !input.commandConnected || input.mode == ConnectionCheckMode.Unknown -> "The active mode is unconfirmed."
-            input.ownership != VpnOwnership.Ours || input.vpnNetwork == null -> "Cannot confirm that the active VPN belongs to KOne."
-            input.underlyingNetwork == 0L || input.runtimeNetwork != input.underlyingNetwork -> "The network is changing. Check again shortly."
+            !input.local -> R.string.kone_check_return_local
+            !input.selectedProfileMatches -> R.string.kone_check_selection_changed
+            !input.started || input.runtimeConfig == null || (input.runtimeEpoch ?: 0L) <= 0L -> R.string.kone_check_connect_first
+            !input.commandConnected || input.mode == ConnectionCheckMode.Unknown -> R.string.kone_check_mode_unknown
+            input.ownership != VpnOwnership.Ours || input.vpnNetwork == null -> R.string.kone_check_owner_unknown
+            input.underlyingNetwork == 0L || input.runtimeNetwork != input.underlyingNetwork -> R.string.kone_check_network_changing
             else -> null
         }
         if (unavailable != null) return unknown(unavailable)
-        if (input.runtimeConfig!!.length > 2 * 1024 * 1024) return unknown("Cannot read the full active configuration.")
+        if (input.runtimeConfig!!.length > 2 * 1024 * 1024) return unknown(R.string.kone_check_config_incomplete)
         return runCatching { inspectConfig(input, JSONObject(input.runtimeConfig!!)) }
-            .getOrElse { unknown("Cannot read the full active configuration.") }
+            .getOrElse { unknown(R.string.kone_check_config_incomplete) }
     }
 
-    fun changed(): ConnectionCheckReport = unknown("The connection state changed. Check again.")
+    fun changed(): ConnectionCheckReport = unknown(R.string.kone_check_connection_changed)
 
-    private fun unknown(detail: String): ConnectionCheckReport = ConnectionCheckReport(
+    private fun unknown(@StringRes detail: Int): ConnectionCheckReport = ConnectionCheckReport(
         ConnectionCheckId.entries.map { ConnectionCheckItem(it, ConnectionCheckLevel.Unknown, detail) },
     )
 
@@ -141,34 +143,34 @@ internal object ConnectionChecks {
         val callingRoute = rules.any(::isCallingRoute)
         val callingDns = dnsRules.any(::isCallingDns)
         val items = mutableListOf(
-            item(ConnectionCheckId.Vpn, ConnectionCheckLevel.Configured, "KOne VPN is running on this device for the current Android user only."),
+            item(ConnectionCheckId.Vpn, ConnectionCheckLevel.Configured, R.string.kone_check_vpn_running),
             when (input.mode) {
-                ConnectionCheckMode.Global -> if (understoodRoutes && proxy.safe) item(ConnectionCheckId.Mode, ConnectionCheckLevel.Configured, "Global mode: public traffic uses the proxy by default, except direct exceptions.")
-                    else item(ConnectionCheckId.Mode, ConnectionCheckLevel.Unknown, "Global mode is active, but the complete route cannot be determined.")
-                ConnectionCheckMode.Rule -> item(ConnectionCheckId.Mode, ConnectionCheckLevel.Attention, "Rule mode is active. Some traffic may connect directly according to the rules.")
-                ConnectionCheckMode.Direct -> item(ConnectionCheckId.Mode, ConnectionCheckLevel.Attention, "Direct mode is active.")
-                ConnectionCheckMode.Unknown -> item(ConnectionCheckId.Mode, ConnectionCheckLevel.Unknown, "The active mode is unconfirmed.")
+                ConnectionCheckMode.Global -> if (understoodRoutes && proxy.safe) item(ConnectionCheckId.Mode, ConnectionCheckLevel.Configured, R.string.kone_check_global_proxy)
+                    else item(ConnectionCheckId.Mode, ConnectionCheckLevel.Unknown, R.string.kone_check_global_unknown)
+                ConnectionCheckMode.Rule -> item(ConnectionCheckId.Mode, ConnectionCheckLevel.Attention, R.string.kone_check_rule_active)
+                ConnectionCheckMode.Direct -> item(ConnectionCheckId.Mode, ConnectionCheckLevel.Attention, R.string.kone_check_direct_active)
+                ConnectionCheckMode.Unknown -> item(ConnectionCheckId.Mode, ConnectionCheckLevel.Unknown, R.string.kone_check_mode_unknown)
             },
             item(ConnectionCheckId.Capture, if (dualStack) ConnectionCheckLevel.Configured else ConnectionCheckLevel.Attention,
-                if (dualStack) "The active configuration has dual-stack TUN and strict automatic routing. Its actual exit is untested." else "The active configuration does not meet all dual-stack routing requirements."),
+                if (dualStack) R.string.kone_check_dual_stack else R.string.kone_check_dual_incomplete),
             when {
-                input.mode != ConnectionCheckMode.Global -> item(ConnectionCheckId.Dns, ConnectionCheckLevel.Unknown, "Check this item in global mode.")
-                dnsConfigured -> item(ConnectionCheckId.Dns, ConnectionCheckLevel.Configured, "App DNS uses the proxy. Direct apps, bootstrap resolution, and Home domains have separate purposes.")
-                else -> item(ConnectionCheckId.Dns, ConnectionCheckLevel.Unknown, "The complete DNS route cannot be determined. Actual resolution is untested.")
+                input.mode != ConnectionCheckMode.Global -> item(ConnectionCheckId.Dns, ConnectionCheckLevel.Unknown, R.string.kone_check_use_global)
+                dnsConfigured -> item(ConnectionCheckId.Dns, ConnectionCheckLevel.Configured, R.string.kone_check_dns_proxy)
+                else -> item(ConnectionCheckId.Dns, ConnectionCheckLevel.Unknown, R.string.kone_check_dns_unknown)
             },
             when {
-                !understoodRoutes -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Unknown, "The current rules contain exceptions that cannot be fully evaluated.")
-                allKnownDirect -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, "The active rules allow recognized apps to connect directly. A total cannot be determined.")
-                inverse -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, "Only selected apps use the proxy. Other recognized apps can connect directly; a total cannot be determined.")
-                packages.isNotEmpty() -> ConnectionCheckItem(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, "Explicit direct apps in the active configuration; LAN and Home private networks are separate.", packages.size)
-                else -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Configured, "No explicit direct-app list is active. LAN and Home private networks are separate.")
+                !understoodRoutes -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Unknown, R.string.kone_check_exceptions_unknown)
+                allKnownDirect -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, R.string.kone_check_direct_recognized)
+                inverse -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, R.string.kone_check_only_selected)
+                packages.isNotEmpty() -> ConnectionCheckItem(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Information, R.string.kone_check_explicit_apps, packages.size)
+                else -> item(ConnectionCheckId.Exceptions, ConnectionCheckLevel.Configured, R.string.kone_check_no_apps)
             },
             when {
-                !callingRoute || !callingDns -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Information, "Complete calling compatibility rules were not found. System calling routes and registration are unverified.")
-                input.mode == ConnectionCheckMode.Direct -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Attention, "Direct mode takes priority. Calling rules cannot ensure proxy routing.")
-                !proxy.safe || proxy.tcpOnly || !understoodRoutes || !understoodDns -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Unknown, "Calling rules exist, but UDP and routing conditions are unconfirmed. The system calling route is unverified.")
-                packages.isNotEmpty() || inverse -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Information, "Calling compatibility is configured. Direct-app and rejection rules take priority. Actual UDP availability and system calling routes are unverified.")
-                else -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Information, "Calling compatibility is configured. Rejection and private-network rules take priority. UDP availability, system calling routes, and registration are unverified.")
+                !callingRoute || !callingDns -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Information, R.string.kone_check_calling_incomplete)
+                input.mode == ConnectionCheckMode.Direct -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Attention, R.string.kone_check_calling_direct)
+                !proxy.safe || proxy.tcpOnly || !understoodRoutes || !understoodDns -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Unknown, R.string.kone_check_calling_unknown)
+                packages.isNotEmpty() || inverse -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Information, R.string.kone_check_calling_exceptions)
+                else -> item(ConnectionCheckId.Calling, ConnectionCheckLevel.Information, R.string.kone_check_calling_configured)
             },
         )
         items += protectionItem(ConnectionCheckId.AlwaysOn, input.protection.alwaysOn, input.protection.readable)
@@ -177,11 +179,11 @@ internal object ConnectionChecks {
     }
 
     private fun protectionItem(id: ConnectionCheckId, value: Boolean?, readable: VpnProtectionReadability): ConnectionCheckItem = when {
-        readable == VpnProtectionReadability.Unsupported -> item(id, ConnectionCheckLevel.Unknown, "This Android version cannot read this setting.")
-        readable != VpnProtectionReadability.Available -> item(id, ConnectionCheckLevel.Unknown, "Cannot read the system setting. Check system VPN settings.")
-        value == null -> item(id, ConnectionCheckLevel.Unknown, "Cannot read the system setting. Check system VPN settings.")
-        value -> item(id, ConnectionCheckLevel.Configured, "The system setting is enabled. Disconnect, network change, and reboot behavior are untested.")
-        else -> item(id, ConnectionCheckLevel.Attention, if (id == ConnectionCheckId.Lockdown) "The system setting is disabled. Normal network access may resume when the VPN stops." else "The system setting is disabled.")
+        readable == VpnProtectionReadability.Unsupported -> item(id, ConnectionCheckLevel.Unknown, R.string.kone_check_os_unsupported)
+        readable != VpnProtectionReadability.Available -> item(id, ConnectionCheckLevel.Unknown, R.string.kone_check_os_unreadable)
+        value == null -> item(id, ConnectionCheckLevel.Unknown, R.string.kone_check_os_unreadable)
+        value -> item(id, ConnectionCheckLevel.Configured, R.string.kone_check_os_enabled)
+        else -> item(id, ConnectionCheckLevel.Attention, if (id == ConnectionCheckId.Lockdown) R.string.kone_check_lockdown_off else R.string.kone_check_os_disabled)
     }
 
     private fun isAppPredicate(rule: JSONObject, route: Boolean): Boolean {
@@ -264,7 +266,7 @@ internal object ConnectionChecks {
         return ProxyState(graphSafe && followSelected("proxy"), tcpOnly, visited)
     }
 
-    private fun item(id: ConnectionCheckId, level: ConnectionCheckLevel, detail: String) = ConnectionCheckItem(id, level, detail)
+    private fun item(id: ConnectionCheckId, level: ConnectionCheckLevel, @StringRes detail: Int) = ConnectionCheckItem(id, level, detail)
     private fun objects(array: JSONArray?): List<JSONObject> = array?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
     private fun tagged(nodes: List<JSONObject>): Map<String, JSONObject> {
         val result = linkedMapOf<String, JSONObject>()

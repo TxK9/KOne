@@ -65,6 +65,7 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = viewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    var addSamplesRequested by remember { mutableStateOf(false) }
     val remoteServer by RemoteControlManager.remoteServer.collectAsState()
     val remoteConnected by RemoteControlManager.isConnected.collectAsState()
     val isRemote = remoteServer != null
@@ -121,6 +122,12 @@ fun DashboardScreen(
                                     viewModel.showAddProfileSheet()
                                 },
                             )
+                            if (io.nekohasekai.sfa.BuildConfig.DEBUG) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.kone_import_samples)) }, onClick = {
+                                    showOthersMenu = false
+                                    addSamplesRequested = true
+                                })
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.kone_dashboard_add_category)) },
                                 leadingIcon = { Icon(imageVector = Icons.Default.Add, contentDescription = null) },
@@ -213,6 +220,12 @@ fun DashboardScreen(
             onHideProfilePickerSheet = viewModel::hideProfilePickerSheet,
             onOpenNewProfile = onOpenNewProfile,
             panel = { imports ->
+                androidx.compose.runtime.LaunchedEffect(addSamplesRequested) {
+                    if (addSamplesRequested) {
+                        addSamplesRequested = false
+                        imports.samples?.invoke()
+                    }
+                }
                 KnineDashboard(
                     uiState = uiState,
                     serviceStatus = serviceStatus,

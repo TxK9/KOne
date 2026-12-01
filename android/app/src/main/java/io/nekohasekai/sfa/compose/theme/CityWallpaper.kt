@@ -51,14 +51,27 @@ internal const val CITY_WALLPAPER_LIVELY_VEIL = 0.1f
 internal data class CityWallpaperChoice(val id: String, val city: String, val country: String, val title: String, val zone: String = "UTC", val code: String = "")
 
 internal object CityWallpapers {
-    private var cached: List<CityWallpaperChoice>? = null
-    fun choices(context: Context): List<CityWallpaperChoice> = cached ?: runCatching {
-        val items = JSONArray(context.assets.open("wallpaper/catalog.json").bufferedReader().use { it.readText() })
-        (0 until items.length()).map { index ->
+    private var cached: Pair<java.util.Locale, List<CityWallpaperChoice>>? = null
+
+    fun choices(context: Context): List<CityWallpaperChoice> {
+        val resources = context.resources
+        val locale = androidx.core.os.ConfigurationCompat.getLocales(resources.configuration)[0] ?: java.util.Locale.getDefault()
+        cached?.let { (language, entries) -> if (language == locale) return entries }
+        val names = resources.getStringArray(io.nekohasekai.sfa.R.array.kone_city_labels)
+            .associate { it.substringBefore('|') to it.substringAfter('|') }
+        val items = runCatching {
+            JSONArray(context.assets.open("wallpaper/catalog.json").bufferedReader().use { it.readText() })
+        }.getOrNull() ?: return emptyList()
+        val entries = (0 until items.length()).map { index ->
             val item = items.getJSONObject(index)
-            CityWallpaperChoice(item.getString("id"), item.getString("cityLabel"), item.getString("countryLabel"), item.getString("title"), item.optString("cityZone", "UTC"), item.optString("country").uppercase())
+            val code = item.optString("country").uppercase(java.util.Locale.ROOT)
+            val country = if (code.length == 2) java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(locale) else ""
+            CityWallpaperChoice(item.getString("id"), names[item.optString("cityId")] ?: item.getString("cityLabel"),
+                country.ifBlank { item.getString("countryLabel") }, item.getString("title"), item.optString("cityZone", "UTC"), code)
         }
-    }.getOrDefault(emptyList()).also { cached = it }
+        cached = locale to entries
+        return entries
+    }
 
     /** The city on screen now. The cities take turns by themselves; there is nothing to set. */
     var selected by mutableStateOf(Settings.knineCityWallpaper)
@@ -206,6 +219,8 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    val active = resumed && (LocalWallpaperOverlay.current?.opaqueWindows?.intValue ?: 0) == 0
+    val activeNow by androidx.compose.runtime.rememberUpdatedState(active)
     var systemMotion by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         val scale = currentCoroutineContext()[MotionDurationScale]
@@ -247,7 +262,7 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
                 mediaPlaybackRequiresUserGesture = true
             }
             webViewClient = WallpaperAssetClient(context) { page ->
-                page.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($resumed)", null)
+                page.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($activeNow)", null)
                 page.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.connected && window.KOneWallpaper.connected(${CityWallpapers.connected})", null)
             }
         }
@@ -278,10 +293,10 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
             web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.sweep && window.KOneWallpaper.sweep(${CityWallpapers.sweepBack})", null)
         }
     }
-    LaunchedEffect(web, resumed) {
-        if (resumed) web.onResume()
-        web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($resumed)", null)
-        if (!resumed) web.onPause()
+    LaunchedEffect(web, active) {
+        if (active) web.onResume()
+        web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($activeNow)", null)
+        if (!active) web.onPause()
     }
     // How far day has come in the scene, so the shade over it knows how bright it is (CityLight).
     LaunchedEffect(web, url, resumed) {

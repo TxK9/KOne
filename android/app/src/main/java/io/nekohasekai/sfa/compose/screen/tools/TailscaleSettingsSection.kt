@@ -88,7 +88,7 @@ internal fun TailscaleSettingsSection(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                Toast.makeText(context, "Settings were not fully applied. Try again.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.kone_partial), Toast.LENGTH_SHORT).show()
             } finally {
                 saving = false
             }
@@ -97,13 +97,13 @@ internal fun TailscaleSettingsSection(
 
     TailscaleConnectionHeader(
         enabled = enabled,
-        stateText = if (saving) "Applying" else stateText,
+        stateText = if (saving) stringResource(R.string.kone_applying) else stateText,
         onlineDevices = onlineDevices,
         saving = saving,
         onEnabledChange = { save(newEnabled = it) },
     )
     content()
-    ToolSectionHeader("Settings")
+    ToolSectionHeader(stringResource(R.string.title_settings))
     TailscaleSettingsCard(
         hasSubnets = subnets.isNotEmpty(),
         hasHostname = hostname.isNotBlank(),
@@ -115,18 +115,18 @@ internal fun TailscaleSettingsSection(
 
     when (editing) {
         HomeField.Subnets -> HomeFieldDialog(
-            title = "Home network",
-            hint = "Enter subnets such as 192.168.1.0/24, separated by spaces. Leave empty to access connected devices only.",
+            title = stringResource(R.string.kone_home_net),
+            hint = stringResource(R.string.kone_home_routes_help),
             initial = HomeLink.subnetsText(subnets),
-            check = { text -> if (runCatching { HomeLink.parseSubnets(text) }.isFailure) "Invalid subnet format" else null },
+            check = { text -> if (runCatching { HomeLink.parseSubnets(text) }.isFailure) context.getString(R.string.kone_subnet_invalid) else null },
             onDismiss = { editing = null },
             onSave = { text -> editing = null; save(newSubnets = HomeLink.parseSubnets(text)) },
         )
         HomeField.Hostname -> HomeFieldDialog(
-            title = "Device name",
-            hint = "Use letters, digits and hyphens.",
+            title = stringResource(R.string.kone_device_name),
+            hint = stringResource(R.string.kone_hostname_hint),
             initial = hostname,
-            check = { text -> if (HomeLink.cleanHostname(text).isEmpty()) "Use at least one letter or digit" else null },
+            check = { text -> if (HomeLink.cleanHostname(text).isEmpty()) context.getString(R.string.kone_hostname_invalid) else null },
             onDismiss = { editing = null },
             onSave = { text -> editing = null; save(newHostname = HomeLink.cleanHostname(text)) },
         )
@@ -142,6 +142,7 @@ internal fun TailscaleConnectionHeader(
     saving: Boolean,
     onEnabledChange: (Boolean) -> Unit,
 ) {
+    val enableLabel = stringResource(R.string.kone_home_enable)
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         // The state in one line beside its switch, lined up with the rows below it.
         Row(
@@ -153,7 +154,7 @@ internal fun TailscaleConnectionHeader(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stateText, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (enabled && onlineDevices != null) "$onlineDevices devices online" else "Private network",
+                    if (enabled && onlineDevices != null) stringResource(R.string.kone_online_count, onlineDevices) else stringResource(R.string.kone_home_private),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -163,7 +164,7 @@ internal fun TailscaleConnectionHeader(
                     checked = enabled,
                     onCheckedChange = onEnabledChange,
                     enabled = !saving,
-                    modifier = Modifier.semantics { contentDescription = "Enable Tailscale" },
+                    modifier = Modifier.semantics { contentDescription = enableLabel },
                 )
             }
         }
@@ -183,24 +184,24 @@ internal fun TailscaleSettingsCard(
     var expanded by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         ListItem(
-            headlineContent = { Text("Connection settings", style = MaterialTheme.typography.bodyLarge) },
+            headlineContent = { Text(stringResource(R.string.kone_connection_settings), style = MaterialTheme.typography.bodyLarge) },
             leadingContent = { Icon(Icons.Outlined.Tune, null, tint = MaterialTheme.colorScheme.primary) },
-            trailingContent = { Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (expanded) "Collapse connection settings" else "Expand connection settings") },
+            trailingContent = { Icon(if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, if (expanded) stringResource(R.string.kone_collapse_settings) else stringResource(R.string.kone_expand_settings)) },
             modifier = Modifier.clickable { expanded = !expanded },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         )
         AnimatedVisibility(visible = expanded, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
             Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)) {
                 ListItem(
-                    headlineContent = { Text("Home network", style = MaterialTheme.typography.bodyLarge) },
-                    supportingContent = { Text(if (hasSubnets) "Configured" else "Not configured", style = MaterialTheme.typography.bodyMedium) },
+                    headlineContent = { Text(stringResource(R.string.kone_home_net), style = MaterialTheme.typography.bodyLarge) },
+                    supportingContent = { Text(if (hasSubnets) stringResource(R.string.kone_configured) else stringResource(R.string.kone_not_configured), style = MaterialTheme.typography.bodyMedium) },
                     leadingContent = { Icon(Icons.Outlined.Router, null, tint = MaterialTheme.colorScheme.primary) },
                     modifier = Modifier.clickable(enabled = enabled, onClick = onSubnets),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 )
                 ListItem(
-                    headlineContent = { Text("Device name", style = MaterialTheme.typography.bodyLarge) },
-                    supportingContent = { Text(if (hasHostname) "Configured" else "Not configured", style = MaterialTheme.typography.bodyMedium) },
+                    headlineContent = { Text(stringResource(R.string.kone_device_name), style = MaterialTheme.typography.bodyLarge) },
+                    supportingContent = { Text(if (hasHostname) stringResource(R.string.kone_configured) else stringResource(R.string.kone_not_configured), style = MaterialTheme.typography.bodyMedium) },
                     leadingContent = { Icon(Icons.Outlined.Badge, null, tint = MaterialTheme.colorScheme.primary) },
                     modifier = Modifier.clickable(enabled = enabled, onClick = onHostname),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -208,7 +209,7 @@ internal fun TailscaleSettingsCard(
             }
         }
         ListItem(
-            headlineContent = { Text("Terminal appearance", style = MaterialTheme.typography.bodyLarge) },
+            headlineContent = { Text(stringResource(R.string.kone_terminal), style = MaterialTheme.typography.bodyLarge) },
             leadingContent = { Icon(Icons.Default.Terminal, null, tint = MaterialTheme.colorScheme.primary) },
             trailingContent = { KnineChevron() },
             modifier = Modifier.clickable(onClick = onTerminalConfig),
@@ -244,7 +245,7 @@ private fun HomeFieldDialog(
                         IconButton(onClick = { visible = !visible }) {
                             Icon(
                                 if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (visible) "Hide content" else "Show content",
+                                contentDescription = if (visible) stringResource(R.string.kone_hide) else stringResource(R.string.kone_show),
                             )
                         }
                     },

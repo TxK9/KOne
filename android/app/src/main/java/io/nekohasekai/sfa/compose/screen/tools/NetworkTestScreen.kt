@@ -1,5 +1,7 @@
 package io.nekohasekai.sfa.compose.screen.tools
 
+import androidx.compose.ui.res.stringResource
+import io.nekohasekai.sfa.R
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,10 +42,10 @@ import io.nekohasekai.sfa.udp.RunningUdpProfile
 import io.nekohasekai.sfa.udp.UdpCheckController
 import io.nekohasekai.sfa.udp.UdpProbe
 
-internal enum class NetworkTestTab(val label: String) {
-    Speed("Speed"),
-    Udp("UDP"),
-    Check("Setup"),
+internal enum class NetworkTestTab(@androidx.annotation.StringRes val label: Int) {
+    Speed(R.string.usbip_speed),
+    Udp(R.string.kone_udp),
+    Check(R.string.kone_setup),
 }
 
 /** Both tools share a page and only its visible, resumed tool may run. */
@@ -133,10 +135,10 @@ internal fun NetworkTestScreen(
 @Composable
 internal fun NetworkTestTopBar(onBack: () -> Unit) {
     TopAppBar(
-        title = { Text("Network tests") },
+        title = { Text(stringResource(R.string.kone_tools_network_tests)) },
         navigationIcon = {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.content_description_back))
             }
         },
     )
@@ -153,7 +155,7 @@ internal fun NetworkTestPage(
         // The tests as one small ink control, its knob under the open one; no rule across the page.
         Box(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp), contentAlignment = Alignment.Center) {
             KnineSegmented(
-                options = NetworkTestTab.entries.map { it.label },
+                options = NetworkTestTab.entries.map { stringResource(it.label) },
                 selected = selectedTab.ordinal,
                 onSelect = { onTabSelected(NetworkTestTab.entries[it]) },
             )

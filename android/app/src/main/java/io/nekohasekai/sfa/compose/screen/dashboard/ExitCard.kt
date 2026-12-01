@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -109,7 +110,7 @@ internal fun FlapText(text: String, style: TextStyle, modifier: Modifier = Modif
     // Cells that join after the first showing start blank and flip in; the first showing settles at once.
     val shown = remember { booleanArrayOf(false) }
     SideEffect { shown[0] = true }
-    Row(modifier.semantics(mergeDescendants = true) { contentDescription = text }) {
+    Row(modifier.clearAndSetSemantics { contentDescription = text }) {
         cells.forEachIndexed { index, char ->
             FlapCell(char, index, startBlank = shown[0], cell, fontWeight, if (index < cells.lastIndex) Modifier.padding(end = gap) else Modifier)
         }
