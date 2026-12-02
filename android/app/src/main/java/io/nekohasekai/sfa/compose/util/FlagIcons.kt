@@ -31,8 +31,12 @@ object FlagIcons {
         iconId?.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX)?.takeIf { Countries.byCode(it) != null }
 
     /** The flag a node shows: the one chosen for it, else, with no icon chosen, the one its name names. */
-    fun codeFor(iconId: String?, name: String): String? =
-        codeOf(iconId) ?: if (iconId.isNullOrBlank()) Countries.all.filter { it.matches(name) }.singleOrNull()?.code else null
+    fun codeFor(iconId: String?, name: String): String? {
+        if (!iconId.isNullOrBlank()) return codeOf(iconId)
+        // A single qualified region label should match HK. Keep independent route names ambiguous.
+        val label = name.replace("中国香港", "香港").replace("中國香港", "香港")
+        return Countries.all.filter { it.matches(label) }.singleOrNull()?.code
+    }
 
     fun labelOf(iconId: String?): String? = Countries.byCode(codeOf(iconId))?.let { "${it.flag} ${it.label}" }
 }

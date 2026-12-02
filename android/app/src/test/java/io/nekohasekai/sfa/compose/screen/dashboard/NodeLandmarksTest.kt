@@ -1,11 +1,19 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.database.Profile
 import org.junit.Assert.*
 import org.junit.Test
 
 class NodeLandmarksTest {
     private fun route(id: Int, label: String) = Profile(id = id.toLong(), name = label)
+
+    @Test fun qualifiedHongKongLabelsStayInTheHongKongDirectory() {
+        assertEquals("HK", FlagIcons.codeFor(null, "中国香港 九龙 02"))
+        assertEquals("HK", FlagIcons.codeFor(null, "中國香港 九龍 01"))
+        assertEquals(null, FlagIcons.codeFor(null, "美国 → 中国香港"))
+        assertEquals("JP", FlagIcons.codeFor("flag:JP", "中国香港 九龙 02"))
+    }
 
     @Test fun citiesAndNumberedSiblingsKeepTheirSubjectsAcrossReordering() {
         val routes = listOf(route(1, "東京 ０２"), route(2, "JP Tokyo 01"), route(3, "大阪 01"),
