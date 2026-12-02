@@ -7,7 +7,8 @@ import android.graphics.Rect
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -25,6 +26,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -96,8 +101,9 @@ internal fun CityNodeDirectory(
     val rail = rememberLazyListState(initialFirstVisibleItemIndex = (index - 2).coerceAtLeast(0))
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 320.dp
+        val showArt = maxHeight >= 210.dp
         Column {
-            CountryMasthead(place, compact, editing, onSearch, onEditMode = { editing = !editing })
+            CountryMasthead(place, compact, showArt, editing, onSearch, onEditMode = { editing = !editing })
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (places.size > 1) {
                     val chinese = LocalConfiguration.current.locales[0].language == "zh"
@@ -167,70 +173,98 @@ private fun DirectoryFastest(nodes: List<Profile>, editing: Boolean, onSelect: (
 }
 
 private val panoramas by lazy {
-    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+    object : LruCache<String, Bitmap>(8 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
     }
 }
 
 /** Decode only the skyline strip. The full portrait painting is several times taller than this header. */
 @Suppress("DEPRECATION")
-private fun loadPanorama(context: android.content.Context, code: String, night: Boolean): Bitmap? {
-    val cacheKey = "$code/$night"
-    panoramas.get(cacheKey)?.let { return it }
-    val scene = CityWallpapers.sceneFor(context, code) ?: return null
-    val time = if (night) "night" else "day"
+private fun loadPanorama(context: android.content.Context, path: String, wide: Boolean): Bitmap? {
+    panoramas.get(path)?.let { return it }
     return runCatching {
-        context.assets.open("wallpaper/images/$scene-$time.webp").use { stream ->
-            val decoder = BitmapRegionDecoder.newInstance(stream, false) ?: return@use null
-            try {
-                val width = decoder.width
-                val height = (width / 2.45f).toInt().coerceIn(1, decoder.height)
-                val top = (decoder.height * 0.42f - height / 2f).toInt().coerceIn(0, decoder.height - height)
-                decoder.decodeRegion(Rect(0, top, width, top + height), BitmapFactory.Options().apply {
-                    inSampleSize = if (width >= 1200) 2 else 1
-                })?.also { panoramas.put(cacheKey, it) }
-            } finally {
-                decoder.recycle()
+        context.assets.open(path).use { stream ->
+            if (wide) BitmapFactory.decodeStream(stream) else {
+                val decoder = BitmapRegionDecoder.newInstance(stream, false) ?: return@use null
+                try {
+                    val width = decoder.width
+                    val height = (width / 2.35f).toInt().coerceIn(1, decoder.height)
+                    val top = (decoder.height * 0.34f - height / 2f).toInt().coerceIn(0, decoder.height - height)
+                    decoder.decodeRegion(Rect(0, top, width, top + height), BitmapFactory.Options().apply {
+                        inSampleSize = if (width >= 1200) 2 else 1
+                    })
+                } finally {
+                    decoder.recycle()
+                }
             }
-        }
+        }?.also { panoramas.put(path, it) }
     }.getOrNull()
 }
 
 @Composable
-private fun CountryMasthead(place: NodePlace, compact: Boolean, editing: Boolean, onSearch: () -> Unit, onEditMode: () -> Unit) {
+private fun CountryMasthead(place: NodePlace, compact: Boolean, showArt: Boolean, editing: Boolean,
+                            onSearch: () -> Unit, onEditMode: () -> Unit) {
+    val ink = LocalContentColor.current
     val context = LocalContext.current.applicationContext
-    val night = LocalContentColor.current.luminance() > 0.5f
-    val code = place.code
-    val picture = key(code, night) {
-        val loaded by produceState<Bitmap?>(panoramas.get("$code/$night"), code, night) {
-            if (code != null && value == null) value = withContext(Dispatchers.IO) { loadPanorama(context, code, night) }
+    val night = ink.luminance() > 0.5f
+    val wide = place.code == "US" || place.code == "JP"
+    if (showArt) {
+        val path = remember(place.code, night, context) {
+            if (wide) "wallpaper/directory/${place.code!!.lowercase(java.util.Locale.ROOT)}.webp"
+            else CityWallpapers.sceneFor(context, place.code)?.let { scene ->
+                "wallpaper/images/$scene-${if (night) "night" else "day"}.webp"
+            }
         }
-        loaded
+        if (path != null) key(path) {
+            var unavailable by remember { mutableStateOf(false) }
+            val picture by produceState<Bitmap?>(panoramas.get(path), path) {
+                if (value == null) {
+                    value = withContext(Dispatchers.IO) { loadPanorama(context, path, wide) }
+                    unavailable = value == null
+                }
+            }
+            if (!unavailable) CityPanorama(picture, place.name, compact)
+        }
     }
-    val photographed = picture != null
-    val ink = if (photographed) Color.White else LocalContentColor.current
-    val height = if (compact || code == null) 84.dp else 128.dp
-    Box(Modifier.fillMaxWidth().heightIn(min = height)) {
-        if (picture != null) {
-            Image(picture.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            // Darken the type's edge of the photograph. Keep the middle in the city's original colours.
-            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
-                Color.Black.copy(alpha = 0.07f), Color.Black.copy(alpha = 0.24f), Color.Black.copy(alpha = 0.82f)))))
+    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(place.name, fontFamily = KoneSerif, fontSize = if (compact) 23.sp else 29.sp,
+                lineHeight = if (compact) 28.sp else 34.sp, color = ink, modifier = Modifier.semantics { heading() })
+            Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
+                style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.74f))
         }
-        Row(Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 7.dp),
-            verticalAlignment = Alignment.Bottom) {
-            Column(Modifier.weight(1f).padding(bottom = 3.dp)) {
-                Text(place.name, fontFamily = KoneSerif, fontSize = if (compact) 29.sp else 38.sp,
-                    lineHeight = if (compact) 34.sp else 46.sp, color = ink, modifier = Modifier.semantics { heading() })
-                Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
-                    style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.88f))
-            }
-            IconButton(onClick = onSearch) {
-                Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open), Modifier.size(20.dp), tint = ink)
-            }
-            IconButton(onClick = onEditMode) {
-                Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
-                    stringResource(if (editing) R.string.kone_atlas_done else R.string.kone_atlas_edit), Modifier.size(18.dp), tint = ink)
+        IconButton(onClick = onSearch) {
+            Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open), Modifier.size(20.dp))
+        }
+        IconButton(onClick = onEditMode) {
+            Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
+                stringResource(if (editing) R.string.kone_atlas_done else R.string.kone_atlas_edit), Modifier.size(18.dp))
+        }
+    }
+}
+
+@Composable
+private fun CityPanorama(picture: Bitmap?, country: String, compact: Boolean) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val viewport = maxWidth
+        val height = if (compact) 72.dp else (viewport * 0.46f).coerceIn(118.dp, 224.dp)
+        Box(Modifier.fillMaxWidth().height(height)) {
+            if (picture == null) return@Box
+            val overscan = if (compact || viewport >= 600.dp) 1.10f else 1.32f
+            val imageWidth = maxOf(viewport * overscan, height * (picture.width.toFloat() / picture.height))
+            val halfTravel = with(LocalDensity.current) { ((imageWidth - viewport) / 2).roundToPx() }
+            val scroll = key(halfTravel) { rememberScrollState(halfTravel) }
+            // Feather only the sky and near edge into the page. Buildings and horizon retain their colours.
+            Box(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithCache {
+                    val edge = (7.dp.toPx() / size.height.coerceAtLeast(1f)).coerceAtMost(0.12f)
+                    val mask = Brush.verticalGradient(0f to Color.Transparent, edge to Color.Black,
+                        (1f - edge) to Color.Black, 1f to Color.Transparent)
+                    onDrawWithContent { drawContent(); drawRect(mask, blendMode = BlendMode.DstIn) }
+                }.horizontalScroll(scroll)) {
+                Image(picture.asImageBitmap(), stringResource(R.string.kone_city_panorama_description, country),
+                    modifier = Modifier.width(imageWidth).fillMaxHeight(), contentScale = ContentScale.Crop)
             }
         }
     }
