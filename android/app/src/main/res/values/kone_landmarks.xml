@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_landmark_empire_state">Empire State Building</string>
+    <string name="kone_landmark_brooklyn_bridge">Brooklyn Bridge</string>
+    <string name="kone_landmark_griffith">Griffith Observatory</string>
+    <string name="kone_landmark_disney_hall">Walt Disney Concert Hall</string>
+    <string name="kone_landmark_space_needle">Space Needle</string>
+    <string name="kone_landmark_seattle_library">Seattle Central Library</string>
+    <string name="kone_landmark_tokyo_tower">Tokyo Tower</string>
+    <string name="kone_landmark_tokyo_station">Tokyo Station</string>
+    <string name="kone_landmark_osaka_castle">Osaka Castle</string>
+    <string name="kone_landmark_umeda_sky">Umeda Sky Building</string>
+    <string name="kone_landmark_kyoto_tower">Kyoto Tower</string>
+    <string name="kone_landmark_toji_pagoda">Five-story Pagoda of Tō-ji</string>
+    <string name="kone_landmark_marina_bay">Marina Bay Sands</string>
+    <string name="kone_landmark_supertree">Supertree Grove</string>
+    <string name="kone_landmark_big_ben">Big Ben</string>
+    <string name="kone_landmark_tower_bridge">Tower Bridge</string>
+    <string name="kone_landmark_bank_of_china">Bank of China Tower</string>
+    <string name="kone_landmark_clock_tower_hk">Tsim Sha Tsui Clock Tower</string>
+    <string name="kone_landmark_brandenburg">Brandenburg Gate</string>
+    <string name="kone_landmark_berlin_tv">Berlin TV Tower</string>
+    <string name="kone_landmark_n_seoul">N Seoul Tower</string>
+    <string name="kone_landmark_gyeongbokgung">Gyeongbokgung Palace</string>
+</resources>

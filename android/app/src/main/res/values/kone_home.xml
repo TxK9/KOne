@@ -34,4 +34,6 @@
     <string name="kone_atlas_route">Route %1$s</string>
     <string name="kone_default_local_nodes">Local nodes</string>
     <string name="kone_city_panorama_description">City panorama · %1$s</string>
+    <string name="kone_show_panorama">Panorama</string>
+    <string name="kone_show_landmark">Landmark</string>
 </resources>

@@ -6,6 +6,8 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawWithCache
@@ -45,6 +48,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -95,6 +100,11 @@ internal fun CityNodeDirectory(
     onFocus: (String?) -> Unit, onSearch: () -> Unit, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
+    var panoramaMode by rememberSaveable { mutableStateOf(false) }
+    fun choose(id: Long) {
+        panoramaMode = false
+        onSelect(id)
+    }
     BackHandler(enabled = editing) { editing = false }
     val haptics = rememberHaptics()
     val index = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
@@ -103,7 +113,8 @@ internal fun CityNodeDirectory(
         val compact = maxHeight < 320.dp
         val showArt = maxHeight >= 210.dp
         Column {
-            CountryMasthead(place, compact, showArt, editing, onSearch, onEditMode = { editing = !editing })
+            CountryMasthead(place, selectedId, compact, showArt, editing, panoramaMode,
+                toggleArt = { panoramaMode = !panoramaMode }, onSearch = onSearch, onEditMode = { editing = !editing })
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (places.size > 1) {
                     val chinese = LocalConfiguration.current.locales[0].language == "zh"
@@ -134,12 +145,12 @@ internal fun CityNodeDirectory(
                     LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list,
                         contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
                         item {
-                            DirectoryFastest(place.nodes, editing, onSelect)
+                            DirectoryFastest(place.nodes, editing, ::choose)
                         }
                         items(cities, key = { it.routes.first().profile.id }) { city ->
                             CityEntry(city, selectedId, editing) { id ->
                                 haptics.confirm()
-                                if (editing) onEdit(id) else onSelect(id)
+                                if (editing) onEdit(id) else choose(id)
                             }
                         }
                     }
@@ -201,21 +212,47 @@ private fun loadPanorama(context: android.content.Context, path: String, wide: B
     }.getOrNull()
 }
 
+private class LastLandmark {
+    var profileId: Long? = null
+    var artId: String? = null
+}
+
 @Composable
-private fun CountryMasthead(place: NodePlace, compact: Boolean, showArt: Boolean, editing: Boolean,
-                            onSearch: () -> Unit, onEditMode: () -> Unit) {
+private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean, showArt: Boolean, editing: Boolean,
+                            panoramaMode: Boolean, toggleArt: () -> Unit, onSearch: () -> Unit, onEditMode: () -> Unit) {
     val ink = LocalContentColor.current
     val context = LocalContext.current.applicationContext
     val night = ink.luminance() > 0.5f
     val wide = place.code == "US" || place.code == "JP"
-    if (showArt) {
-        val path = remember(place.code, night, context) {
-            if (wide) "wallpaper/directory/${place.code!!.lowercase(java.util.Locale.ROOT)}.webp"
-            else CityWallpapers.sceneFor(context, place.code)?.let { scene ->
-                "wallpaper/images/$scene-${if (night) "night" else "day"}.webp"
-            }
+    val path = remember(place.code, night, context) {
+        if (wide) "wallpaper/directory/${place.code!!.lowercase(java.util.Locale.ROOT)}.webp"
+        else CityWallpapers.sceneFor(context, place.code)?.let { scene ->
+            "wallpaper/images/$scene-${if (night) "night" else "day"}.webp"
         }
-        if (path != null) key(path) {
+    }
+    val index = place.landmarks
+    val selectedHere = selectedId.takeIf { index?.get(it) != null }
+    val last = remember(place.code) { LastLandmark() }
+    val baseArt = index?.preview(selectedHere)
+    val landmark = remember(place.code, selectedHere, baseArt?.id) {
+        val avoid = last.artId.takeIf { selectedHere != null && last.profileId != null && selectedHere != last.profileId }
+        index?.preview(selectedHere, avoidId = avoid)
+    }
+    SideEffect {
+        last.profileId = selectedHere
+        last.artId = landmark?.id
+    }
+    val showLandmark = landmark != null && (!panoramaMode || path == null)
+    if (showArt && showLandmark && landmark != null) {
+        val motion = rememberMotionOn()
+        Crossfade(targetState = place.code to landmark.id, animationSpec = tween(if (motion) 170 else 0),
+            modifier = Modifier.fillMaxWidth().height(if (compact) 68.dp else 136.dp).testTag("directory-landmark"),
+            label = "landmark") { (country, id) ->
+            if (country == "US" || country == "JP") LandmarkArchitecture(id, Modifier.fillMaxSize())
+            else ExtraLandmarkArchitecture(id, Modifier.fillMaxSize())
+        }
+    } else if (showArt && path != null) {
+        key(path) {
             var unavailable by remember { mutableStateOf(false) }
             val picture by produceState<Bitmap?>(panoramas.get(path), path) {
                 if (value == null) {
@@ -226,13 +263,24 @@ private fun CountryMasthead(place: NodePlace, compact: Boolean, showArt: Boolean
             if (!unavailable) CityPanorama(picture, place.name, compact)
         }
     }
-    Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 3.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(place.name, fontFamily = KoneSerif, fontSize = if (compact) 23.sp else 29.sp,
-                lineHeight = if (compact) 28.sp else 34.sp, color = ink, modifier = Modifier.semantics { heading() })
-            Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
-                style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.74f))
+
+    val count = pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size)
+    val title = if (showLandmark && landmark != null) stringResource(landmark.nameRes) else place.name
+    val subtitle = if (showLandmark) "${place.name} · $count" else count
+    @Composable fun Title(modifier: Modifier = Modifier) {
+        Text(title, modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
+            fontFamily = KoneSerif, fontSize = if (compact) 21.sp else 26.sp,
+            lineHeight = if (compact) 27.sp else 32.sp, color = ink)
+    }
+    @Composable fun Subtitle(modifier: Modifier = Modifier) {
+        Text(subtitle, modifier, style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.74f))
+    }
+    @Composable fun Actions() {
+        if (showArt && landmark != null && path != null) {
+            TextButton(onClick = toggleArt, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                Text(stringResource(if (showLandmark) R.string.kone_show_panorama else R.string.kone_show_landmark),
+                    style = MaterialTheme.typography.labelMedium, color = ink)
+            }
         }
         IconButton(onClick = onSearch) {
             Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open), Modifier.size(20.dp))
@@ -240,6 +288,22 @@ private fun CountryMasthead(place: NodePlace, compact: Boolean, showArt: Boolean
         IconButton(onClick = onEditMode) {
             Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
                 stringResource(if (editing) R.string.kone_atlas_done else R.string.kone_atlas_edit), Modifier.size(18.dp))
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 16.dp, end = 5.dp, top = 4.dp, bottom = 4.dp)) {
+        if (!compact && (showLandmark || (maxWidth < 360.dp && LocalDensity.current.fontScale >= 1.24f))) {
+            Column {
+                Title(Modifier.fillMaxWidth())
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Subtitle(Modifier.weight(1f))
+                    Actions()
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Title(); Subtitle() }
+                Actions()
+            }
         }
     }
 }

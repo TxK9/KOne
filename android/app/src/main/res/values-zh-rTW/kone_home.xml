@@ -31,4 +31,6 @@
     <string name="kone_atlas_route">線路 %1$s</string>
     <string name="kone_default_local_nodes">本機節點</string>
     <string name="kone_city_panorama_description">%1$s城市全景</string>
+    <string name="kone_show_panorama">全景</string>
+    <string name="kone_show_landmark">地標</string>
 </resources>

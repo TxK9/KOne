@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_landmark_empire_state">帝國大廈</string>
+    <string name="kone_landmark_brooklyn_bridge">布魯克林大橋</string>
+    <string name="kone_landmark_griffith">格里菲斯天文臺</string>
+    <string name="kone_landmark_disney_hall">華特·迪士尼音樂廳</string>
+    <string name="kone_landmark_space_needle">太空針塔</string>
+    <string name="kone_landmark_seattle_library">西雅圖中央圖書館</string>
+    <string name="kone_landmark_tokyo_tower">東京鐵塔</string>
+    <string name="kone_landmark_tokyo_station">東京車站</string>
+    <string name="kone_landmark_osaka_castle">大阪城</string>
+    <string name="kone_landmark_umeda_sky">梅田藍天大廈</string>
+    <string name="kone_landmark_kyoto_tower">京都塔</string>
+    <string name="kone_landmark_toji_pagoda">東寺五重塔</string>
+    <string name="kone_landmark_marina_bay">濱海灣金沙</string>
+    <string name="kone_landmark_supertree">擎天樹叢</string>
+    <string name="kone_landmark_big_ben">大笨鐘</string>
+    <string name="kone_landmark_tower_bridge">倫敦塔橋</string>
+    <string name="kone_landmark_bank_of_china">中銀大廈</string>
+    <string name="kone_landmark_clock_tower_hk">尖沙咀鐘樓</string>
+    <string name="kone_landmark_brandenburg">布蘭登堡門</string>
+    <string name="kone_landmark_berlin_tv">柏林電視塔</string>
+    <string name="kone_landmark_n_seoul">首爾塔</string>
+    <string name="kone_landmark_gyeongbokgung">景福宮</string>
+</resources>

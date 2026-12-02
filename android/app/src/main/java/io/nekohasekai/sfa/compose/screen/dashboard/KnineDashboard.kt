@@ -339,10 +339,8 @@ internal fun KnineDashboard(
         profiles.firstOrNull { it.id == profileId }?.let(actions.edit)
     }
 
-    fun pick(profileId: Long) {
+    fun selectProfile(profileId: Long) {
         val profile = profiles.firstOrNull { it.id == profileId } ?: return
-        quickOpen = false
-        closeShelf()
         actions.select(profileId)
         val walls = io.nekohasekai.sfa.compose.theme.CityWallpapers
         val code = FlagIcons.codeFor(profile.icon, profile.name) ?: return
@@ -350,6 +348,12 @@ internal fun KnineDashboard(
             walls.choices(context).firstOrNull { it.id == walls.selected }?.code != code) {
             walls.sceneFor(context, code)?.let { walls.show(it) }
         }
+    }
+
+    fun pick(profileId: Long) {
+        quickOpen = false
+        closeShelf()
+        selectProfile(profileId)
     }
 
     val overlay = modeAnchor != null || dialAnchor != null || (uiState.showAddProfileSheet && imports != null)
@@ -436,7 +440,7 @@ internal fun KnineDashboard(
                         PlaceDeck(
                             profiles = profiles,
                             selectedId = selectedId,
-                            onSelect = ::pick,
+                            onSelect = ::selectProfile,
                             onEdit = ::edit,
                             onFocus = {},
                             fullPage = true,

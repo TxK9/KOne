@@ -118,7 +118,7 @@ private val ROW_HEIGHT = 56.dp
 /** The number column at the left of every row, where the node in use wears its dot. */
 private val NUMBER_COLUMN = 36.dp
 
-internal data class NodePlace(val code: String?, val name: String, val nodes: List<Profile>, val best: NodeReading?)
+internal data class NodePlace(val code: String?, val name: String, val nodes: List<Profile>, val best: NodeReading?, val landmarks: NodeLandmarkIndex? = null)
 
 /** A latency to sort by: answering nodes by their time, failed and untested ones last. */
 private fun rank(reading: NodeReading?): Int = reading?.takeIf { !it.failed }?.ms ?: Int.MAX_VALUE
@@ -196,7 +196,11 @@ internal fun PlaceDeck(
     // Pin the row order for this visit so a probe finishing under the finger cannot change the choice.
     val places = if (fullPage) {
         val loaded by produceState(emptyList<NodePlace>(), profiles, chinese, elsewhere) {
-            value = withContext(Dispatchers.Default) { nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] } }
+            value = withContext(Dispatchers.Default) {
+                nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] }.map { place ->
+                    place.copy(landmarks = nodeLandmarks(place.code, place.nodes))
+                }
+            }
         }
         loaded
     } else {
@@ -241,7 +245,13 @@ internal fun PlaceDeck(
             } else {
                 BText(pluralStringResource(R.plurals.kone_places_nodes, found.size, found.size),
                     style = indexCaps, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect, onEdit = onEdit, query = words, fullPage = fullPage)
+                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = { id ->
+                    if (fullPage) {
+                        focus = places.firstOrNull { group -> group.nodes.any { it.id == id } }?.code
+                        closeSearch()
+                    }
+                    onSelect(id)
+                }, onEdit = onEdit, query = words, fullPage = fullPage)
             }
 
         } else if (fullPage) {
