@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import io.nekohasekai.sfa.compose.theme.KoneSerif
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.sfa.compose.screen.dashboard.pressable
 import io.nekohasekai.sfa.compose.theme.BackdropCard as Card
@@ -102,6 +103,52 @@ internal fun KnineNavRow(
         // A stable trailing slot keeps badges and navigation arrows on the same edge.
         Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
             if (badge != null) Badge(containerColor = badge) else KnineChevron()
+        }
+    }
+}
+
+/** A settings entry sharing the city's display face and the dashboard's press feedback. */
+@Composable
+internal fun KnineContentsRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    badge: Color? = null,
+    badgeDescription: String? = null,
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val haptics = io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .pressable(onClick = { haptics.tick(); onClick() }, pressedScale = 0.99f, pressedAlpha = 0.90f)
+            .then(if (badge != null && badgeDescription != null) Modifier.semantics { stateDescription = badgeDescription } else Modifier)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = KoneSerif,
+                    fontSize = 26.sp,
+                    lineHeight = 32.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFeatureSettings = "lnum",
+                ),
+                color = ink,
+            )
+            supporting?.let { detail ->
+                Text(detail, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "lnum, tnum"),
+                    color = ink.copy(alpha = 0.74f))
+            }
+        }
+        if (badge != null) Badge(containerColor = badge)
+        Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+            KnineChevron()
         }
     }
 }

@@ -160,11 +160,12 @@ internal fun Modifier.pressable(
     role: Role? = Role.Button,
     onClickLabel: String? = null,
     pressedScale: Float = 0.97f,
+    pressedAlpha: Float = 0.8f,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.6f, stiffness = 650f), label = "pressScale")
-    val dim by animateFloatAsState(if (pressed) 0.8f else 1f, tween(if (pressed) 70 else 260), label = "pressDim")
+    val dim by animateFloatAsState(if (pressed) pressedAlpha else 1f, tween(if (pressed) 70 else 260), label = "pressDim")
     return this
         .graphicsLayer {
             scaleX = scale

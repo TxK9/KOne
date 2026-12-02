@@ -33,9 +33,9 @@ internal val KoneTitleStyle = TextStyle(
  * short gilt rule under it that draws out as the page is set down, as a letterhead is ruled.
  */
 @Composable
-internal fun KonePageTitle(text: String) {
+internal fun KonePageTitle(text: String, animateRule: Boolean = true) {
     val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
-    val ruled = io.nekohasekai.sfa.compose.screen.dashboard.entrance(200, 780)
+    val ruled = if (animateRule) io.nekohasekai.sfa.compose.screen.dashboard.entrance(200, 780) else null
     // Indented to the rows' own margin (group inset plus row inset), so the page reads from one left line.
     Column(Modifier.padding(start = 8.dp)) {
         BackdropText(text, style = KoneTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -45,7 +45,7 @@ internal fun KonePageTitle(text: String) {
                 .width(30.dp)
                 .height(0.8.dp)
                 .graphicsLayer {
-                    scaleX = ruled.value
+                    scaleX = ruled?.value ?: 1f
                     transformOrigin = TransformOrigin(0f, 0.5f)
                 }
                 .background(gilt.copy(alpha = 0.85f)),
