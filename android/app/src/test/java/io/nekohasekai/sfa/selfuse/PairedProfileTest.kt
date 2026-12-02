@@ -75,4 +75,43 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    private fun nodeOf(config: JSONObject): JSONObject {
+        val outbounds = config.getJSONArray("outbounds")
+        return (0 until outbounds.length()).map { outbounds.getJSONObject(it) }.first { it.optString("tag") == "node" }
+    }
+
+    @Test
+    fun stripsBracketsFromIpv6Server() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link.replace("node.invalid", "[2001:db8::1]")))
+        assertEquals("2001:db8::1", nodeOf(config).getString("server"))
+    }
+
+    @Test
+    fun blankFingerprintFallsBackToChrome() {
+        val config = JSONObject(PairedProfile.fromVlessLink("$link&fp="))
+        val utls = nodeOf(config).getJSONObject("tls").getJSONObject("utls")
+        assertEquals("chrome", utls.getString("fingerprint"))
+    }
+
+    @Test
+    fun carriesAlpnIntoTls() {
+        val config = JSONObject(PairedProfile.fromVlessLink("$link&alpn=h2%2Chttp%2F1.1"))
+        val alpn = nodeOf(config).getJSONObject("tls").getJSONArray("alpn")
+        assertEquals(listOf("h2", "http/1.1"), (0 until alpn.length()).map { alpn.getString(it) })
+        val plain = JSONObject(PairedProfile.fromVlessLink(link))
+        assertEquals(false, nodeOf(plain).getJSONObject("tls").has("alpn"))
+    }
+
+    @Test
+    fun rejectsNonObjectRuleWithReadableMessage() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val original = config.getJSONObject("route").getJSONArray("rules")
+        val reordered = JSONArray().put("not-a-rule")
+        for (index in 0 until original.length()) reordered.put(original.getJSONObject(index))
+        config.getJSONObject("route").put("rules", reordered)
+        val error = runCatching { PairedProfile.requirePaired(config.toString()) }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+        assertEquals("Invalid configuration format", error?.message)
+    }
 }
