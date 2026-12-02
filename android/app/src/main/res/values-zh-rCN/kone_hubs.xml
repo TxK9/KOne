@@ -70,8 +70,8 @@
     <string name="kone_import_clipboard">从剪贴板导入</string>
     <string name="kone_import_clipboard_hint">读取已复制的节点链接</string>
     <string name="kone_import_failed">导入失败，请检查链接后重试</string>
-    <string name="kone_import_selected">已导入并选择 %1$s</string>
-    <string name="kone_import_existing">%1$s 已存在，已选中</string>
+    <string name="kone_import_selected">已导入 %1$s</string>
+    <string name="kone_import_existing">%1$s 已在节点列表中</string>
     <plurals name="kone_import_added">
         <item quantity="other">已导入 %d 个节点</item>
     </plurals>

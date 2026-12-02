@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import com.google.android.gms.tasks.Tasks
+import java.util.concurrent.ExecutionException
+import io.nekohasekai.sfa.compose.screen.qrscan.YPlaneReader
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -17,7 +20,7 @@ class MLKitQRCodeAnalyzer(
     private val onSuccess: ((String) -> Unit),
     private val onFailure: ((Exception) -> Unit),
     private val onCropArea: ((QRCodeCropArea?) -> Unit)? = null,
-) : ImageAnalysis.Analyzer {
+) : ImageAnalysis.Analyzer, AutoCloseable {
     private val barcodeScanner =
         BarcodeScanning.getClient(
             BarcodeScannerOptions.Builder()
@@ -25,113 +28,81 @@ class MLKitQRCodeAnalyzer(
                 .build(),
         )
 
-    @Volatile
-    private var failureOccurred = false
-    private var failureTimestamp = 0L
-
+    @Volatile private var closed = false
+    private var inFlight = 0
     private var yDataBuffer: ByteArray? = null
     private var pixelBuffer: IntArray? = null
 
+    override fun close() {
+        val closeNow = synchronized(this) {
+            if (closed) return
+            closed = true
+            inFlight == 0
+        }
+        if (closeNow) barcodeScanner.close()
+    }
+
     @ExperimentalGetImage
     override fun analyze(image: ImageProxy) {
-        if (image.image == null) {
-            image.close()
-            return
-        }
-
-        val nowMills = System.currentTimeMillis()
-        if (failureOccurred && nowMills - failureTimestamp < 5000L) {
-            failureTimestamp = nowMills
-            onCropArea?.invoke(null)
-            image.close()
-            return
-        }
-
-        failureOccurred = false
-        barcodeScanner.process(image.toInputImage())
-            .addOnSuccessListener { codes ->
-                val rawValue = codes.firstOrNull()?.rawValue
-                if (rawValue != null) {
-                    onCropArea?.invoke(null)
-                    onSuccess(rawValue)
-                    image.close()
-                } else {
-                    val yData = image.toYData().copyOf()
-                    val rotation = image.imageInfo.rotationDegrees
-                    val cropArea = QRCodeSmartCrop.findCropArea(yData, image.width, image.height, rotation)
-                    onCropArea?.invoke(cropArea)
-                    if (cropArea == null) {
-                        tryInvertedScan(yData, image.width, image.height, rotation) { image.close() }
-                    } else {
-                        val cropWidth = cropArea.right - cropArea.left
-                        val cropHeight = cropArea.bottom - cropArea.top
-                        val bitmap = toLumaBitmap(
-                            yData,
-                            image.width,
-                            cropArea.left,
-                            cropArea.top,
-                            cropWidth,
-                            cropHeight,
-                            invert = false,
-                        )
-                        barcodeScanner.process(InputImage.fromBitmap(bitmap, rotation))
-                            .addOnSuccessListener { cropCodes ->
-                                val cropValue = cropCodes.firstOrNull()?.rawValue
-                                if (cropValue != null) {
-                                    onSuccess(cropValue)
-                                    image.close()
-                                } else {
-                                    tryInvertedScan(yData, image.width, image.height, rotation) { image.close() }
-                                }
-                            }
-                            .addOnFailureListener {
-                                tryInvertedScan(yData, image.width, image.height, rotation) { image.close() }
-                            }
-                            .addOnCompleteListener {
-                                bitmap.recycle()
-                            }
-                    }
-                }
-            }
-            .addOnFailureListener {
-                failureOccurred = true
-                failureTimestamp = System.currentTimeMillis()
-                onCropArea?.invoke(null)
-                onFailure(it)
+        synchronized(this) {
+            if (closed) {
                 image.close()
+                return
             }
-    }
-
-    private fun tryInvertedScan(yData: ByteArray, width: Int, height: Int, rotationDegrees: Int, onComplete: () -> Unit) {
-        val inverted = toLumaBitmap(yData, width, 0, 0, width, height, invert = true)
-        barcodeScanner.process(InputImage.fromBitmap(inverted, rotationDegrees))
-            .addOnSuccessListener { codes ->
-                codes.firstOrNull()?.rawValue?.let { onSuccess(it) }
+            inFlight++
+        }
+        // CameraX invokes this analyzer on its dedicated single-thread executor. Keep the
+        // frame and any fallback bitmap alive until ML Kit finishes reading them.
+        try {
+            val media = image.image ?: return
+            val rotation = image.imageInfo.rotationDegrees
+            val full = read(InputImage.fromMediaImage(media, rotation))
+            if (full != null) {
+                if (!closed) {
+                    onCropArea?.invoke(null)
+                    onSuccess(full)
+                }
+                return
             }
-            .addOnCompleteListener {
-                inverted.recycle()
-                onComplete()
+            if (closed) return
+            val plane = image.planes[0]
+            val yData = YPlaneReader.read(plane.buffer, image.width, image.height, plane.rowStride, plane.pixelStride, yDataBuffer)
+            yDataBuffer = yData
+            val area = QRCodeSmartCrop.findCropArea(yData, image.width, image.height, rotation)
+            onCropArea?.invoke(area)
+            if (closed) return
+            val cropped = area?.let {
+                readBitmap(toLumaBitmap(yData, image.width, it.left, it.top, it.right - it.left, it.bottom - it.top, false), rotation)
             }
-    }
-
-    private fun ImageProxy.toYData(): ByteArray {
-        val yPlane = planes[0]
-        val yBuffer = yPlane.buffer.duplicate()
-        val rowStride = yPlane.rowStride
-        val width = width
-        val height = height
-        val size = width * height
-
-        val yData = yDataBuffer?.takeIf { it.size >= size } ?: ByteArray(size).also { yDataBuffer = it }
-        if (rowStride == width) {
-            yBuffer.get(yData, 0, size)
-        } else {
-            for (row in 0 until height) {
-                yBuffer.position(row * rowStride)
-                yBuffer.get(yData, row * width, width)
+            if (closed) return
+            val value = cropped ?: readBitmap(toLumaBitmap(yData, image.width, 0, 0, image.width, image.height, true), rotation)
+            if (!closed && value != null) onSuccess(value)
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+        } catch (error: Exception) {
+            if (!closed) {
+                onCropArea?.invoke(null)
+                onFailure(error)
+            }
+        } finally {
+            try {
+                image.close()
+            } finally {
+                val closeNow = synchronized(this) { --inFlight == 0 && closed }
+                if (closeNow) barcodeScanner.close()
             }
         }
-        return yData
+    }
+
+    private fun read(image: InputImage): String? =
+        Tasks.await(barcodeScanner.process(image)).firstOrNull()?.rawValue
+
+    private fun readBitmap(bitmap: Bitmap, rotation: Int): String? = try {
+        read(InputImage.fromBitmap(bitmap, rotation))
+    } catch (_: ExecutionException) {
+        null
+    } finally {
+        bitmap.recycle()
     }
 
     private fun toLumaBitmap(yData: ByteArray, srcWidth: Int, left: Int, top: Int, width: Int, height: Int, invert: Boolean): Bitmap {
@@ -152,8 +123,4 @@ class MLKitQRCodeAnalyzer(
         bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
         return bitmap
     }
-
-    @ExperimentalGetImage
-    @Suppress("UnsafeCallOnNullableType")
-    private fun ImageProxy.toInputImage() = InputImage.fromMediaImage(image!!, imageInfo.rotationDegrees)
 }

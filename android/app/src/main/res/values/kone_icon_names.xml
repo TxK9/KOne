@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Stable Material icon ID followed by its display name. The source catalog supplies English. -->
+    <string-array name="kone_icon_names">
+    </string-array>
+</resources>

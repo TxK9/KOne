@@ -1,332 +1,252 @@
 package io.nekohasekai.sfa.compose.component.qr
 
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.runtime.key
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.nekohasekai.sfa.compose.screen.dashboard.pressable
-import io.nekohasekai.sfa.compose.theme.KoneSerif
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.sp
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import io.nekohasekai.sfa.compose.theme.BackdropText as Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.outlined.FlashlightOff
+import androidx.compose.material.icons.outlined.FlashlightOn
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.screen.dashboard.pressable
+import io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics
+import io.nekohasekai.sfa.compose.screen.dashboard.rememberMotionOn
 import io.nekohasekai.sfa.compose.screen.qrscan.QRScanResult
+import io.nekohasekai.sfa.compose.screen.qrscan.QRScanUiState
 import io.nekohasekai.sfa.compose.screen.qrscan.QRScanViewModel
+import io.nekohasekai.sfa.compose.theme.KoneSerif
 import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, viewModel: QRScanViewModel = viewModel(), startWithImage: Boolean = false,
-                @androidx.annotation.StringRes titleRes: Int = R.string.profile_add_scan_qr_code) {
+fun QRScanSheet(
+    onDismiss: () -> Unit,
+    onScanResult: (QRScanResult) -> Unit,
+    viewModel: QRScanViewModel = viewModel(),
+    startWithImage: Boolean = false,
+    @StringRes titleRes: Int = R.string.profile_add_scan_qr_code,
+    reviewNodeBatches: Boolean = false,
+    saveSingleNode: Boolean = false,
+) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val uiState by viewModel.uiState.collectAsState()
-
-    var hasPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
-    }
+    val activity = LocalActivity.current
+    val owner = LocalLifecycleOwner.current
+    val sheetId = rememberSaveable { UUID.randomUUID().toString() }
+    val state by viewModel.uiState.collectAsState()
+    val currentResult = state.result.takeIf { state.sheetId == sheetId }
+    val batch = (currentResult as? QRScanResult.NodeBatch)?.takeIf { reviewNodeBatches }
+    var permission by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var settingsRequired by rememberSaveable { mutableStateOf(false) }
-    val activity = androidx.activity.compose.LocalActivity.current
-    val title = stringResource(titleRes)
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { isGranted ->
-        hasPermission = isGranted
-        settingsRequired = !isGranted && activity != null &&
-            !androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        permission = granted
+        settingsRequired = !granted && activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
     }
-
-    val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) viewModel.scanImage(uri) else viewModel.cancelImagePicker()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) {
+            viewModel.cancelImagePicker()
+            if (startWithImage) onDismiss()
+        } else viewModel.scanImage(uri)
     }
-
-    val chooseImage = {
-        viewModel.pauseForImagePicker()
+    fun chooseImage() {
+        if (!viewModel.pauseForImagePicker()) return
         try {
-            imageLauncher.launch("image/*")
+            picker.launch("image/*")
         } catch (_: ActivityNotFoundException) {
             viewModel.imagePickerUnavailable()
         }
     }
-
-    DisposableEffect(viewModel) {
-        viewModel.beginScanSession()
-        onDispose { viewModel.endScanSession() }
+    DisposableEffect(viewModel, sheetId, activity) {
+        viewModel.beginScanSession(sheetId)
+        onDispose { viewModel.endScanSession(sheetId, retainResult = activity?.isChangingConfigurations == true) }
     }
-
-    DisposableEffect(lifecycleOwner, context) {
+    DisposableEffect(owner, context) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasPermission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-            }
+            if (event == Lifecycle.Event.ON_RESUME) permission = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
     }
-
-    var requestedSource by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(startWithImage) {
-        if (!requestedSource) {
-            requestedSource = true
+    var sourceRequested by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(sheetId) {
+        if (!sourceRequested) {
+            sourceRequested = true
             if (startWithImage) chooseImage()
-            else if (!hasPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+            else if (!permission) request.launch(Manifest.permission.CAMERA)
         }
     }
 
-    val motion = io.nekohasekai.sfa.compose.screen.dashboard.rememberMotionOn()
-    val haptics = io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics()
-    LaunchedEffect(uiState.result) {
-        uiState.result?.let { result ->
+    val motion = rememberMotionOn()
+    val haptics = rememberHaptics()
+    val deliver by rememberUpdatedState(onScanResult)
+    LaunchedEffect(sheetId, currentResult) {
+        val result = currentResult ?: return@LaunchedEffect
+        if (batch != null) return@LaunchedEffect
+        if (result is QRScanResult.NodeLink && saveSingleNode) {
+            viewModel.saveScannedNodes(sheetId)
+        } else {
             haptics.confirm()
-            if (motion) kotlinx.coroutines.delay(155)
-            viewModel.endScanSession()
+            if (motion && result !is QRScanResult.SavedNodes && !startWithImage) delay(120)
             viewModel.clearResult()
-            onScanResult(result)
+            deliver(result)
         }
     }
 
-    var showMenu by remember { mutableStateOf(false) }
-
-    var zoomOpen by remember { mutableStateOf(false) }
-    var cameraAttempt by remember { mutableStateOf(0) }
-    ScannerWindow(title, hasPermission, onDismiss) { colors ->
-        if (hasPermission) {
-            key(cameraAttempt) {
-                CameraPreview(Modifier.fillMaxSize(), viewModel, lifecycleOwner, uiState.result != null,
-                    showGuide = uiState.cameraReady && uiState.errorMessage == null)
+    if (batch != null) {
+        val title = stringResource(R.string.knine_import_nodes_title)
+        ScannerWindow(title, camera = false, onDismiss) { colors ->
+            NodeBatchReview(batch, state.savingNodes, state.errorMessage, colors, onDismiss) {
+                viewModel.saveScannedNodes(sheetId, it)
             }
         }
-        val shade = if (hasPermission) Color.Black.copy(alpha = 0.73f) else colors.paper
+        return
+    }
+
+    val live = permission && !startWithImage && state.sheetId == sheetId && !state.savingNodes
+    val title = stringResource(if (startWithImage) R.string.kone_scan_album_title else titleRes)
+    var cameraAttempt by remember { mutableIntStateOf(0) }
+    var zoomOpen by rememberSaveable { mutableStateOf(false) }
+    ScannerWindow(title, camera = live || (!startWithImage && permission), onDismiss) { colors ->
+        if (live) {
+            key(cameraAttempt) {
+                CameraPreview(viewModel, owner, recognized = currentResult != null,
+                    showGuide = state.cameraReady && state.errorMessage == null && !state.isDecodingImage)
+            }
+        }
+        val shade = if (live) Color.Black.copy(alpha = 0.76f) else colors.paper
         Column(Modifier.fillMaxSize()) {
             ScannerHeading(title, colors, onDismiss, shade) {
-                if (hasPermission) {
-                    Box {
-                        IconButton(onClick = { showMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_options),
-                            )
+                if (live) CameraActions(state, viewModel, owner) { zoomOpen = !zoomOpen }
+            }
+            if (live && zoomOpen && state.cameraReady && state.maxZoomRatio > 1f) {
+                ZoomControl(state, viewModel::setZoomRatio, Modifier.fillMaxWidth().background(shade))
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    state.savingNodes || state.isDecodingImage || (live && state.isLoading && state.errorMessage == null) -> {
+                        val status = stringResource(when {
+                            state.savingNodes -> R.string.kone_scan_saving
+                            state.isDecodingImage -> R.string.knine_qr_scanning_image
+                            else -> R.string.knine_qr_opening_camera
+                        })
+                        Column(Modifier.align(Alignment.Center).padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            CircularProgressIndicator(Modifier.size(22.dp), color = colors.ink, strokeWidth = 2.dp)
+                            Text(status, style = MaterialTheme.typography.bodyMedium, color = colors.ink)
                         }
-                        DropdownMenu(
-                            expanded = showMenu,
-                            onDismissRequest = { showMenu = false },
-                        ) {
-                            if (uiState.cameraReady && uiState.maxZoomRatio > 1f) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.kone_finder_zoom)) }, onClick = {
-                                    zoomOpen = !zoomOpen
-                                    showMenu = false
-                                })
+                    }
+                    startWithImage && state.errorMessage != null -> {
+                        Column(Modifier.align(Alignment.CenterStart).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(state.errorMessage.orEmpty(), color = colors.ink, style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            TextButton(onClick = ::chooseImage, contentPadding = PaddingValues(vertical = 8.dp)) {
+                                Text(stringResource(R.string.kone_scan_choose_image), color = colors.ink, textDecoration = TextDecoration.Underline)
                             }
-                            DropdownMenuItem(
-                                enabled = uiState.cameraReady && !uiState.isDecodingImage,
-                                text = {
-                                    Text(
-                                        (if (uiState.useFrontCamera) "✓ " else "   ") +
-                                            stringResource(R.string.profile_add_scan_use_front_camera),
-                                    )
-                                },
-                                onClick = {
-                                    viewModel.toggleFrontCamera(lifecycleOwner)
-                                    showMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                enabled = uiState.cameraReady && uiState.hasFlashUnit && !uiState.isDecodingImage,
-                                text = {
-                                    Text(
-                                        (if (uiState.torchEnabled) "✓ " else "   ") +
-                                            stringResource(R.string.profile_add_scan_enable_torch),
-                                    )
-                                },
-                                onClick = {
-                                    viewModel.toggleTorch()
-                                    showMenu = false
-                                },
-                            )
-                            if (uiState.vendorAnalyzerAvailable) {
-                                DropdownMenuItem(
-                                    enabled = uiState.cameraReady && !uiState.isDecodingImage,
-                                    text = {
-                                        Text(
-                                            (if (uiState.useVendorAnalyzer) "✓ " else "   ") +
-                                                stringResource(R.string.profile_add_scan_use_vendor_analyzer),
-                                        )
-                                    },
-                                    onClick = {
-                                        viewModel.toggleVendorAnalyzer()
-                                        showMenu = false
-                                    },
-                                )
+                        }
+                    }
+                    !permission && !startWithImage -> {
+                        Column(Modifier.align(Alignment.CenterStart).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.kone_scan_permission_title), fontFamily = KoneSerif,
+                                fontSize = 27.sp, lineHeight = 34.sp, color = colors.ink)
+                            Text(stringResource(R.string.kone_scan_permission_note), style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
+                            TextButton(contentPadding = PaddingValues(vertical = 8.dp), onClick = {
+                                if (settingsRequired) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                                else request.launch(Manifest.permission.CAMERA)
+                            }) {
+                                Text(stringResource(if (settingsRequired) R.string.knine_qr_open_permission_settings else R.string.knine_qr_allow_camera),
+                                    color = colors.ink, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline)
                             }
                         }
                     }
                 }
-            }
-
-            if (zoomOpen && hasPermission && uiState.cameraReady && uiState.maxZoomRatio > 1f) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().background(shade).padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val zoomOut = stringResource(R.string.kone_qr_zoom_out)
-                    val zoomIn = stringResource(R.string.kone_qr_zoom_in)
-                    TextButton(modifier = Modifier.semantics { contentDescription = zoomOut }, onClick = { viewModel.setZoomRatio(uiState.zoomRatio - 0.5f) }) { Text("−") }
-                    Slider(
-                        value = uiState.zoomRatio.coerceAtMost(uiState.maxZoomRatio.coerceAtMost(6f)),
-                        onValueChange = viewModel::setZoomRatio,
-                        enabled = !uiState.isDecodingImage,
-                        valueRange = 1f..uiState.maxZoomRatio.coerceAtMost(6f),
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(String.format(Locale.ROOT, "%.1f×", uiState.zoomRatio), style = MaterialTheme.typography.labelMedium)
-                    TextButton(modifier = Modifier.semantics { contentDescription = zoomIn }, onClick = { viewModel.setZoomRatio((uiState.zoomRatio + 0.5f).coerceAtMost(6f)) }) { Text("＋") }
+                val progress = state.qrsProgress
+                if (state.qrsMode && progress != null && progress.second > 0) {
+                    LinearProgressIndicator(progress = { (progress.first.toFloat() / progress.second).coerceIn(0f, 1f) },
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                        color = colors.ink, trackColor = colors.ink.copy(alpha = 0.25f))
                 }
             }
-
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                if (!hasPermission) {
-                    Column(Modifier.align(Alignment.CenterStart).fillMaxWidth()
-                        .verticalScroll(rememberScrollState()).padding(horizontal = 25.dp, vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(stringResource(R.string.kone_scan_permission_title), color = colors.ink, adaptive = false,
-                            fontFamily = KoneSerif, fontSize = 29.sp, lineHeight = 38.sp)
-                        Text(stringResource(R.string.kone_scan_permission_note), color = colors.secondary,
-                            adaptive = false, style = MaterialTheme.typography.bodyMedium)
-                        val allow = stringResource(if (settingsRequired) R.string.knine_qr_open_permission_settings else R.string.knine_qr_allow_camera)
-                        TextButton(onClick = {
-                            if (settingsRequired) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                            else permissionLauncher.launch(Manifest.permission.CAMERA)
-                        }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp, vertical = 10.dp)) {
-                            Text(allow, color = colors.ink, adaptive = false, fontWeight = FontWeight.SemiBold,
-                                textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline)
-                        }
-                    }
+            if (!startWithImage || state.errorMessage == null) Column(Modifier.fillMaxWidth().scannerScrim(shade, top = false)) {
+                state.errorMessage?.let { error ->
+                    Text(error, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                        style = MaterialTheme.typography.bodyMedium, color = colors.ink)
                 }
-                if ((hasPermission && uiState.isLoading) || uiState.isDecodingImage) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(io.nekohasekai.sfa.compose.theme.wallpaperPanelColor(Color.Black.copy(alpha = 0.64f))),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-                            Text(if (uiState.isDecodingImage) stringResource(R.string.knine_qr_scanning_image) else stringResource(R.string.knine_qr_opening_camera), color = Color.White, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-
-                if (uiState.qrsMode) {
-                    val progress = uiState.qrsProgress
-                    if (progress != null && progress.second > 0) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            progress = { (progress.first.toFloat() / progress.second).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
-                            color = Color.White, trackColor = Color.Black.copy(alpha = 0.35f),
-                        )
-                    }
-                }
-            }
-            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                if (hasPermission) Color.Black.copy(alpha = 0.16f) else colors.paper, shade,
-            )))) {
-                val failure = uiState.errorMessage
-                if (failure != null) {
-                    Text(failure, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = colors.ink,
-                        adaptive = false, style = MaterialTheme.typography.bodyMedium)
-                }
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (failure != null) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (state.errorMessage != null && !startWithImage) {
                         TextButton(onClick = {
                             viewModel.dismissError()
-                            if (hasPermission && !uiState.cameraReady) cameraAttempt++
-                        }) {
-                            Text(stringResource(R.string.kone_scanner_retry), color = colors.ink, adaptive = false)
+                            if (permission && !state.cameraReady) cameraAttempt++
+                        }) { Text(stringResource(R.string.kone_scanner_retry)) }
+                    } else if (live && !state.isLoading) {
+                        Text(stringResource(if (state.qrsMode) R.string.knine_qr_animated_hint else R.string.kone_scan_aim),
+                            Modifier.weight(1f).padding(start = 4.dp), color = colors.ink, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    if (!live || state.isLoading || state.errorMessage != null) Spacer(Modifier.weight(1f))
+                    if (live && state.zoomRatio > 1.02f && !zoomOpen) {
+                        val reset = stringResource(R.string.kone_scan_zoom_reset)
+                        TextButton(onClick = { viewModel.setZoomRatio(1f) }, modifier = Modifier.semantics { contentDescription = reset }) {
+                            Text(String.format(Locale.ROOT, "%.1f×", state.zoomRatio), color = colors.ink)
                         }
-                        Spacer(Modifier.weight(1f))
-                    } else if (hasPermission) Text(stringResource(when {
-                        uiState.result != null -> R.string.kone_qr_read
-                        uiState.qrsMode -> R.string.knine_qr_animated_hint
-                        else -> R.string.kone_scan_aim
-                    }),
-                        color = colors.secondary, adaptive = false, style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f).padding(end = 10.dp))
-                    else Spacer(Modifier.weight(1f))
-                    Row(Modifier.pressable(chooseImage, enabled = !uiState.isDecodingImage).heightIn(min = 48.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    }
+                    Row(Modifier.pressable(::chooseImage, enabled = !state.savingNodes && !state.isDecodingImage).heightIn(min = 48.dp)
+                        .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                         Icon(Icons.Outlined.PhotoLibrary, null, Modifier.size(19.dp), tint = colors.ink)
-                        Text(stringResource(R.string.knine_qr_image), color = colors.ink, adaptive = false,
-                            style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(if (startWithImage) R.string.kone_scan_choose_image else R.string.knine_qr_image),
+                            style = MaterialTheme.typography.bodyLarge, color = colors.ink)
                     }
                 }
             }
@@ -335,58 +255,101 @@ fun QRScanSheet(onDismiss: () -> Unit, onScanResult: (QRScanResult) -> Unit, vie
 }
 
 @Composable
-private fun CameraPreview(
-    modifier: Modifier = Modifier,
-    viewModel: QRScanViewModel,
-    lifecycleOwner: LifecycleOwner,
-    recognized: Boolean,
-    showGuide: Boolean,
-) {
-    val context = LocalContext.current
-    val previewView = remember(context) {
-        PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE }
+private fun CameraActions(state: QRScanUiState, viewModel: QRScanViewModel, owner: LifecycleOwner, onZoom: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val enabled = state.cameraReady && !state.isDecodingImage
+    if (state.hasFlashUnit) {
+        IconToggleButton(checked = state.torchEnabled, enabled = enabled, onCheckedChange = { viewModel.toggleTorch() }) {
+            Icon(if (state.torchEnabled) Icons.Outlined.FlashlightOn else Icons.Outlined.FlashlightOff,
+                stringResource(if (state.torchEnabled) R.string.kone_scan_torch_off else R.string.kone_scan_torch_on))
+        }
     }
+    if (!state.canSwitchCamera && state.maxZoomRatio <= 1f && !state.vendorAnalyzerAvailable) return
+    Box {
+        IconButton(onClick = { menu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more_options)) }
+        DropdownMenu(menu, onDismissRequest = { menu = false }) {
+            if (state.maxZoomRatio > 1f) DropdownMenuItem(text = { Text(stringResource(R.string.kone_finder_zoom)) },
+                enabled = enabled, onClick = { menu = false; onZoom() })
+            if (state.canSwitchCamera) DropdownMenuItem(text = { Text(stringResource(R.string.profile_add_scan_use_front_camera)) },
+                trailingIcon = { if (state.useFrontCamera) Icon(Icons.Default.Check, null, Modifier.size(18.dp)) },
+                enabled = enabled, onClick = { menu = false; viewModel.toggleFrontCamera(owner) })
+            if (state.vendorAnalyzerAvailable) DropdownMenuItem(text = { Text(stringResource(R.string.profile_add_scan_use_vendor_analyzer)) },
+                trailingIcon = { if (state.useVendorAnalyzer) Icon(Icons.Default.Check, null, Modifier.size(18.dp)) },
+                enabled = enabled, onClick = { menu = false; viewModel.toggleVendorAnalyzer() })
+        }
+    }
+}
 
-    DisposableEffect(previewView, lifecycleOwner, viewModel) {
+@Composable
+private fun ZoomControl(state: QRScanUiState, change: (Float) -> Unit, modifier: Modifier) {
+    val max = state.maxZoomRatio.coerceAtMost(6f)
+    val out = stringResource(R.string.kone_qr_zoom_out)
+    val zoomIn = stringResource(R.string.kone_qr_zoom_in)
+    Row(modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(onClick = { change(state.zoomRatio - 0.5f) }, enabled = state.zoomRatio > 1f,
+            modifier = Modifier.semantics { contentDescription = out }) { Text("−") }
+        Slider(value = state.zoomRatio.coerceIn(1f, max), onValueChange = change, valueRange = 1f..max, modifier = Modifier.weight(1f))
+        Text(String.format(Locale.ROOT, "%.1f×", state.zoomRatio), style = MaterialTheme.typography.labelMedium)
+        TextButton(onClick = { change((state.zoomRatio + 0.5f).coerceAtMost(max)) }, enabled = state.zoomRatio < max,
+            modifier = Modifier.semantics { contentDescription = zoomIn }) { Text("+") }
+    }
+}
+
+@Composable
+private fun CameraPreview(viewModel: QRScanViewModel, owner: LifecycleOwner, recognized: Boolean, showGuide: Boolean) {
+    val context = LocalContext.current
+    val preview = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
+    var focusAt by remember { mutableStateOf<Offset?>(null) }
+    var requests by remember { mutableIntStateOf(0) }
+    LaunchedEffect(requests) { if (focusAt != null) { delay(600); focusAt = null } }
+    DisposableEffect(preview, owner, viewModel) {
         val observer = Observer<PreviewView.StreamState> { state ->
             if (state == PreviewView.StreamState.STREAMING) viewModel.onPreviewStreamStateChanged(true)
         }
-        previewView.previewStreamState.observe(lifecycleOwner, observer)
-        viewModel.startCamera(lifecycleOwner, previewView)
+        preview.previewStreamState.observe(owner, observer)
+        viewModel.startCamera(owner, preview)
         onDispose {
-            previewView.previewStreamState.removeObserver(observer)
+            preview.previewStreamState.removeObserver(observer)
             viewModel.stopCamera()
         }
     }
-
-    Box(modifier = modifier) {
-        AndroidView(modifier = Modifier.fillMaxSize(), factory = { previewView })
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
+        AndroidView(modifier = Modifier.fillMaxSize(), factory = { preview })
+        Canvas(Modifier.fillMaxSize().pointerInput(preview, showGuide) {
+            if (showGuide) detectTapGestures { at ->
+                if (viewModel.focusAt(preview.meteringPointFactory.createPoint(at.x, at.y))) {
+                    focusAt = at
+                    requests++
+                }
+            }
+        }.pointerInput(viewModel, showGuide) {
+            if (showGuide) detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) viewModel.pinchZoom(zoom) }
+        }) {
             if (!showGuide) return@Canvas
             val side = size.minDimension * if (recognized) 0.66f else 0.72f
-            val rect = Rect(center.x - side / 2f, center.y - side / 2f, center.x + side / 2f, center.y + side / 2f)
-            val mask = Color.Black.copy(alpha = 0.23f)
-            drawRect(mask, Offset.Zero, androidx.compose.ui.geometry.Size(size.width, rect.top))
-            drawRect(mask, Offset(0f, rect.bottom), androidx.compose.ui.geometry.Size(size.width, size.height - rect.bottom))
-            drawRect(mask, Offset(0f, rect.top), androidx.compose.ui.geometry.Size(rect.left, rect.height))
-            drawRect(mask, Offset(rect.right, rect.top), androidx.compose.ui.geometry.Size(size.width - rect.right, rect.height))
-            val edge = minOf(17.dp.toPx(), rect.width / 4f, rect.height / 4f)
-            val tint = if (recognized) Color.White else Color.White.copy(alpha = 0.88f)
-            fun corner(x: Float, y: Float, dx: Float, dy: Float) {
-                val path = androidx.compose.ui.graphics.Path().apply {
-                    moveTo(x + dx * edge, y)
-                    lineTo(x, y)
-                    lineTo(x, y + dy * edge)
-                }
-                drawPath(path, Color.Black.copy(alpha = 0.5f), style = Stroke(2.7.dp.toPx()))
-                drawPath(path, tint, style = Stroke(1.4.dp.toPx()))
-            }
-            corner(rect.left, rect.top, 1f, 1f)
-            corner(rect.right, rect.top, -1f, 1f)
-            corner(rect.left, rect.bottom, 1f, -1f)
-            corner(rect.right, rect.bottom, -1f, -1f)
-
+            val rect = Rect(center, side / 2f)
+            val mask = Color.Black.copy(alpha = 0.21f)
+            drawRect(mask, Offset.Zero, Size(size.width, rect.top))
+            drawRect(mask, Offset(0f, rect.bottom), Size(size.width, size.height - rect.bottom))
+            drawRect(mask, Offset(0f, rect.top), Size(rect.left, rect.height))
+            drawRect(mask, Offset(rect.right, rect.top), Size(size.width - rect.right, rect.height))
+            corners(rect, minOf(16.dp.toPx(), side / 5f))
+            focusAt?.let { corners(Rect(it, 15.dp.toPx()), 5.dp.toPx()) }
         }
     }
+}
+
+private fun DrawScope.corners(rect: Rect, arm: Float) {
+    val path = Path()
+    fun corner(x: Float, y: Float, dx: Float, dy: Float) {
+        path.moveTo(x + dx * arm, y)
+        path.lineTo(x, y)
+        path.lineTo(x, y + dy * arm)
+    }
+    corner(rect.left, rect.top, 1f, 1f)
+    corner(rect.right, rect.top, -1f, 1f)
+    corner(rect.left, rect.bottom, 1f, -1f)
+    corner(rect.right, rect.bottom, -1f, -1f)
+    drawPath(path, Color.Black.copy(alpha = 0.46f), style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+    drawPath(path, Color.White.copy(alpha = 0.94f), style = Stroke(1.4.dp.toPx(), cap = StrokeCap.Round))
 }

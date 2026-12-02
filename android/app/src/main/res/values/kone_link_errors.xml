@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_link_error_format">Invalid link format</string>
+    <string name="kone_link_error_server">The link has no server address.</string>
+    <string name="kone_link_error_port">Invalid link port</string>
+    <string name="kone_link_error_user">Invalid user ID in the link</string>
+    <string name="kone_link_error_password">The link has no password.</string>
+    <string name="kone_link_error_duplicate">The link contains duplicate parameters.</string>
+    <string name="kone_link_error_transport">The link uses a transport unsupported by sing-box.</string>
+    <string name="kone_link_error_unknown">Unrecognized link</string>
+    <string name="kone_link_error_vless_tls">VLESS links require TLS or Reality encryption.</string>
+    <string name="kone_link_error_flow">Unsupported VLESS flow</string>
+    <string name="kone_link_error_vmess">Invalid VMess link format</string>
+    <string name="kone_link_error_encryption">The link uses encryption unsupported by sing-box.</string>
+    <string name="kone_link_error_tcp">sing-box does not support this TCP camouflage.</string>
+    <string name="kone_link_error_trojan_tls">Trojan links require TLS encryption.</string>
+    <string name="kone_link_error_ss_plugin">Supported Shadowsocks plugins: obfs-local and v2ray-plugin.</string>
+    <string name="kone_link_error_hy_obfs">Hysteria2 supports only salamander obfuscation.</string>
+    <string name="kone_link_error_hy_pass">Hysteria2 obfuscation has no password.</string>
+    <string name="kone_link_error_tls_fp">Unsupported TLS fingerprint</string>
+    <string name="kone_link_error_reality_key">The Reality link has no public key.</string>
+    <string name="kone_link_error_key_format">Invalid Reality public key format</string>
+    <string name="kone_link_error_short_id">Invalid Reality short ID format</string>
+</resources>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_scan_selection">Selected %1$d / %2$d</string>
+    <string name="kone_scan_select_all">Select all</string>
+    <string name="kone_scan_deselect">Deselect all</string>
+    <string name="kone_scan_saving">Saving nodes…</string>
+    <string name="kone_scan_unnamed">Unnamed node %1$d</string>
+    <string name="kone_scan_no_usable_nodes">No usable node links in this code.</string>
+    <string name="kone_scan_album_title">Read from photos</string>
+    <string name="kone_scan_zoom_reset">Reset to 1×</string>
+    <string name="kone_scan_torch_on">Turn light on</string>
+    <string name="kone_scan_torch_off">Turn light off</string>
+    <string name="kone_import_separator">", "</string>
+    <string name="kone_latency_unanswered">No reply</string>
+    <plurals name="kone_scan_commit">
+        <item quantity="one">Import %1$d node</item>
+        <item quantity="other">Import %1$d nodes</item>
+    </plurals>
+    <plurals name="kone_scan_rejected">
+        <item quantity="one">%1$d link could not be read.</item>
+        <item quantity="other">%1$d links could not be read.</item>
+    </plurals>
+    <string name="kone_scan_choose_image">Choose another image</string>
+</resources>

@@ -45,6 +45,9 @@ import io.nekohasekai.sfa.database.TypedProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** A node from a link: the profile that holds it, and whether this import created it. */
@@ -59,29 +62,44 @@ class ImportedNode(val profile: Profile, val isNew: Boolean)
  */
 suspend fun createPairedProfile(context: Context, link: String): ImportedNode = createPairedProfile(context, ShareLinks.parse(link))
 
+private val pairedImportLock = Mutex()
+
 /** [createPairedProfile] for a node already read, from a link or a Clash profile. */
 suspend fun createPairedProfile(context: Context, shared: SharedNode): ImportedNode = withContext(Dispatchers.IO) {
-    existingProfile(shared.outbound)?.let { return@withContext ImportedNode(it, isNew = false) }
-    val content = PairedProfile.build(shared.outbound, HomeSettings.current(), InitialRuleSets.ensure(context))
-    Libbox.checkConfig(content)
-    val fileId = ProfileManager.nextFileID()
-    val directory = File(context.filesDir, "configs").also { it.mkdirs() }
-    val file = File(directory, "$fileId.json")
-    try {
-        file.writeText(content)
-        file.setReadable(false, false)
-        file.setReadable(true, true)
-        val typed = TypedProfile().apply { type = TypedProfile.Type.Local; path = file.absolutePath }
-        val name = shared.name ?: shared.outbound.optString("server").ifBlank { "Node" }
-        val country = Countries.all.filter { it.matches(name) }.singleOrNull()
-        val profile = Profile(name = name, typed = typed).apply {
-            userOrder = ProfileManager.nextOrder()
-            country?.let { icon = FlagIcons.idFor(it.code) }
+    pairedImportLock.withLock {
+        existingProfile(shared.outbound)?.let { return@withLock ImportedNode(it, isNew = false) }
+        val content = PairedProfile.build(shared.outbound, HomeSettings.current(), InitialRuleSets.ensure(context))
+        Libbox.checkConfig(content)
+        // Commit the config and its row together even when the sheet is dismissed during an import.
+        withContext(NonCancellable) {
+            val directory = File(context.filesDir, "configs").also { it.mkdirs() }
+            val file = File.createTempFile("node-", ".json", directory)
+            try {
+                file.writeText(content)
+                file.setReadable(false, false)
+                file.setReadable(true, true)
+                val typed = TypedProfile().apply { type = TypedProfile.Type.Local; path = file.absolutePath }
+                val name = shared.name ?: shared.outbound.optString("server").ifBlank { "Node" }
+                val country = Countries.all.filter { it.matches(name) }.singleOrNull()
+                val profile = Profile(name = name, typed = typed).apply {
+                    userOrder = ProfileManager.nextOrder()
+                    country?.let { icon = FlagIcons.idFor(it.code) }
+                }
+                ImportedNode(ProfileManager.create(profile, andSelect = false), isNew = true)
+            } catch (failure: Exception) {
+                // An observer can fail after Room has already committed.
+                val committed = try {
+                    ProfileManager.list().firstOrNull { it.typed.path == file.absolutePath }
+                } catch (_: Exception) {
+                    throw failure
+                }
+                if (committed == null) {
+                    file.delete()
+                    throw failure
+                }
+                ImportedNode(committed, isNew = true)
+            }
         }
-        ImportedNode(ProfileManager.create(profile, andSelect = false), isNew = true)
-    } catch (failure: Exception) {
-        file.delete()
-        throw failure
     }
 }
 
@@ -144,7 +162,7 @@ fun PairedProfileDialog(onDismiss: () -> Unit, onCreated: (Profile) -> Unit, ini
                             Toast.makeText(context, R.string.knine_import_done, Toast.LENGTH_SHORT).show()
                             onDismiss()
                         } catch (failure: ShareLinkException) {
-                            error = failure.message ?: context.getString(R.string.knine_import_invalid_parameters)
+                            error = nodeImportMessage(context, failure.message)
                         } catch (_: Exception) {
                             error = context.getString(R.string.knine_import_save_failed)
                         } finally {

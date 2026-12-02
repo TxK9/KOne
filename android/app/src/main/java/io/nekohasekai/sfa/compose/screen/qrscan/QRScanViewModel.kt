@@ -8,6 +8,9 @@ import android.util.Base64
 import android.util.Log
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.MeteringPoint
+import androidx.camera.core.TorchState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -17,11 +20,18 @@ import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.Observer
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.sfa.R
 import cc.txwd.kone.shared.ShareLinks
+import cc.txwd.kone.shared.SharedNode
+import io.nekohasekai.sfa.selfuse.nodeImportMessage
+import io.nekohasekai.sfa.selfuse.NodeImportReport
+import io.nekohasekai.sfa.selfuse.collectNodeImports
+import io.nekohasekai.sfa.selfuse.createPairedProfile
+import java.util.concurrent.TimeUnit
 import cc.txwd.kone.shared.SubscriptionContent
 import io.nekohasekai.sfa.qrs.QRSDecoder
 import io.nekohasekai.sfa.qrs.readIntLE
@@ -45,9 +55,13 @@ sealed class QRScanResult {
         override fun toString(): String = "ClaimLink(redacted)"
     }
     /** A node share link (see [ShareLinks]); never printed, it carries credentials. */
-    data class NodeLink(val link: String) : QRScanResult() {
+    class NodeLink(val link: String, val node: SharedNode) : QRScanResult() {
         override fun toString(): String = "NodeLink(redacted)"
     }
+    class NodeBatch(val nodes: List<SharedNode>, val rejected: Int) : QRScanResult() {
+        override fun toString() = "NodeBatch(${nodes.size} nodes, $rejected skipped)"
+    }
+    class SavedNodes(val report: NodeImportReport) : QRScanResult()
     /** A subscription's https link, from itself or another client's import link (see SubscriptionContent.linkOf); never printed, it carries a token. */
     data class SubscriptionLink(val link: String) : QRScanResult() {
         override fun toString(): String = "SubscriptionLink(redacted)"
@@ -64,7 +78,25 @@ sealed class QRScanResult {
     }
 }
 
+/** Parse once. A mixed batch may still contain usable nodes, and never exposes a failed URL. */
+internal fun readScannedNodes(value: String): QRScanResult? {
+    val links = ShareLinks.findAll(value)
+    if (links.isEmpty()) return null
+    if (links.size == 1) return QRScanResult.NodeLink(links[0], ShareLinks.parse(links[0]))
+    val nodes = links.mapNotNull { link ->
+        try {
+            ShareLinks.parse(link)
+        } catch (_: Exception) {
+            null
+        }
+    }
+    return QRScanResult.NodeBatch(nodes, links.size - nodes.size)
+}
+
 data class QRScanUiState(
+    val sheetId: String? = null,
+    val savingNodes: Boolean = false,
+    val canSwitchCamera: Boolean = false,
     val isLoading: Boolean = true,
     val isDecodingImage: Boolean = false,
     val cameraReady: Boolean = false,
@@ -92,6 +124,9 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var cameraProvider: ProcessCameraProvider? = null
     private var camera: Camera? = null
+    private var torchObserver: Observer<Int>? = null
+    private var pendingImage: Uri? = null
+    private var imageRequest = 0L
     private var imageAnalysis: ImageAnalysis? = null
     private var imageAnalyzer: ImageAnalysis.Analyzer? = null
     private var cameraPreview: Preview? = null
@@ -104,26 +139,42 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     private val showingError = AtomicBoolean(false)
     private val qrsLock = Any()
 
-    private val vendorAnalyzer: ImageAnalysis.Analyzer? = Vendor.createQRCodeAnalyzer(
-        onSuccess = { rawValue -> handleScanSuccess(rawValue) },
-        onFailure = { exception -> handleScanFailure(exception) },
-    )
+    // A late frame from a closed camera must not deliver its node into a new sheet.
+    private val analyzerLock = Any()
+    private var analyzerGeneration = 0L
+    private var preferVendor = true
 
-    init {
-        _uiState.update {
-            it.copy(
-                vendorAnalyzerAvailable = vendorAnalyzer != null,
-                useVendorAnalyzer = vendorAnalyzer != null,
-            )
+    private fun installAnalyzer() {
+        val analysis = imageAnalysis ?: return
+        releaseAnalyzer()
+        val generation = analyzerGeneration
+        val success: (String) -> Unit = { value ->
+            synchronized(analyzerLock) {
+                if (generation == analyzerGeneration) handleScanSuccess(value)
+            }
         }
+        val failure: (Exception) -> Unit = { error ->
+            synchronized(analyzerLock) {
+                if (generation == analyzerGeneration) handleScanFailure(error)
+            }
+        }
+        val vendor = if (preferVendor) Vendor.createQRCodeAnalyzer(success, failure) else null
+        _uiState.update {
+            it.copy(vendorAnalyzerAvailable = if (preferVendor) vendor != null else it.vendorAnalyzerAvailable,
+                useVendorAnalyzer = vendor != null)
+        }
+        val analyzer = vendor ?: ZxingQRCodeAnalyzer(success, failure)
+        imageAnalyzer = analyzer
+        analysis.setAnalyzer(analysisExecutor, analyzer)
     }
 
-    private val onSuccess: (String) -> Unit = { rawValue: String ->
-        handleScanSuccess(rawValue)
-    }
-
-    private val onFailure: (Exception) -> Unit = { exception ->
-        handleScanFailure(exception)
+    private fun releaseAnalyzer() {
+        val old = synchronized(analyzerLock) {
+            analyzerGeneration++
+            imageAnalyzer.also { imageAnalyzer = null }
+        }
+        imageAnalysis?.clearAnalyzer()
+        (old as? AutoCloseable)?.close()
     }
 
     private fun handleScanSuccess(rawValue: String) {
@@ -146,7 +197,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun handleScanFailure(exception: Exception) {
-        if (!sessionOpen || pickingImage) return
+        if (!sessionOpen || pickingImage || _uiState.value.result != null) return
         imageAnalysis?.clearAnalyzer()
         if (showingError.compareAndSet(false, true)) {
             resetAnalyzer()
@@ -160,11 +211,9 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun resetAnalyzer() {
-        if (_uiState.value.useVendorAnalyzer && vendorAnalyzer != null) {
-            _uiState.update { it.copy(useVendorAnalyzer = false) }
-            imageAnalysis?.clearAnalyzer()
-            imageAnalyzer = ZxingQRCodeAnalyzer(onSuccess, onFailure)
-            imageAnalysis?.setAnalyzer(analysisExecutor, imageAnalyzer!!)
+        if (_uiState.value.useVendorAnalyzer) {
+            preferVendor = false
+            installAnalyzer()
         }
     }
 
@@ -204,13 +253,6 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                     )
                     .build()
 
-                imageAnalyzer = if (_uiState.value.useVendorAnalyzer && vendorAnalyzer != null) {
-                    vendorAnalyzer
-                } else {
-                    ZxingQRCodeAnalyzer(onSuccess, onFailure)
-                }
-                imageAnalysis?.setAnalyzer(analysisExecutor, imageAnalyzer!!)
-
                 bindCamera(lifecycleOwner)
             } catch (e: Exception) {
                 showScanError(getApplication<Application>().getString(R.string.knine_qr_error_camera_start))
@@ -218,71 +260,118 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
         }, ContextCompat.getMainExecutor(context))
     }
 
-    private fun bindCamera(lifecycleOwner: LifecycleOwner) {
+    private fun bindCamera(lifecycleOwner: LifecycleOwner, preferFront: Boolean = _uiState.value.useFrontCamera) {
         val provider = cameraProvider ?: return
         val preview = cameraPreview ?: return
         val analysis = imageAnalysis ?: return
 
-        provider.unbindAll()
-
-        val cameraSelector = if (_uiState.value.useFrontCamera) {
-            CameraSelector.DEFAULT_FRONT_CAMERA
-        } else {
-            CameraSelector.DEFAULT_BACK_CAMERA
-        }
-
         try {
-            camera = provider.bindToLifecycle(
-                lifecycleOwner,
-                cameraSelector,
-                preview,
-                analysis,
-            )
-            val maxZoom = camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f
+            val front = CameraSelector.DEFAULT_FRONT_CAMERA
+            val back = CameraSelector.DEFAULT_BACK_CAMERA
+            val hasFront = provider.hasCamera(front)
+            val hasBack = provider.hasCamera(back)
+            val useFront = hasFront && (!hasBack || preferFront)
+            torchObserver?.let { camera?.cameraInfo?.torchState?.removeObserver(it) }
+            provider.unbind(preview, analysis)
+            installAnalyzer()
+            val bound = provider.bindToLifecycle(lifecycleOwner, if (useFront) front else back, preview, analysis)
+            camera = bound
+            val maxZoom = bound.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
             _uiState.update {
                 it.copy(maxZoomRatio = maxZoom, zoomRatio = 1f, cameraReady = true,
-                    hasFlashUnit = camera?.cameraInfo?.hasFlashUnit() == true, torchEnabled = false)
+                    useFrontCamera = useFront, canSwitchCamera = hasFront && hasBack,
+                    hasFlashUnit = bound.cameraInfo.hasFlashUnit(), torchEnabled = false)
             }
+            val observer = Observer<Int> { state ->
+                if (camera === bound) _uiState.update { it.copy(torchEnabled = state == TorchState.ON) }
+            }
+            torchObserver = observer
+            bound.cameraInfo.torchState.observe(lifecycleOwner, observer)
             Log.d(TAG, "QR camera bound")
         } catch (e: Exception) {
+            camera = null
+            _uiState.update { it.copy(cameraReady = false, canSwitchCamera = false, hasFlashUnit = false, torchEnabled = false) }
             showScanError(getApplication<Application>().getString(R.string.knine_qr_error_camera_connect))
         }
     }
 
-    fun beginScanSession() {
+    fun beginScanSession(sheetId: String) {
         stopCamera()
+        val previous = _uiState.value
+        val restoring = previous.sheetId == sheetId
+        val image = if (restoring) pendingImage else null
+        pendingImage = null
         sessionGeneration++
         sessionOpen = true
         pickingImage = false
-        showingError.set(false)
+        showingError.set(restoring && previous.errorMessage != null)
         resetQRSState()
-        Log.d(TAG, "QR scan session opened")
         _uiState.update {
-            it.copy(errorMessage = null, result = null, isLoading = true, isDecodingImage = false,
-                cameraReady = false, hasFlashUnit = false, torchEnabled = false, zoomRatio = 1f, maxZoomRatio = 1f)
+            it.copy(sheetId = sheetId, errorMessage = previous.errorMessage.takeIf { restoring },
+                result = previous.result.takeIf { restoring }, savingNodes = restoring && previous.savingNodes,
+                isLoading = !restoring || previous.errorMessage == null, isDecodingImage = false)
         }
+        if (image != null && previous.result == null) scanImage(image)
     }
 
-    fun endScanSession() {
+    fun endScanSession(sheetId: String? = null, retainResult: Boolean = false) {
+        if (sheetId != null && _uiState.value.sheetId != sheetId) return
         sessionOpen = false
         sessionGeneration++
         pickingImage = false
         stopCamera()
+        if (!retainResult) {
+            pendingImage = null
+            _uiState.update { it.copy(sheetId = null, result = null, savingNodes = false, isDecodingImage = false) }
+        }
+    }
+
+    fun saveScannedNodes(sheetId: String, selected: Set<Int> = emptySet()) {
+        val state = _uiState.value
+        if (state.sheetId != sheetId || state.savingNodes) return
+        val source = state.result
+        val nodes = when (source) {
+            is QRScanResult.NodeLink -> listOf(source.node)
+            is QRScanResult.NodeBatch -> source.nodes.filterIndexed { index, _ -> index in selected }
+            else -> return
+        }
+        if (nodes.isEmpty()) return
+        val rejected = (source as? QRScanResult.NodeBatch)?.rejected ?: 0
+        _uiState.update { it.copy(savingNodes = true) }
+        stopCamera()
+        viewModelScope.launch {
+            val report = collectNodeImports(nodes.size, rejected) { index ->
+                createPairedProfile(getApplication<Application>(), nodes[index])
+            }
+            if (_uiState.value.sheetId == sheetId && _uiState.value.result === source) {
+                if (report.firstId == null) {
+                    showingError.set(true)
+                    _uiState.update { it.copy(savingNodes = false, isLoading = false,
+                        result = source.takeIf { value -> value is QRScanResult.NodeBatch },
+                        errorMessage = report.message(getApplication())) }
+                } else {
+                    _uiState.update { it.copy(savingNodes = false, result = QRScanResult.SavedNodes(report)) }
+                }
+            }
+        }
     }
 
     fun stopCamera() {
         cameraGeneration++
         if (cameraProvider != null || camera != null) Log.d(TAG, "QR camera bindings cleared")
-        imageAnalysis?.clearAnalyzer()
+        releaseAnalyzer()
         camera?.cameraControl?.enableTorch(false)
         cameraPreview?.setSurfaceProvider(null)
-        cameraProvider?.unbindAll()
+        torchObserver?.let { camera?.cameraInfo?.torchState?.removeObserver(it) }
+        torchObserver = null
+        val cases = listOfNotNull(cameraPreview, imageAnalysis)
+        if (cases.isNotEmpty()) cameraProvider?.unbind(*cases.toTypedArray())
         camera = null
         cameraPreview = null
         imageAnalysis = null
         imageAnalyzer = null
         cameraProvider = null
-        _uiState.update { it.copy(cameraReady = false, hasFlashUnit = false, torchEnabled = false) }
+        _uiState.update { it.copy(cameraReady = false, canSwitchCamera = false, hasFlashUnit = false, torchEnabled = false) }
     }
 
     fun onPreviewStreamStateChanged(isStreaming: Boolean) {
@@ -292,36 +381,41 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleFrontCamera(lifecycleOwner: LifecycleOwner) {
-        _uiState.update { it.copy(useFrontCamera = !it.useFrontCamera) }
-        bindCamera(lifecycleOwner)
+        if (!_uiState.value.canSwitchCamera) return
+        bindCamera(lifecycleOwner, preferFront = !_uiState.value.useFrontCamera)
     }
 
     fun toggleTorch() {
         if (!_uiState.value.cameraReady || !_uiState.value.hasFlashUnit) return
         val newTorchState = !_uiState.value.torchEnabled
         camera?.cameraControl?.enableTorch(newTorchState)
-        _uiState.update { it.copy(torchEnabled = newTorchState) }
     }
 
     fun setZoomRatio(ratio: Float) {
+        if (!_uiState.value.cameraReady) return
         val clampedRatio = ratio.coerceIn(1f, _uiState.value.maxZoomRatio)
+        if (clampedRatio == _uiState.value.zoomRatio) return
         camera?.cameraControl?.setZoomRatio(clampedRatio)
         _uiState.update { it.copy(zoomRatio = clampedRatio) }
     }
 
+    fun focusAt(point: MeteringPoint): Boolean {
+        val current = camera ?: return false
+        val action = FocusMeteringAction.Builder(point, FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE)
+            .setAutoCancelDuration(3, TimeUnit.SECONDS).build()
+        if (!current.cameraInfo.isFocusMeteringSupported(action)) return false
+        current.cameraControl.startFocusAndMetering(action)
+        return true
+    }
+
+    fun pinchZoom(scale: Float) {
+        if (scale.isFinite() && scale > 0f) setZoomRatio(_uiState.value.zoomRatio * scale)
+    }
+
     fun toggleVendorAnalyzer() {
-        if (vendorAnalyzer == null) return
-
-        val newState = !_uiState.value.useVendorAnalyzer
-        _uiState.update { it.copy(useVendorAnalyzer = newState) }
-
-        imageAnalysis?.clearAnalyzer()
-        imageAnalyzer = if (newState) {
-            vendorAnalyzer
-        } else {
-            ZxingQRCodeAnalyzer(onSuccess, onFailure)
-        }
-        imageAnalysis?.setAnalyzer(analysisExecutor, imageAnalyzer!!)
+        if (!_uiState.value.vendorAnalyzerAvailable) return
+        preferVendor = !_uiState.value.useVendorAnalyzer
+        installAnalyzer()
     }
 
     fun dismissError() {
@@ -330,9 +424,14 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
         resumeAnalyzer()
     }
 
-    fun pauseForImagePicker() {
+    fun pauseForImagePicker(): Boolean {
+        val state = _uiState.value
+        if (!sessionOpen || pickingImage || state.isDecodingImage || state.savingNodes || state.result != null) return false
+        showingError.set(false)
+        _uiState.update { it.copy(errorMessage = null) }
         pickingImage = true
-        imageAnalysis?.clearAnalyzer()
+        releaseAnalyzer()
+        return true
     }
 
     fun cancelImagePicker() {
@@ -347,12 +446,15 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun resumeAnalyzer() {
         if (sessionOpen && !pickingImage && !showingError.get() && _uiState.value.result == null) {
-            imageAnalyzer?.let { imageAnalysis?.setAnalyzer(analysisExecutor, it) }
+            val analyzer = imageAnalyzer
+            if (analyzer != null) imageAnalysis?.setAnalyzer(analysisExecutor, analyzer) else installAnalyzer()
         }
     }
 
     fun scanImage(uri: Uri) {
         if (!sessionOpen) return
+        pendingImage = uri
+        val request = ++imageRequest
         val generation = sessionGeneration
         imageAnalysis?.clearAnalyzer()
         pickingImage = true
@@ -385,7 +487,8 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                     Result.failure(e)
                 }
             }
-            if (!sessionOpen || generation != sessionGeneration) return@launch
+            if (!sessionOpen || generation != sessionGeneration || imageRequest != request) return@launch
+            pendingImage = null
             pickingImage = false
             _uiState.update { it.copy(isDecodingImage = false) }
             val content = result.getOrNull()
@@ -546,14 +649,12 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
                 return true
             }
             // One link a line, or a base64 block of them, as a provider's page may encode several.
-            val links = ShareLinks.findAll(normalized)
-            if (links.size > 1) {
-                showScanError(getApplication<Application>().resources.getQuantityString(R.plurals.kone_qr_several_links, links.size, links.size))
-                return false
-            }
-            links.singleOrNull()?.let { link ->
-                ShareLinks.parse(link)
-                _uiState.update { it.copy(result = QRScanResult.NodeLink(link)) }
+            readScannedNodes(normalized)?.let { scan ->
+                if (scan is QRScanResult.NodeBatch && scan.nodes.isEmpty()) {
+                    showScanError(getApplication<Application>().getString(R.string.kone_scan_no_usable_nodes))
+                    return false
+                }
+                _uiState.update { it.copy(result = scan) }
                 return true
             }
             val uri = Uri.parse(normalized)
@@ -571,7 +672,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             showScanError(getApplication<Application>().getString(R.string.kone_qr_no_link))
             return false
         } catch (e: Exception) {
-            showScanError(QRImportErrors.controlledMessage(e))
+            showScanError(nodeImportMessage(getApplication(), QRImportErrors.controlledMessage(e)))
         }
         return false
     }

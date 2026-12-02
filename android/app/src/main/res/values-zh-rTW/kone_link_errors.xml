@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_link_error_format">節點連結格式有誤。</string>
+    <string name="kone_link_error_server">連結缺少伺服器位址。</string>
+    <string name="kone_link_error_port">連接埠號碼無效。</string>
+    <string name="kone_link_error_user">連結中的使用者 ID 無效。</string>
+    <string name="kone_link_error_password">連結缺少密碼。</string>
+    <string name="kone_link_error_duplicate">連結中有重複的參數。</string>
+    <string name="kone_link_error_transport">目前的核心不支援此傳輸方式。</string>
+    <string name="kone_link_error_unknown">無法辨識這個節點連結。</string>
+    <string name="kone_link_error_vless_tls">VLESS 連結需要啟用 TLS 或 Reality。</string>
+    <string name="kone_link_error_flow">目前的核心不支援此 VLESS 流量控制模式。</string>
+    <string name="kone_link_error_vmess">VMess 連結格式有誤。</string>
+    <string name="kone_link_error_encryption">目前的核心不支援此加密方式。</string>
+    <string name="kone_link_error_tcp">目前的核心不支援此 TCP 偽裝方式。</string>
+    <string name="kone_link_error_trojan_tls">Trojan 連結需要啟用 TLS。</string>
+    <string name="kone_link_error_ss_plugin">支援的 Shadowsocks 外掛程式為 obfs-local 和 v2ray-plugin。</string>
+    <string name="kone_link_error_hy_obfs">Hysteria2 僅支援 salamander 混淆。</string>
+    <string name="kone_link_error_hy_pass">Hysteria2 連結缺少混淆密碼。</string>
+    <string name="kone_link_error_tls_fp">不支援此 TLS 指紋。</string>
+    <string name="kone_link_error_reality_key">Reality 連結缺少公開金鑰。</string>
+    <string name="kone_link_error_key_format">Reality 公開金鑰格式有誤。</string>
+    <string name="kone_link_error_short_id">Reality 短 ID 格式有誤。</string>
+</resources>

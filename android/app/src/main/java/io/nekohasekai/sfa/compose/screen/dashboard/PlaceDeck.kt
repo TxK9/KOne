@@ -141,11 +141,26 @@ internal fun nodePlaces(profiles: List<Profile>, chinese: Boolean, elsewhere: St
         NodePlace(code, country?.let { if (chinese) it.zh else it.en } ?: elsewhere, sorted, sorted.firstOrNull()?.let { reading(it.id) }?.takeIf { !it.failed })
     }.sortedWith(compareBy({ it.code == null }, { rank(it.best) }, { it.name }))
 
-/** Name, country and ISO code are all useful search terms for the same index entry. */
-internal fun nodeMatchesQuery(name: String, code: String?, query: String): Boolean {
-    val country = Countries.byCode(code)
-    return name.contains(query, ignoreCase = true) || country != null && (
-        country.en.contains(query, ignoreCase = true) || country.zh.contains(query) || country.code.equals(query, ignoreCase = true))
+/** Match every word across the node name and its country without matching unrelated cities. */
+internal class NodeSearchQuery(query: String) {
+    private val terms = normalized(query).split(WHITESPACE).filter { it.isNotEmpty() }
+
+    fun matches(name: String, code: String?): Boolean {
+        if (terms.isEmpty()) return true
+        val nodeName = normalized(name)
+        val country = Countries.byCode(code)
+        return terms.all { term ->
+            nodeName.contains(term) || country != null && (
+                country.code.equals(term, ignoreCase = true) || country.en.contains(term, ignoreCase = true) || country.zh.contains(term))
+        }
+    }
+
+    private fun normalized(text: String): String =
+        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
+
+    private companion object {
+        val WHITESPACE = Regex("""\s+""")
+    }
 }
 
 private val REGIONAL = Regex("[\\x{1F1E6}-\\x{1F1FF}]")
@@ -184,7 +199,8 @@ internal fun PlaceDeck(
 ) {
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
     val elsewhere = stringResource(R.string.kone_places_elsewhere)
-    val places = nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] }
+    // Pin the row order for this visit so a probe finishing under the finger cannot change the choice.
+    val places = remember(profiles, chinese, elsewhere) { nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] } }
     if (places.isEmpty()) return
     val home = (places.firstOrNull { place -> place.nodes.any { it.id == selectedId } } ?: places.first()).code
     var focus by rememberSaveable { mutableStateOf(home) }
@@ -203,11 +219,14 @@ internal fun PlaceDeck(
     }
     Column(modifier) {
         if (searching) {
-            val allNodes = places.flatMap { group -> group.nodes }
+            val ordered = remember(places) {
+                places.flatMap { place -> place.nodes.map { it to place.code } }.sortedBy { rank(NodeLatency[it.first.id]) }
+            }
             val words = query.trim()
-            val found = allNodes.filter { profile ->
-                nodeMatchesQuery(profile.name, FlagIcons.codeFor(profile.icon, profile.name), words)
-            }.sortedBy { rank(NodeLatency[it.id]) }
+            val found = remember(ordered, words) {
+                val search = NodeSearchQuery(words)
+                ordered.filter { (node, code) -> search.matches(node.name, code) }.map { it.first }
+            }
             fun closeSearch() { query = ""; searching = false }
             BackHandler { closeSearch() }
             SearchField(query, profiles.size, onQuery = { query = it }, onClose = ::closeSearch)
@@ -232,10 +251,12 @@ internal fun PlaceDeck(
             ) { shownCode ->
                 val shown = places.firstOrNull { it.code == shownCode } ?: place
                 Column {
-                    PlaceHeader(
-                        shown,
+                    // The explicit Fastest action uses the latest successful probe even while rows stay put.
+                    val fastest = shown.nodes.minByOrNull { rank(NodeLatency[it.id]) }
+                    val best = fastest?.let { NodeLatency[it.id] }?.takeUnless { it.failed || it.ms == null }
+                    PlaceHeader(shown.copy(best = best),
                         onSearch = if (profiles.size >= SEARCH_FROM) ({ searching = true }) else null,
-                    ) { shown.nodes.firstOrNull { rank(NodeLatency[it.id]) != Int.MAX_VALUE }?.let { onSelect(it.id) } }
+                    ) { if (fastest != null && best != null) onSelect(fastest.id) }
                     // A stationer's double rule under the place's name, drawn out from the middle each time a place opens.
                     DoubleRule(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 6.dp))
                     NodeRows(shown.nodes, selectedId, code = shown.code, showFlags = false, onSelect = onSelect, onEdit = onEdit)
@@ -476,8 +497,8 @@ private fun IndexTime(reading: NodeReading) {
     val good = !reading.failed && reading.health == NodeHealth.Good
     Box(Modifier.widthIn(min = 36.dp), contentAlignment = Alignment.CenterEnd) {
         BText(
-            if (reading.failed) "—" else reading.label.removeSuffix(" ms"),
-            style = indexCaps.copy(fontSize = 12.sp, letterSpacing = 0.6.sp),
+            if (reading.failed) stringResource(R.string.kone_latency_unanswered) else reading.label,
+            style = indexCaps.copy(fontSize = 12.sp, letterSpacing = 0.2.sp),
             color = if (good) ink else healthColor(reading.health, ink),
             fontWeight = if (good) FontWeight.Medium else FontWeight.Bold,
             maxLines = 1,

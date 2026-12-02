@@ -53,8 +53,8 @@ object MaterialIconsLibrary {
     /**
      * Get all icons from all categories
      */
-    private val indexedIcons by lazy { categories.flatMap { it.icons } }
-    private val byId by lazy { indexedIcons.distinctBy { it.id }.associateBy { it.id } }
+    private val indexedIcons by lazy { categories.flatMap { it.icons }.distinctBy { it.id } }
+    private val byId by lazy { indexedIcons.associateBy { it.id } }
 
     fun getAllIcons(): List<ProfileIcon> = indexedIcons
 
@@ -62,6 +62,8 @@ object MaterialIconsLibrary {
      * Get an icon by its ID
      */
     fun getIconById(id: String): ImageVector? = byId[id]?.icon
+
+    fun getLabelById(id: String): String? = byId[id]?.label
 
     /**
      * Get the category name for a given icon ID
@@ -75,16 +77,21 @@ object MaterialIconsLibrary {
         return null
     }
 
-    /**
-     * Search icons by query (searches in both ID and label)
-     */
-    fun searchIcons(query: String): List<ProfileIcon> {
-        if (query.isBlank()) return getAllIcons()
+    private val separators = Regex("""[\s_-]+""")
+    private val searchKeys by lazy {
+        indexedIcons.associate { icon ->
+            icon.id to (icon.id + " " + icon.id.replace("_", "") + " " + icon.label).lowercase(java.util.Locale.ROOT)
+        }
+    }
 
-        val lowercaseQuery = query.lowercase()
-        return getAllIcons().filter {
-            it.id.contains(lowercaseQuery) ||
-                it.label.lowercase().contains(lowercaseQuery)
+    fun searchIcons(query: String, displayNames: Map<String, String> = emptyMap()): List<ProfileIcon> {
+        val words = java.text.Normalizer.normalize(query, java.text.Normalizer.Form.NFKC)
+            .lowercase(java.util.Locale.ROOT).split(separators).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return indexedIcons
+        return indexedIcons.filter { icon ->
+            val original = searchKeys.getValue(icon.id)
+            val translated = displayNames[icon.id].orEmpty()
+            words.all { original.contains(it) || translated.contains(it, ignoreCase = true) }
         }
     }
 
@@ -97,7 +104,7 @@ object MaterialIconsLibrary {
     /**
      * Get total number of icons in the library
      */
-    fun getTotalIconCount(): Int = categories.sumOf { it.icons.size }
+    fun getTotalIconCount(): Int = indexedIcons.size
 
     /**
      * Get category names

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_scan_selection">已选 %1$d / %2$d</string>
+    <string name="kone_scan_select_all">全选</string>
+    <string name="kone_scan_deselect">取消全选</string>
+    <string name="kone_scan_saving">正在保存节点…</string>
+    <string name="kone_scan_unnamed">未命名节点 %1$d</string>
+    <string name="kone_scan_no_usable_nodes">这张二维码里没有可用的节点链接。</string>
+    <string name="kone_scan_album_title">从相册识别</string>
+    <string name="kone_scan_zoom_reset">恢复至 1 倍</string>
+    <string name="kone_scan_torch_on">打开补光</string>
+    <string name="kone_scan_torch_off">关闭补光</string>
+    <string name="kone_import_separator">，</string>
+    <string name="kone_latency_unanswered">无响应</string>
+    <plurals name="kone_scan_commit">
+        <item quantity="other">导入 %1$d 个节点</item>
+    </plurals>
+    <plurals name="kone_scan_rejected">
+        <item quantity="other">有 %1$d 条链接无法识别</item>
+    </plurals>
+    <string name="kone_scan_choose_image">选择其他图片</string>
+</resources>

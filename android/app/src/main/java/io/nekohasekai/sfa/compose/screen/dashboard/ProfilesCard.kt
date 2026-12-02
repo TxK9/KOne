@@ -74,6 +74,7 @@ import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.libbox.ProfileContent
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.selfuse.PairedProfileDialog
+import io.nekohasekai.sfa.selfuse.collectNodeImports
 import io.nekohasekai.sfa.selfuse.ImportedNode
 import cc.txwd.kone.shared.ShareLinkException
 import cc.txwd.kone.shared.ShareLinks
@@ -243,33 +244,9 @@ fun ProfilesCard(
     // [refused] are those already left out before import.
     fun importNodes(count: Int, refused: Int = 0, create: suspend (Int) -> ImportedNode) {
         coroutineScope.launch {
-            val imported = mutableListOf<ImportedNode>()
-            var refusal: String? = null
-            repeat(count) { index ->
-                try {
-                    imported += create(index)
-                } catch (failure: ShareLinkException) {
-                    refusal = failure.message
-                } catch (_: Exception) {
-                    refusal = refusal ?: context.getString(R.string.kone_import_failed)
-                }
-            }
-            imported.firstOrNull()?.let { onProfileSelected(it.profile.id) }
-            val added = imported.count { it.isNew }
-            val kept = imported.size - added
-            val failed = count - imported.size + refused
-            val res = context.resources
-            val message = when {
-                imported.isEmpty() -> refusal ?: context.getString(R.string.kone_import_failed)
-                count == 1 && failed == 0 && added == 1 -> context.getString(R.string.kone_import_selected, imported[0].profile.name)
-                count == 1 && failed == 0 -> context.getString(R.string.kone_import_existing, imported[0].profile.name)
-                else -> listOfNotNull(
-                    res.getQuantityString(R.plurals.kone_import_added, added, added),
-                    if (kept > 0) res.getQuantityString(R.plurals.kone_import_kept, kept, kept) else null,
-                    if (failed > 0) res.getQuantityString(R.plurals.kone_import_refused, failed, failed) else null,
-                ).joinToString(", ")
-            }
-            Toast.makeText(context, message, if (failed > 0) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+            val report = collectNodeImports(count, refused, create)
+            report.firstId?.let(onProfileSelected)
+            Toast.makeText(context, report.message(context), if (report.rejected > 0) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -688,6 +665,8 @@ fun ProfilesCard(
     if (showQRScanSheet) {
         QRScanSheet(
             startWithImage = scanFromImage,
+            reviewNodeBatches = true,
+            saveSingleNode = panel != null,
             titleRes = R.string.kone_scan_import,
             onDismiss = { showQRScanSheet = false },
             onScanResult = { result ->
@@ -695,6 +674,11 @@ fun ProfilesCard(
                 when (result) {
                     // A KOne key belongs on the start page, not among the nodes.
                     is QRScanResult.ClaimLink -> Toast.makeText(context, context.getString(R.string.kone_import_access_key), Toast.LENGTH_SHORT).show()
+                    is QRScanResult.SavedNodes -> {
+                        result.report.firstId?.let(onProfileSelected)
+                        Toast.makeText(context, result.report.message(context), if (result.report.rejected > 0) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+                    }
+                    is QRScanResult.NodeBatch -> Unit // The scanner submits only the approved selection.
                     is QRScanResult.NodeLink -> {
                         // The dashboard panel imports a scanned node like a copied one; the
                         // plain card shows the link in its dialog first.

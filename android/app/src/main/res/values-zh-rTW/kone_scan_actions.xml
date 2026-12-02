@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_scan_selection">已選 %1$d / %2$d</string>
+    <string name="kone_scan_select_all">全選</string>
+    <string name="kone_scan_deselect">取消全選</string>
+    <string name="kone_scan_saving">正在儲存節點…</string>
+    <string name="kone_scan_unnamed">未命名節點 %1$d</string>
+    <string name="kone_scan_no_usable_nodes">這張二維碼裡沒有可用的節點連結。</string>
+    <string name="kone_scan_album_title">從相簿辨識</string>
+    <string name="kone_scan_zoom_reset">恢復至 1 倍</string>
+    <string name="kone_scan_torch_on">開啟補光</string>
+    <string name="kone_scan_torch_off">關閉補光</string>
+    <string name="kone_import_separator">，</string>
+    <string name="kone_latency_unanswered">無回應</string>
+    <plurals name="kone_scan_commit">
+        <item quantity="other">匯入 %1$d 個節點</item>
+    </plurals>
+    <plurals name="kone_scan_rejected">
+        <item quantity="other">有 %1$d 條連結無法辨識</item>
+    </plurals>
+    <string name="kone_scan_choose_image">選擇其他圖片</string>
+</resources>

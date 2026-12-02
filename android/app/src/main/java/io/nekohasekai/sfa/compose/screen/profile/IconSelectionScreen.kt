@@ -1,5 +1,11 @@
 package io.nekohasekai.sfa.compose.screen.profile
 
+import androidx.core.os.ConfigurationCompat
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -86,17 +92,24 @@ import io.nekohasekai.sfa.compose.util.icons.MaterialIconsLibrary
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IconSelectionScreen(currentIconId: String?, onIconSelected: (String?) -> Unit, onNavigateBack: () -> Unit) {
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<String?>(null) }
-    var viewMode by remember { mutableStateOf(IconViewMode.CATEGORIES) }
-    var isSearchActive by remember { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewMode by rememberSaveable { mutableStateOf(IconViewMode.CATEGORIES) }
+    var isSearchActive by rememberSaveable { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
 
-    // Get icons based on current mode
+    val resources = LocalContext.current.resources
+    val languages = ConfigurationCompat.getLocales(LocalConfiguration.current).toLanguageTags()
+    val displayNames = remember(resources, languages) {
+        resources.getStringArray(R.array.kone_icon_names).associate { row ->
+            row.substringBefore('|') to row.substringAfter('|')
+        }
+    }
+
     val displayedIcons =
-        remember(searchQuery, selectedCategory, viewMode) {
+        remember(searchQuery, selectedCategory, viewMode, displayNames) {
             when {
-                searchQuery.isNotEmpty() -> MaterialIconsLibrary.searchIcons(searchQuery)
+                searchQuery.isNotEmpty() -> MaterialIconsLibrary.searchIcons(searchQuery, displayNames)
                 selectedCategory != null -> {
                     MaterialIconsLibrary.categories
                         .find { it.name == selectedCategory }
@@ -299,6 +312,7 @@ fun IconSelectionScreen(currentIconId: String?, onIconSelected: (String?) -> Uni
                                 EmptySearchResult(searchQuery)
                             } else {
                                 IconGrid(
+                                    displayNames = displayNames,
                                     icons = displayedIcons,
                                     currentIconId = currentIconId,
                                     flags = flagResults,
@@ -316,6 +330,7 @@ fun IconSelectionScreen(currentIconId: String?, onIconSelected: (String?) -> Uni
                         // Country flags, drawn as emoji
                         viewMode == IconViewMode.FLAGS -> {
                             IconGrid(
+                                displayNames = displayNames,
                                 icons = emptyList(),
                                 currentIconId = currentIconId,
                                 flags = Countries.all,
@@ -347,6 +362,7 @@ fun IconSelectionScreen(currentIconId: String?, onIconSelected: (String?) -> Uni
                                     )
                                 }
                                 IconGrid(
+                                    displayNames = displayNames,
                                     icons = displayedIcons,
                                     currentIconId = currentIconId,
                                     onIconClick = { icon ->
@@ -361,7 +377,7 @@ fun IconSelectionScreen(currentIconId: String?, onIconSelected: (String?) -> Uni
             }
         }
 
-        val currentLabel = currentIcon?.let { (id, _) -> MaterialIconsLibrary.getAllIcons().find { it.id == id }?.label ?: id } ?: currentFlag?.displayName()
+        val currentLabel = currentIcon?.let { (id, _) -> displayNames[id] ?: MaterialIconsLibrary.getLabelById(id) ?: id } ?: currentFlag?.displayName()
         if (currentLabel != null) {
             // What the node wears now, in one line at the foot of the page.
             Row(
@@ -434,14 +450,16 @@ private fun CategoryRow(category: IconCategory, hasSelectedIcon: Boolean, onClic
 
 @Composable
 private fun IconGrid(
+    displayNames: Map<String, String>,
     icons: List<ProfileIcon>,
     currentIconId: String?,
     onIconClick: (ProfileIcon) -> Unit,
     flags: List<Country> = emptyList(),
     onFlagClick: (Country) -> Unit = {},
 ) {
+    val cellWidth = with(LocalDensity.current) { maxOf(76.dp, 66.sp.toDp()) }
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 72.dp),
+        columns = GridCells.Adaptive(minSize = cellWidth),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -452,9 +470,10 @@ private fun IconGrid(
                 onClick = { onFlagClick(country) },
             )
         }
-        items(icons) { icon ->
+        items(icons, key = { it.id }) { icon ->
             IconGridItem(
                 icon = icon,
+                label = displayNames[icon.id] ?: icon.label,
                 isSelected = currentIconId == icon.id,
                 onClick = { onIconClick(icon) },
             )
@@ -475,7 +494,7 @@ private fun GridCell(label: String, isSelected: Boolean, onClick: () -> Unit, gl
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
+            .heightIn(min = with(LocalDensity.current) { maxOf(78.dp, 36.sp.toDp() + 40.dp) })
             .clip(shape)
             .background(if (clear) Color.Transparent else ink.copy(alpha = 0.05f + 0.05f * ring))
             .border(1.dp, ink.copy(alpha = 0.55f * ring), shape)
@@ -493,15 +512,15 @@ private fun GridCell(label: String, isSelected: Boolean, onClick: () -> Unit, gl
                 textAlign = TextAlign.Center,
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             ),
-            minSp = 8f,
+            minSp = 11f,
             lines = 2,
         )
     }
 }
 
 @Composable
-private fun IconGridItem(icon: ProfileIcon, isSelected: Boolean, onClick: () -> Unit) {
-    GridCell(icon.label, isSelected, onClick) {
+private fun IconGridItem(icon: ProfileIcon, label: String, isSelected: Boolean, onClick: () -> Unit) {
+    GridCell(label, isSelected, onClick) {
         Icon(imageVector = icon.icon, contentDescription = null, modifier = Modifier.size(28.dp))
     }
 }

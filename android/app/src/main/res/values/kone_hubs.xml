@@ -86,8 +86,8 @@
     <string name="kone_import_clipboard">Import from clipboard</string>
     <string name="kone_import_clipboard_hint">Read copied node links</string>
     <string name="kone_import_failed">Could not import this link. Check it and try again.</string>
-    <string name="kone_import_selected">Imported and selected %1$s</string>
-    <string name="kone_import_existing">%1$s already exists and is selected.</string>
+    <string name="kone_import_selected">Imported %1$s</string>
+    <string name="kone_import_existing">%1$s is already in your node list.</string>
     <plurals name="kone_import_added">
         <item quantity="one">Imported %d node</item>
         <item quantity="other">Imported %d nodes</item>
