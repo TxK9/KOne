@@ -427,8 +427,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
     fun pauseForImagePicker(): Boolean {
         val state = _uiState.value
         if (!sessionOpen || pickingImage || state.isDecodingImage || state.savingNodes || state.result != null) return false
-        showingError.set(false)
-        _uiState.update { it.copy(errorMessage = null) }
+        // Retain the camera or image error if the user cancels the external picker.
         pickingImage = true
         releaseAnalyzer()
         return true
@@ -441,6 +440,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
 
     fun imagePickerUnavailable() {
         pickingImage = false
+        showingError.set(false)
         showScanError(getApplication<Application>().getString(R.string.knine_qr_error_picker))
     }
 

@@ -10,6 +10,21 @@
   }
   fitViewport();
   window.addEventListener('resize', fitViewport);
+  // Each city has its own renderers. All use the same immutable metadata for this WebView.
+  let library;
+  function sceneData(id) {
+    if (!library) {
+      const read = async name => {
+        const response = await fetch(name);
+        if (!response.ok) throw Error('Missing bundled resource');
+        return response.json();
+      };
+      library = Promise.all(['catalog.json', 'motion.json', 'life.json'].map(read))
+        .then(([catalog, motion, life]) => ({first: catalog[0], scenes: new Map(catalog.map(s => [s.id, s])), motion, life}))
+        .catch(error => { library = null; throw error; });
+    }
+    return library.then(data => [data.scenes.get(id) || data.first, data.motion, data.life]);
+  }
   const runtime = slot => slot?.frame.contentWindow?.KOneWallpaper;
   function discard(slot) {
     if (!slot) return;
@@ -22,7 +37,12 @@
     if (pending?.key === key) return;
     discard(pending);
     pending = null;
-    if (current?.key === key) return;
+    if (current?.key === key) {
+      runtime(current)?.active(active);
+      return;
+    }
+    // Keep the outgoing painting on screen, but give its frame budget to the incoming city.
+    runtime(current)?.active(false);
     discard(outgoing);
     outgoing = null;
     const frame = document.createElement('iframe');
@@ -38,6 +58,7 @@
     if (event.data.type === 'city-failed') {
       discard(next);
       pending = null;
+      runtime(current)?.active(active);
       return;
     }
     if (event.data.type !== 'city-ready') return;
@@ -64,12 +85,17 @@
     } else finish();
   });
   window.KOneCity = {
-    select,
+    select, sceneData,
+    isActive() { return active; },
     daylight(scene) {
       if (!current || current.scene !== scene) return '';
       return current.frame.contentDocument?.getElementById('stage')?.style.getPropertyValue('--daylight') || '';
     },
-    active(value) { active = !!value; runtime(current)?.active(active); },
+    active(value) {
+      active = !!value;
+      runtime(pending)?.active(active);
+      runtime(current)?.active(active && !pending);
+    },
     connected(value) { connected = !!value; runtime(current)?.connected(connected); },
     sweep(back) { runtime(current)?.sweep(back); },
   };

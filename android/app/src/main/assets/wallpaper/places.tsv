@@ -1,0 +1,302 @@
+original	new-york	New York	US	United States	Original	America/New_York
+east-river	new-york	New York	US	United States	East River	America/New_York
+harbor	new-york	New York	US	United States	Harbor	America/New_York
+sydney-harbour	sydney	Sydney	AU	Australia	Sydney Harbour	Australia/Sydney
+san-francisco-bay	san-francisco	San Francisco	US	United States	San Francisco Bay	America/Los_Angeles
+london-thames	london	London	GB	United Kingdom	London Thames	Europe/London
+paris-seine	paris	Paris	FR	France	Paris Seine	Europe/Paris
+venice-lagoon	venice	Venice	IT	Italy	Venice Lagoon	Europe/Rome
+amsterdam-canals	amsterdam	Amsterdam	NL	Netherlands	Amsterdam Canals	Europe/Amsterdam
+istanbul-bosphorus	istanbul	Istanbul	TR	Turkey	Istanbul Bosphorus	Europe/Istanbul
+dubai-marina	dubai	Dubai	AE	United Arab Emirates	Dubai Marina	Asia/Dubai
+rio-bay	rio	Rio	BR	Brazil	Rio Bay	America/Sao_Paulo
+tokyo-bay	tokyo	Tokyo	JP	Japan	Tokyo Bay	Asia/Tokyo
+osaka-river	osaka	Osaka	JP	Japan	Osaka River	Asia/Tokyo
+kyoto-higashiyama	kyoto	Kyoto	JP	Japan	Kyoto Higashiyama	Asia/Tokyo
+seoul-han	seoul	Seoul	KR	South Korea	Seoul Han	Asia/Seoul
+busan-bay	busan	Busan	KR	South Korea	Busan Bay	Asia/Seoul
+singapore-marina	singapore	Singapore	SG	Singapore	Singapore Marina	Asia/Singapore
+bangkok-river	bangkok	Bangkok	TH	Thailand	Bangkok River	Asia/Bangkok
+kuala-lumpur-skyline	kuala-lumpur	Kuala Lumpur	MY	Malaysia	Kuala Lumpur Skyline	Asia/Kuala_Lumpur
+ho-chi-minh-saigon	ho-chi-minh	Ho Chi Minh	VN	Vietnam	Ho Chi Minh Saigon	Asia/Ho_Chi_Minh
+jakarta-waterfront	jakarta	Jakarta	ID	Indonesia	Jakarta Waterfront	Asia/Jakarta
+toronto-lake	toronto	Toronto	CA	Canada	Toronto Lake	America/Toronto
+vancouver-harbour	vancouver	Vancouver	CA	Canada	Vancouver Harbour	America/Vancouver
+mexico-city-reforma	mexico-city	Mexico City	MX	Mexico	Mexico City Reforma	America/Mexico_City
+cancun-coast	cancun	Cancun	MX	Mexico	Cancun Coast	America/Cancun
+auckland-harbour	auckland	Auckland	NZ	New Zealand	Auckland Harbour	Pacific/Auckland
+cairo-nile	cairo	Cairo	EG	Egypt	Cairo Nile	Africa/Cairo
+cape-town-waterfront	cape-town	Cape Town	ZA	South Africa	Cape Town Waterfront	Africa/Johannesburg
+mumbai-harbour	mumbai	Mumbai	IN	India	Mumbai Harbour	Asia/Kolkata
+delhi-india-gate	delhi	Delhi	IN	India	Delhi India Gate	Asia/Kolkata
+surabaya-harbour	surabaya	Surabaya	ID	Indonesia	Surabaya Harbour	Asia/Jakarta
+berlin-spree	berlin	Berlin	DE	Germany	Berlin Spree	Europe/Berlin
+hamburg-elbe	hamburg	Hamburg	DE	Germany	Hamburg Elbe	Europe/Berlin
+barcelona-coast	barcelona	Barcelona	ES	Spain	Barcelona Coast	Europe/Madrid
+madrid-plaza	madrid	Madrid	ES	Spain	Madrid Plaza	Europe/Madrid
+lisbon-tagus	lisbon	Lisbon	PT	Portugal	Lisbon Tagus	Europe/Lisbon
+athens-acropolis	athens	Athens	GR	Greece	Athens Acropolis	Europe/Athens
+zurich-lake	zurich	Zurich	CH	Switzerland	Zurich Lake	Europe/Zurich
+stockholm-waterfront	stockholm	Stockholm	SE	Sweden	Stockholm Waterfront	Europe/Stockholm
+oslo-fjord	oslo	Oslo	NO	Norway	Oslo Fjord	Europe/Oslo
+helsinki-harbour	helsinki	Helsinki	FI	Finland	Helsinki Harbour	Europe/Helsinki
+shanghai-huangpu	shanghai	Shanghai	CN	China	Shanghai Huangpu	Asia/Shanghai
+beijing-palace	beijing	Beijing	CN	China	Beijing Palace	Asia/Shanghai
+shenzhen-bay	shenzhen	Shenzhen	CN	China	Shenzhen Bay	Asia/Shanghai
+guangzhou-pearl	guangzhou	Guangzhou	CN	China	Guangzhou Pearl	Asia/Shanghai
+chongqing-rivers	chongqing	Chongqing	CN	China	Chongqing Rivers	Asia/Shanghai
+hangzhou-lake	hangzhou	Hangzhou	CN	China	Hangzhou Lake	Asia/Shanghai
+hong-kong-harbour	hong-kong	Hong Kong	CN	China	Hong Kong Harbour	Asia/Hong_Kong
+macau-old-town	macau	Macau	CN	China	Macau Old Town	Asia/Macau
+luoyang-yingtian-gate	luoyang	Luoyang	CN	China	Luoyang Yingtian Gate	Asia/Shanghai
+los-angeles-griffith	los-angeles	Los Angeles	US	United States	Los Angeles Griffith	America/Los_Angeles
+chicago-river	chicago	Chicago	US	United States	Chicago River	America/Chicago
+washington-mall	washington-dc	Washington, D.C.	US	United States	Washington Mall	America/New_York
+boston-harbour	boston	Boston	US	United States	Boston Harbour	America/New_York
+seattle-elliott-bay	seattle	Seattle	US	United States	Seattle Elliott Bay	America/Los_Angeles
+san-diego-bay	san-diego	San Diego	US	United States	San Diego Bay	America/Los_Angeles
+miami-biscayne-bay	miami	Miami	US	United States	Miami Biscayne Bay	America/New_York
+las-vegas-strip	las-vegas	Las Vegas	US	United States	Las Vegas Strip	America/Los_Angeles
+philadelphia-schuylkill	philadelphia	Philadelphia	US	United States	Philadelphia Schuylkill	America/New_York
+san-antonio-riverwalk	san-antonio	San Antonio	US	United States	San Antonio Riverwalk	America/Chicago
+austin-lady-bird-lake	austin	Austin	US	United States	Austin Lady Bird Lake	America/Chicago
+dallas-trinity	dallas	Dallas	US	United States	Dallas Trinity	America/Chicago
+houston-buffalo-bayou	houston	Houston	US	United States	Houston Buffalo Bayou	America/Chicago
+denver-civic-center	denver	Denver	US	United States	Denver Civic Center	America/Denver
+salt-lake-capitol	salt-lake-city	Salt Lake City	US	United States	Salt Lake Capitol	America/Denver
+portland-willamette	portland	Portland	US	United States	Portland Willamette	America/Los_Angeles
+atlanta-midtown	atlanta	Atlanta	US	United States	Atlanta Midtown	America/New_York
+new-orleans-mississippi	new-orleans	New Orleans	US	United States	New Orleans Mississippi	America/Chicago
+honolulu-waikiki	honolulu	Honolulu	US	United States	Honolulu Waikiki	Pacific/Honolulu
+detroit-river	detroit	Detroit	US	United States	Detroit River	America/Detroit
+minneapolis-mississippi	minneapolis	Minneapolis	US	United States	Minneapolis Mississippi	America/Chicago
+pittsburgh-confluence	pittsburgh	Pittsburgh	US	United States	Pittsburgh Confluence	America/New_York
+st-louis-mississippi	st-louis	St. Louis	US	United States	St. Louis Mississippi	America/Chicago
+baltimore-inner-harbour	baltimore	Baltimore	US	United States	Baltimore Inner Harbour	America/New_York
+savannah-river	savannah	Savannah	US	United States	Savannah River	America/New_York
+charleston-harbour	charleston	Charleston	US	United States	Charleston Harbour	America/New_York
+melbourne-yarra	melbourne	Melbourne	AU	Australia	Melbourne Yarra	Australia/Melbourne
+brisbane-river	brisbane	Brisbane	AU	Australia	Brisbane River	Australia/Brisbane
+perth-swan-river	perth	Perth	AU	Australia	Perth Swan River	Australia/Perth
+adelaide-torrens	adelaide	Adelaide	AU	Australia	Adelaide Torrens	Australia/Adelaide
+canberra-burley-griffin	canberra	Canberra	AU	Australia	Canberra Burley Griffin	Australia/Sydney
+hobart-constitution-dock	hobart	Hobart	AU	Australia	Hobart Constitution Dock	Australia/Hobart
+darwin-waterfront	darwin	Darwin	AU	Australia	Darwin Waterfront	Australia/Darwin
+gold-coast-surfers	gold-coast	Gold Coast	AU	Australia	Gold Coast Surfers	Australia/Brisbane
+cairns-esplanade	cairns	Cairns	AU	Australia	Cairns Esplanade	Australia/Brisbane
+wellington-lambton-harbour	wellington	Wellington	NZ	New Zealand	Wellington Lambton Harbour	Pacific/Auckland
+christchurch-avon	christchurch	Christchurch	NZ	New Zealand	Christchurch Avon	Pacific/Auckland
+queenstown-wakatipu	queenstown	Queenstown	NZ	New Zealand	Queenstown Wakatipu	Pacific/Auckland
+montreal-old-port	montreal	Montreal	CA	Canada	Montreal Old Port	America/Toronto
+quebec-st-lawrence	quebec-city	Quebec City	CA	Canada	Quebec St. Lawrence	America/Toronto
+ottawa-parliament	ottawa	Ottawa	CA	Canada	Ottawa Parliament	America/Toronto
+calgary-bow-river	calgary	Calgary	CA	Canada	Calgary Bow River	America/Edmonton
+edmonton-river-valley	edmonton	Edmonton	CA	Canada	Edmonton River Valley	America/Edmonton
+halifax-harbour	halifax	Halifax	CA	Canada	Halifax Harbour	America/Halifax
+victoria-inner-harbour	victoria	Victoria	CA	Canada	Victoria Inner Harbour	America/Vancouver
+winnipeg-forks	winnipeg	Winnipeg	CA	Canada	Winnipeg Forks	America/Winnipeg
+guadalajara-cathedral	guadalajara	Guadalajara	MX	Mexico	Guadalajara Cathedral	America/Mexico_City
+monterrey-santa-lucia	monterrey	Monterrey	MX	Mexico	Monterrey Santa Lucia	America/Monterrey
+merida-cathedral	merida	Merida	MX	Mexico	Merida Cathedral	America/Merida
+oaxaca-santo-domingo	oaxaca	Oaxaca	MX	Mexico	Oaxaca Santo Domingo	America/Mexico_City
+uk-edinburgh-castle	edinburgh	Edinburgh	GB	United Kingdom	Edinburgh Castle	Europe/London
+uk-bath-royal-crescent	bath	Bath	GB	United Kingdom	Bath Royal Crescent	Europe/London
+uk-oxford-radcliffe	oxford	Oxford	GB	United Kingdom	Oxford Radcliffe	Europe/London
+uk-cambridge-kings-backs	cambridge	Cambridge	GB	United Kingdom	Cambridge Kings Backs	Europe/London
+uk-york-minstertown	york	York	GB	United Kingdom	York Minster Town	Europe/London
+uk-liverpool-mersey	liverpool	Liverpool	GB	United Kingdom	Liverpool Mersey	Europe/London
+uk-bristol-clifton	bristol	Bristol	GB	United Kingdom	Bristol Clifton	Europe/London
+uk-cardiff-castle	cardiff	Cardiff	GB	United Kingdom	Cardiff Castle	Europe/London
+uk-belfast-city-hall	belfast	Belfast	GB	United Kingdom	Belfast City Hall	Europe/London
+france-lyon-saone	lyon	Lyon	FR	France	Lyon Saone	Europe/Paris
+france-nice-baie	nice	Nice	FR	France	Nice Baie	Europe/Paris
+france-marseille-vieux-port	marseille	Marseille	FR	France	Marseille Vieux Port	Europe/Paris
+france-bordeaux-bourse	bordeaux	Bordeaux	FR	France	Bordeaux Bourse	Europe/Paris
+france-strasbourg-petite-france	strasbourg	Strasbourg	FR	France	Strasbourg Petite France	Europe/Paris
+france-nantes-dukes	nantes	Nantes	FR	France	Nantes Dukes	Europe/Paris
+france-rouen-cathedral	rouen	Rouen	FR	France	Rouen Cathedral	Europe/Paris
+france-toulouse-capitole	toulouse	Toulouse	FR	France	Toulouse Capitole	Europe/Paris
+france-lille-grand-place	lille	Lille	FR	France	Lille Grand Place	Europe/Paris
+italy-rome-forum	rome	Rome	IT	Italy	Rome Forum	Europe/Rome
+italy-florence-duomo	florence	Florence	IT	Italy	Florence Duomo	Europe/Rome
+italy-milan-duomo	milan	Milan	IT	Italy	Milan Duomo	Europe/Rome
+italy-naples-bay	naples	Naples	IT	Italy	Naples Bay	Europe/Rome
+italy-genoa-porto-antico	genoa	Genoa	IT	Italy	Genoa Porto Antico	Europe/Rome
+italy-bologna-due-torri	bologna	Bologna	IT	Italy	Bologna Due Torri	Europe/Rome
+italy-verona-pietra	verona	Verona	IT	Italy	Verona Pietra	Europe/Rome
+italy-pisa-miracoli	pisa	Pisa	IT	Italy	Pisa Miracoli	Europe/Rome
+italy-siena-campo	siena	Siena	IT	Italy	Siena Campo	Europe/Rome
+netherlands-rotterdam-erasmus	rotterdam	Rotterdam	NL	Netherlands	Rotterdam Erasmus	Europe/Amsterdam
+netherlands-utrecht-dom	utrecht	Utrecht	NL	Netherlands	Utrecht Dom	Europe/Amsterdam
+netherlands-delft-markt	delft	Delft	NL	Netherlands	Delft Markt	Europe/Amsterdam
+netherlands-leiden-rapenburg	leiden	Leiden	NL	Netherlands	Leiden Rapenburg	Europe/Amsterdam
+netherlands-haarlem-grote-markt	haarlem	Haarlem	NL	Netherlands	Haarlem Grote Markt	Europe/Amsterdam
+netherlands-maastricht-servaas	maastricht	Maastricht	NL	Netherlands	Maastricht Servaas	Europe/Amsterdam
+netherlands-groningen-martini	groningen	Groningen	NL	Netherlands	Groningen Martini	Europe/Amsterdam
+netherlands-the-hague-binnenhof	the-hague	The Hague	NL	Netherlands	The Hague Binnenhof	Europe/Amsterdam
+netherlands-eindhoven-catharina	eindhoven	Eindhoven	NL	Netherlands	Eindhoven Catharina	Europe/Amsterdam
+spain-valencia-cathedral	valencia	Valencia	ES	Spain	Valencia Cathedral	Europe/Madrid
+spain-seville-giralda	seville	Seville	ES	Spain	Seville Giralda	Europe/Madrid
+spain-granada-alhambra	granada	Granada	ES	Spain	Granada Alhambra	Europe/Madrid
+spain-bilbao-guggenheim	bilbao	Bilbao	ES	Spain	Bilbao Guggenheim	Europe/Madrid
+spain-cordoba-roman-bridge	cordoba	Cordoba	ES	Spain	Cordoba Roman Bridge	Europe/Madrid
+spain-toledo-alcazar	toledo	Toledo	ES	Spain	Toledo Alcazar	Europe/Madrid
+spain-malaga-alcazaba	malaga	Malaga	ES	Spain	Malaga Alcazaba	Europe/Madrid
+spain-zaragoza-pilar	zaragoza	Zaragoza	ES	Spain	Zaragoza Pilar	Europe/Madrid
+portugal-porto-douro	porto	Porto	PT	Portugal	Porto Douro	Europe/Lisbon
+portugal-coimbra-university	coimbra	Coimbra	PT	Portugal	Coimbra University	Europe/Lisbon
+portugal-aveiro-canal	aveiro	Aveiro	PT	Portugal	Aveiro Canal	Europe/Lisbon
+portugal-braga-bom-jesus	braga	Braga	PT	Portugal	Braga Bom Jesus	Europe/Lisbon
+portugal-guimaraes-castle	guimaraes	Guimaraes	PT	Portugal	Guimaraes Castle	Europe/Lisbon
+portugal-faro-ria-formosa	faro	Faro	PT	Portugal	Faro Ria Formosa	Europe/Lisbon
+portugal-funchal-bay	funchal	Funchal	PT	Portugal	Funchal Bay	Atlantic/Madeira
+portugal-evora-roman-temple	evora	Evora	PT	Portugal	Evora Roman Temple	Europe/Lisbon
+portugal-viana-do-castelo-santa-luzia	viana-do-castelo	Viana do Castelo	PT	Portugal	Viana do Castelo Santa Luzia	Europe/Lisbon
+germany-munich-marienplatz	munich	Munich	DE	Germany	Munich Marienplatz	Europe/Berlin
+germany-cologne-rhine	cologne	Cologne	DE	Germany	Cologne Rhine	Europe/Berlin
+germany-dresden-elbe	dresden	Dresden	DE	Germany	Dresden Elbe	Europe/Berlin
+germany-frankfurt-main	frankfurt	Frankfurt	DE	Germany	Frankfurt Main	Europe/Berlin
+germany-heidelberg-neckar	heidelberg	Heidelberg	DE	Germany	Heidelberg Neckar	Europe/Berlin
+germany-lubeck-holstentor	lubeck	Lubeck	DE	Germany	Lubeck Holstentor	Europe/Berlin
+germany-nuremberg-kaiserburg	nuremberg	Nuremberg	DE	Germany	Nuremberg Kaiserburg	Europe/Berlin
+germany-stuttgart-schlossplatz	stuttgart	Stuttgart	DE	Germany	Stuttgart Schlossplatz	Europe/Berlin
+greece-thessaloniki-white-tower	thessaloniki	Thessaloniki	GR	Greece	Thessaloniki White Tower	Europe/Athens
+greece-chania-venetian-harbour	chania	Chania	GR	Greece	Chania Venetian Harbour	Europe/Athens
+greece-rhodes-old-town	rhodes	Rhodes	GR	Greece	Rhodes Old Town	Europe/Athens
+greece-corfu-old-fortress	corfu	Corfu	GR	Greece	Corfu Old Fortress	Europe/Athens
+greece-nafplio-bourtzi	nafplio	Nafplio	GR	Greece	Nafplio Bourtzi	Europe/Athens
+greece-heraklion-koules	heraklion	Heraklion	GR	Greece	Heraklion Koules	Europe/Athens
+greece-volos-pagasetic	volos	Volos	GR	Greece	Volos Pagasetic	Europe/Athens
+greece-patras-cathedral	patras	Patras	GR	Greece	Patras Cathedral	Europe/Athens
+greece-kavala-panagia	kavala	Kavala	GR	Greece	Kavala Panagia	Europe/Athens
+switzerland-geneva-lake	geneva	Geneva	CH	Switzerland	Geneva Lake	Europe/Zurich
+yokohama-minato-mirai	yokohama	Yokohama	JP	Japan	Yokohama Minato Mirai	Asia/Tokyo
+kobe-meriken	kobe	Kobe	JP	Japan	Kobe Meriken	Asia/Tokyo
+nara-todaiji	nara	Nara	JP	Japan	Nara Todaiji	Asia/Tokyo
+hiroshima-motoyasu	hiroshima	Hiroshima	JP	Japan	Hiroshima Motoyasu	Asia/Tokyo
+sapporo-clock-tower	sapporo	Sapporo	JP	Japan	Sapporo Clock Tower	Asia/Tokyo
+fukuoka-momochi	fukuoka	Fukuoka	JP	Japan	Fukuoka Momochi	Asia/Tokyo
+kanazawa-castle	kanazawa	Kanazawa	JP	Japan	Kanazawa Castle	Asia/Tokyo
+incheon-songdo	incheon	Incheon	KR	South Korea	Incheon Songdo	Asia/Seoul
+suwon-hwaseong	suwon	Suwon	KR	South Korea	Suwon Hwaseong	Asia/Seoul
+gyeongju-cheomseongdae	gyeongju	Gyeongju	KR	South Korea	Gyeongju Cheomseongdae	Asia/Seoul
+jeonju-hanok	jeonju	Jeonju	KR	South Korea	Jeonju Hanok	Asia/Seoul
+gangneung-gyeongpo	gangneung	Gangneung	KR	South Korea	Gangneung Gyeongpo	Asia/Seoul
+sokcho-expo	sokcho	Sokcho	KR	South Korea	Sokcho Expo	Asia/Seoul
+yeosu-harbor	yeosu	Yeosu	KR	South Korea	Yeosu Harbor	Asia/Seoul
+jeju-gwandeokjeong	jeju	Jeju	KR	South Korea	Jeju Gwandeokjeong	Asia/Seoul
+singapore-boat-quay	singapore	Singapore	SG	Singapore	Singapore Boat Quay	Asia/Singapore
+singapore-chinatown	singapore	Singapore	SG	Singapore	Singapore Chinatown	Asia/Singapore
+singapore-little-india	singapore	Singapore	SG	Singapore	Singapore Little India	Asia/Singapore
+singapore-kampong-glam	singapore	Singapore	SG	Singapore	Singapore Kampong Glam	Asia/Singapore
+singapore-orchard	singapore	Singapore	SG	Singapore	Singapore Orchard	Asia/Singapore
+singapore-botanic-gardens	singapore	Singapore	SG	Singapore	Singapore Botanic Gardens	Asia/Singapore
+singapore-sentosa	singapore	Singapore	SG	Singapore	Singapore Sentosa	Asia/Singapore
+singapore-jurong-lake	singapore	Singapore	SG	Singapore	Singapore Jurong Lake	Asia/Singapore
+singapore-changi-beach	singapore	Singapore	SG	Singapore	Singapore Changi Beach	Asia/Singapore
+chiang-mai-chedi	chiang-mai	Chiang Mai	TH	Thailand	Chiang Mai Chedi	Asia/Bangkok
+chiang-rai-white-temple	chiang-rai	Chiang Rai	TH	Thailand	Chiang Rai White Temple	Asia/Bangkok
+ayutthaya-chaiwat	ayutthaya	Ayutthaya	TH	Thailand	Ayutthaya Chaiwat	Asia/Bangkok
+sukhothai-mahathat	sukhothai	Sukhothai	TH	Thailand	Sukhothai Mahathat	Asia/Bangkok
+phuket-old-town	phuket	Phuket	TH	Thailand	Phuket Old Town	Asia/Bangkok
+pattaya-bay	pattaya	Pattaya	TH	Thailand	Pattaya Bay	Asia/Bangkok
+hua-hin-station	hua-hin	Hua Hin	TH	Thailand	Hua Hin Station	Asia/Bangkok
+nakhon-si-thammarat-temple	nakhon-si-thammarat	Nakhon Si Thammarat	TH	Thailand	Nakhon Si Thammarat Temple	Asia/Bangkok
+songkhla-old-town	songkhla	Songkhla	TH	Thailand	Songkhla Old Town	Asia/Bangkok
+george-town-khoo	george-town	George Town	MY	Malaysia	George Town Khoo	Asia/Kuala_Lumpur
+melaka-river	melaka	Melaka	MY	Malaysia	Melaka River	Asia/Kuala_Lumpur
+ipoh-station	ipoh	Ipoh	MY	Malaysia	Ipoh Station	Asia/Kuala_Lumpur
+johor-bahru-sultan-ibrahim	johor-bahru	Johor Bahru	MY	Malaysia	Johor Bahru Sultan Ibrahim	Asia/Kuala_Lumpur
+putrajaya-mosque	putrajaya	Putrajaya	MY	Malaysia	Putrajaya Mosque	Asia/Kuala_Lumpur
+kuching-waterfront	kuching	Kuching	MY	Malaysia	Kuching Waterfront	Asia/Kuching
+kota-kinabalu-state-mosque	kota-kinabalu	Kota Kinabalu	MY	Malaysia	Kota Kinabalu State Mosque	Asia/Kuching
+kuala-terengganu-drawbridge	kuala-terengganu	Kuala Terengganu	MY	Malaysia	Kuala Terengganu Drawbridge	Asia/Kuala_Lumpur
+alor-setar-zahir	alor-setar	Alor Setar	MY	Malaysia	Alor Setar Zahir	Asia/Kuala_Lumpur
+hanoi-opera	hanoi	Hanoi	VN	Vietnam	Hanoi Opera	Asia/Ho_Chi_Minh
+da-nang-han	da-nang	Da Nang	VN	Vietnam	Da Nang Han	Asia/Ho_Chi_Minh
+hoi-an-river	hoi-an	Hoi An	VN	Vietnam	Hoi An River	Asia/Ho_Chi_Minh
+hue-citadel	hue	Hue	VN	Vietnam	Hue Citadel	Asia/Ho_Chi_Minh
+ha-long-bay	ha-long	Ha Long	VN	Vietnam	Ha Long Bay	Asia/Ho_Chi_Minh
+nha-trang-tram-huong	nha-trang	Nha Trang	VN	Vietnam	Nha Trang Tram Huong	Asia/Ho_Chi_Minh
+can-tho-ninh-kieu	can-tho	Can Tho	VN	Vietnam	Can Tho Ninh Kieu	Asia/Ho_Chi_Minh
+da-lat-station	da-lat	Da Lat	VN	Vietnam	Da Lat Station	Asia/Ho_Chi_Minh
+vung-tau-bai-truoc	vung-tau	Vung Tau	VN	Vietnam	Vung Tau Bai Truoc	Asia/Ho_Chi_Minh
+yogyakarta-tugu	yogyakarta	Yogyakarta	ID	Indonesia	Yogyakarta Tugu	Asia/Jakarta
+bandung-gedung-sate	bandung	Bandung	ID	Indonesia	Bandung Gedung Sate	Asia/Jakarta
+semarang-lawang-sewu	semarang	Semarang	ID	Indonesia	Semarang Lawang Sewu	Asia/Jakarta
+surakarta-mangkunegaran	surakarta	Surakarta	ID	Indonesia	Surakarta Mangkunegaran	Asia/Jakarta
+denpasar-bajra	denpasar	Denpasar	ID	Indonesia	Denpasar Bajra	Asia/Makassar
+makassar-losari	makassar	Makassar	ID	Indonesia	Makassar Losari	Asia/Makassar
+malang-city-hall	malang	Malang	ID	Indonesia	Malang City Hall	Asia/Jakarta
+palembang-ampera	palembang	Palembang	ID	Indonesia	Palembang Ampera	Asia/Jakarta
+jaipur-hawa-mahal	jaipur	Jaipur	IN	India	Jaipur Hawa Mahal	Asia/Kolkata
+agra-taj-mahal	agra	Agra	IN	India	Agra Taj Mahal	Asia/Kolkata
+varanasi-ghats	varanasi	Varanasi	IN	India	Varanasi Ghats	Asia/Kolkata
+kolkata-victoria	kolkata	Kolkata	IN	India	Kolkata Victoria	Asia/Kolkata
+chennai-central	chennai	Chennai	IN	India	Chennai Central	Asia/Kolkata
+bengaluru-vidhana	bengaluru	Bengaluru	IN	India	Bengaluru Vidhana	Asia/Kolkata
+hyderabad-charminar	hyderabad	Hyderabad	IN	India	Hyderabad Charminar	Asia/Kolkata
+udaipur-city-palace	udaipur	Udaipur	IN	India	Udaipur City Palace	Asia/Kolkata
+gothenburg-lilla-bommen	gothenburg	Gothenburg	SE	Sweden	Gothenburg Lilla Bommen	Europe/Stockholm
+malmo-western-harbour	malmo	Malmo	SE	Sweden	Malmo Western Harbour	Europe/Stockholm
+uppsala-fyris	uppsala	Uppsala	SE	Sweden	Uppsala Fyris	Europe/Stockholm
+visby-harbour	visby	Visby	SE	Sweden	Visby Harbour	Europe/Stockholm
+lund-cathedral	lund	Lund	SE	Sweden	Lund Cathedral	Europe/Stockholm
+karlskrona-stumholmen	karlskrona	Karlskrona	SE	Sweden	Karlskrona Stumholmen	Europe/Stockholm
+helsingborg-waterfront	helsingborg	Helsingborg	SE	Sweden	Helsingborg Waterfront	Europe/Stockholm
+norrkoping-industrial	norrkoping	Norrkoping	SE	Sweden	Norrkoping Industrial	Europe/Stockholm
+orebro-castle	orebro	Orebro	SE	Sweden	Orebro Castle	Europe/Stockholm
+bergen-bryggen	bergen	Bergen	NO	Norway	Bergen Bryggen	Europe/Oslo
+trondheim-nidelva	trondheim	Trondheim	NO	Norway	Trondheim Nidelva	Europe/Oslo
+stavanger-vagen	stavanger	Stavanger	NO	Norway	Stavanger Vagen	Europe/Oslo
+tromso-strait	tromso	Tromso	NO	Norway	Tromso Strait	Europe/Oslo
+alesund-brosundet	alesund	Alesund	NO	Norway	Alesund Brosundet	Europe/Oslo
+kristiansand-otterdalsparken	kristiansand	Kristiansand	NO	Norway	Kristiansand Otterdalsparken	Europe/Oslo
+fredrikstad-glomma	fredrikstad	Fredrikstad	NO	Norway	Fredrikstad Glomma	Europe/Oslo
+bodo-harbour	bodo	Bodo	NO	Norway	Bodo Harbour	Europe/Oslo
+drammen-river	drammen	Drammen	NO	Norway	Drammen River	Europe/Oslo
+turku-aura	turku	Turku	FI	Finland	Turku Aura	Europe/Helsinki
+tampere-laukontori	tampere	Tampere	FI	Finland	Tampere Laukontori	Europe/Helsinki
+oulu-market	oulu	Oulu	FI	Finland	Oulu Market	Europe/Helsinki
+porvoo-river	porvoo	Porvoo	FI	Finland	Porvoo River	Europe/Helsinki
+kuopio-harbour	kuopio	Kuopio	FI	Finland	Kuopio Harbour	Europe/Helsinki
+lahti-vesijarvi	lahti	Lahti	FI	Finland	Lahti Vesijarvi	Europe/Helsinki
+jyvaskyla-lutakko	jyvaskyla	Jyvaskyla	FI	Finland	Jyvaskyla Lutakko	Europe/Helsinki
+vaasa-waterfront	vaasa	Vaasa	FI	Finland	Vaasa Waterfront	Europe/Helsinki
+savonlinna-olavinlinna	savonlinna	Savonlinna	FI	Finland	Savonlinna Olavinlinna	Europe/Helsinki
+ankara-anitkabir	ankara	Ankara	TR	Turkey	Ankara Anitkabir	Europe/Istanbul
+izmir-kordon	izmir	Izmir	TR	Turkey	Izmir Kordon	Europe/Istanbul
+antalya-kaleici	antalya	Antalya	TR	Turkey	Antalya Kaleici	Europe/Istanbul
+bursa-ulucami	bursa	Bursa	TR	Turkey	Bursa Ulucami	Europe/Istanbul
+konya-mevlana	konya	Konya	TR	Turkey	Konya Mevlana	Europe/Istanbul
+trabzon-boztepe	trabzon	Trabzon	TR	Turkey	Trabzon Boztepe	Europe/Istanbul
+mardin-oldtown	mardin	Mardin	TR	Turkey	Mardin Old Town	Europe/Istanbul
+edirne-selimiye	edirne	Edirne	TR	Turkey	Edirne Selimiye	Europe/Istanbul
+gaziantep-castle	gaziantep	Gaziantep	TR	Turkey	Gaziantep Castle	Europe/Istanbul
+abu-dhabi-corniche	abu-dhabi	Abu Dhabi	AE	United Arab Emirates	Abu Dhabi Corniche	Asia/Dubai
+sharjah-lagoon	sharjah	Sharjah	AE	United Arab Emirates	Sharjah Lagoon	Asia/Dubai
+ajman-corniche	ajman	Ajman	AE	United Arab Emirates	Ajman Corniche	Asia/Dubai
+fujairah-fort	fujairah	Fujairah	AE	United Arab Emirates	Fujairah Fort	Asia/Dubai
+ras-al-khaimah-creek	ras-al-khaimah	Ras Al Khaimah	AE	United Arab Emirates	Ras Al Khaimah Creek	Asia/Dubai
+umm-al-quwain-lagoon	umm-al-quwain	Umm Al Quwain	AE	United Arab Emirates	Umm Al Quwain Lagoon	Asia/Dubai
+al-ain-jahili	al-ain	Al Ain	AE	United Arab Emirates	Al Ain Jahili	Asia/Dubai
+dubai-creek	dubai	Dubai	AE	United Arab Emirates	Dubai Creek	Asia/Dubai
+dubai-downtown	dubai	Dubai	AE	United Arab Emirates	Dubai Downtown	Asia/Dubai
+alexandria-qaitbay	alexandria	Alexandria	EG	Egypt	Alexandria Qaitbay	Africa/Cairo
+luxor-nile	luxor	Luxor	EG	Egypt	Luxor Nile	Africa/Cairo
+aswan-nile	aswan	Aswan	EG	Egypt	Aswan Nile	Africa/Cairo
+port-said-canal	port-said	Port Said	EG	Egypt	Port Said Canal	Africa/Cairo
+suez-port-tawfiq	suez	Suez	EG	Egypt	Suez Port Tawfiq	Africa/Cairo
+ismailia-lake	ismailia	Ismailia	EG	Egypt	Ismailia Lake	Africa/Cairo
+mansoura-nile	mansoura	Mansoura	EG	Egypt	Mansoura Nile	Africa/Cairo
+rosetta-nile	rosetta	Rosetta	EG	Egypt	Rosetta Nile	Africa/Cairo
+giza-pyramids	giza	Giza	EG	Egypt	Giza Pyramids	Africa/Cairo
+johannesburg-skyline	johannesburg	Johannesburg	ZA	South Africa	Johannesburg Skyline	Africa/Johannesburg
+pretoria-union	pretoria	Pretoria	ZA	South Africa	Pretoria Union	Africa/Johannesburg
+durban-beachfront	durban	Durban	ZA	South Africa	Durban Beachfront	Africa/Johannesburg
+gqeberha-donkin	gqeberha	Gqeberha	ZA	South Africa	Gqeberha Donkin	Africa/Johannesburg
+east-london-buffalo	east-london	East London	ZA	South Africa	East London Buffalo	Africa/Johannesburg
+bloemfontein-naval	bloemfontein	Bloemfontein	ZA	South Africa	Bloemfontein Naval	Africa/Johannesburg
+kimberley-bighole	kimberley	Kimberley	ZA	South Africa	Kimberley Big Hole	Africa/Johannesburg
+stellenbosch-dorp	stellenbosch	Stellenbosch	ZA	South Africa	Stellenbosch Dorp	Africa/Johannesburg
+knysna-lagoon	knysna	Knysna	ZA	South Africa	Knysna Lagoon	Africa/Johannesburg

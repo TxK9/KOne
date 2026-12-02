@@ -6,7 +6,6 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -150,8 +149,7 @@ internal fun entrance(delayMs: Long, durationMs: Int = 560): Animatable<Float, A
 }
 
 /**
- * A press felt rather than painted: what is pressed sinks a little and dims, and springs back as it
- * is let go, with no ripple washed over it. It keeps the click's role and label for screen readers.
+ * A single press animation controls scale and opacity. The click retains its role and label.
  */
 @Composable
 internal fun Modifier.pressable(
@@ -159,18 +157,22 @@ internal fun Modifier.pressable(
     enabled: Boolean = true,
     role: Role? = Role.Button,
     onClickLabel: String? = null,
-    pressedScale: Float = 0.97f,
-    pressedAlpha: Float = 0.8f,
+    pressedScale: Float = 0.985f,
+    pressedAlpha: Float = 0.88f,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, spring(dampingRatio = 0.6f, stiffness = 650f), label = "pressScale")
-    val dim by animateFloatAsState(if (pressed) pressedAlpha else 1f, tween(if (pressed) 70 else 260), label = "pressDim")
+    val depth by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = tween(if (pressed) 65 else 130),
+        label = "press",
+    )
     return this
         .graphicsLayer {
+            val scale = 1f - depth * (1f - pressedScale)
             scaleX = scale
             scaleY = scale
-            alpha = dim
+            alpha = 1f - depth * (1f - pressedAlpha)
         }
         .clickable(interactionSource = source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
 }

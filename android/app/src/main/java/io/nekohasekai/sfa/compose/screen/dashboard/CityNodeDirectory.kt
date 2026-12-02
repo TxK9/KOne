@@ -1,10 +1,13 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
+import android.util.LruCache
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,17 +27,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,7 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,6 +80,10 @@ internal fun cityRoutes(profiles: List<Profile>, code: String?): List<CityRoutes
     }
 }
 
+/** A title tap keeps the chosen line in that city; otherwise it opens its first numbered route. */
+internal fun CityRoutes.titleRoute(selectedId: Long): CityRoute =
+    routes.firstOrNull { it.profile.id == selectedId } ?: routes.first()
+
 @Composable
 internal fun CityNodeDirectory(
     places: List<NodePlace>, place: NodePlace, selectedId: Long,
@@ -87,63 +91,51 @@ internal fun CityNodeDirectory(
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = editing) { editing = false }
-    val ink = LocalContentColor.current
-    val chinese = LocalConfiguration.current.locales[0].language == "zh"
-    val countryIndex = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
-    val rail = rememberLazyListState(initialFirstVisibleItemIndex = (countryIndex - 2).coerceAtLeast(0))
     val haptics = rememberHaptics()
-    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Column(Modifier.width(48.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            IconButton(onClick = onSearch) {
-                Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open), Modifier.size(19.dp))
-            }
-            LazyColumn(Modifier.fillMaxWidth().weight(1f).selectableGroup().testTag(PLACE_STRIP_TAG),
-                state = rail, contentPadding = PaddingValues(vertical = 4.dp)) {
-                items(places, key = { it.code.orEmpty() }) { country ->
-                    val active = country.code == place.code
-                    Column(Modifier.fillMaxWidth().heightIn(min = 54.dp)
-                        .pressable(onClick = { if (!active) { haptics.tick(); onFocus(country.code) } }, role = Role.Tab)
-                        .semantics { selected = active; contentDescription = country.name }
-                        .padding(horizontal = 2.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.Center) {
-                        Text(country.code ?: "…", color = if (active) giltInk() else ink.copy(alpha = 0.74f),
-                            fontFamily = KoneSerif, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                            fontSize = if (active) 23.sp else 17.sp, lineHeight = if (active) 25.sp else 20.sp)
-                        if (chinese) Text(country.name, fontSize = 10.sp, lineHeight = 13.sp,
-                            color = ink.copy(alpha = if (active) 0.94f else 0.72f))
+    val index = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
+    val rail = rememberLazyListState(initialFirstVisibleItemIndex = (index - 2).coerceAtLeast(0))
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 320.dp
+        Column {
+            CountryMasthead(place, compact, editing, onSearch, onEditMode = { editing = !editing })
+            Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (places.size > 1) {
+                    val chinese = LocalConfiguration.current.locales[0].language == "zh"
+                    LazyColumn(Modifier.width(52.dp).selectableGroup().testTag(PLACE_STRIP_TAG), state = rail,
+                        contentPadding = PaddingValues(top = 9.dp, bottom = 20.dp)) {
+                        items(places, key = { it.code.orEmpty() }) { country ->
+                            val active = country.code == place.code
+                            val ink = LocalContentColor.current
+                            Column(Modifier.fillMaxWidth().heightIn(min = 53.dp)
+                                .pressable({ if (!active) { haptics.tick(); onFocus(country.code) } }, role = Role.Tab)
+                                .semantics { selected = active; contentDescription = country.name }
+                                .padding(vertical = 4.dp), verticalArrangement = Arrangement.Center) {
+                                Text(country.code ?: "…", fontFamily = KoneSerif, fontSize = 21.sp, lineHeight = 24.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (active) giltInk() else ink.copy(alpha = 0.74f))
+                                if (chinese || country.code == null) Text(country.name, fontSize = 11.sp, lineHeight = 15.sp,
+                                    color = ink.copy(alpha = if (active) 1f else 0.74f))
+                            }
+                        }
                     }
                 }
-            }
-            IconButton(onClick = { editing = !editing }) {
-                Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
-                    stringResource(if (editing) R.string.kone_atlas_done else R.string.kone_atlas_edit),
-                    Modifier.size(18.dp), tint = if (editing) giltInk() else ink)
-            }
-        }
-        Crossfade(targetState = place.code, animationSpec = tween(195), label = "directoryCountry",
-            modifier = Modifier.weight(1f).fillMaxHeight()) { code ->
-            val shown = places.firstOrNull { it.code == code } ?: return@Crossfade
-            val cities = remember(shown.nodes, code) { cityRoutes(shown.nodes, code) }
-            val fastest = shown.nodes.mapNotNull { node ->
-                NodeLatency[node.id]?.takeUnless { it.failed }?.ms?.let { node to it }
-            }.minByOrNull { it.second }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 20.dp)) {
-                item {
-                    CountryMasthead(shown)
-                    if (editing) {
-                        Text(stringResource(R.string.kone_atlas_edit), modifier = Modifier.padding(top = 5.dp),
-                            style = MaterialTheme.typography.labelMedium, color = giltInk())
-                    } else if (fastest != null) {
-                        Text(stringResource(R.string.kone_places_fastest) + " · " + fastest.second + " ms",
-                            modifier = Modifier.heightIn(min = 48.dp).pressable({ onSelect(fastest.first.id) })
-                                .wrapContentHeight(Alignment.CenterVertically),
-                            style = MaterialTheme.typography.labelLarge, color = giltInk())
+                key(place.code) {
+                    val cities = remember(place.nodes, place.code) { cityRoutes(place.nodes, place.code) }
+                    val selectedCity = remember(cities, selectedId) {
+                        cities.indexOfFirst { city -> city.routes.any { it.profile.id == selectedId } }
                     }
-                }
-                items(cities, key = { it.routes.first().profile.id }) { city ->
-                    CityEntry(city, selectedId, editing) { id ->
-                        haptics.confirm()
-                        if (editing) onEdit(id) else onSelect(id)
+                    val list = rememberLazyListState(initialFirstVisibleItemIndex = selectedCity.coerceAtLeast(0))
+                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list,
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
+                        item {
+                            DirectoryFastest(place.nodes, editing, onSelect)
+                        }
+                        items(cities, key = { it.routes.first().profile.id }) { city ->
+                            CityEntry(city, selectedId, editing) { id ->
+                                haptics.confirm()
+                                if (editing) onEdit(id) else onSelect(id)
+                            }
+                        }
                     }
                 }
             }
@@ -152,94 +144,161 @@ internal fun CityNodeDirectory(
 }
 
 @Composable
-private fun CountryMasthead(place: NodePlace) {
-    val context = LocalContext.current
-    val ink = LocalContentColor.current
-    val night = ink.luminance() > 0.5f
-    val scene = remember(context, place.code) { CityWallpapers.sceneFor(context, place.code) }
-    val picture by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, scene, night) {
-        value = null
-        if (scene != null) value = withContext(Dispatchers.IO) {
-            val time = if (night) "night" else "day"
-            runCatching {
-                context.assets.open("wallpaper/images/$scene-$time.webp").use {
-                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap()
-                }
-            }.getOrNull()
+private fun DirectoryFastest(nodes: List<Profile>, editing: Boolean, onSelect: (Long) -> Unit) {
+    if (editing) {
+        Text(stringResource(R.string.kone_atlas_edit), style = MaterialTheme.typography.labelMedium, color = giltInk())
+        return
+    }
+    val fastest by remember(nodes) {
+        derivedStateOf {
+            var best: Pair<Long, Int>? = null
+            for (node in nodes) {
+                val ms = NodeLatency[node.id]?.ms ?: continue
+                if (ms < (best?.second ?: Int.MAX_VALUE)) best = node.id to ms
+            }
+            best
         }
     }
-    Box(Modifier.fillMaxWidth().heightIn(min = if (scene == null) 62.dp else 92.dp)) {
-        picture?.let {
-            Image(it, contentDescription = null, contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithCache {
-                        val horizontal = Brush.horizontalGradient(0f to Color.Transparent, 0.16f to Color.Transparent,
-                            0.49f to Color.Black.copy(alpha = 0.65f), 0.78f to Color.Black, 1f to Color.Black.copy(alpha = 0.68f))
-                        val vertical = Brush.verticalGradient(0f to Color.Transparent, 0.19f to Color.Black,
-                            0.68f to Color.Black, 1f to Color.Transparent)
-                        onDrawWithContent {
-                            drawContent()
-                            drawRect(horizontal, blendMode = BlendMode.DstIn)
-                            drawRect(vertical, blendMode = BlendMode.DstIn)
-                        }
-                    })
+    fastest?.let { (id, ms) ->
+        Text(stringResource(R.string.kone_places_fastest) + " · " + ms + " ms",
+            modifier = Modifier.heightIn(min = 48.dp).pressable({ onSelect(id) }).wrapContentHeight(),
+            style = MaterialTheme.typography.labelLarge, color = giltInk())
+    }
+}
+
+private val panoramas by lazy {
+    object : LruCache<String, Bitmap>(4 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+}
+
+/** Decode only the skyline strip. The full portrait painting is several times taller than this header. */
+@Suppress("DEPRECATION")
+private fun loadPanorama(context: android.content.Context, code: String, night: Boolean): Bitmap? {
+    val cacheKey = "$code/$night"
+    panoramas.get(cacheKey)?.let { return it }
+    val scene = CityWallpapers.sceneFor(context, code) ?: return null
+    val time = if (night) "night" else "day"
+    return runCatching {
+        context.assets.open("wallpaper/images/$scene-$time.webp").use { stream ->
+            val decoder = BitmapRegionDecoder.newInstance(stream, false) ?: return@use null
+            try {
+                val width = decoder.width
+                val height = (width / 2.45f).toInt().coerceIn(1, decoder.height)
+                val top = (decoder.height * 0.42f - height / 2f).toInt().coerceIn(0, decoder.height - height)
+                decoder.decodeRegion(Rect(0, top, width, top + height), BitmapFactory.Options().apply {
+                    inSampleSize = if (width >= 1200) 2 else 1
+                })?.also { panoramas.put(cacheKey, it) }
+            } finally {
+                decoder.recycle()
+            }
         }
-        Column(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.72f).padding(vertical = 8.dp)) {
-            Text(place.name, fontFamily = KoneSerif, fontSize = 23.sp, lineHeight = 28.sp,
-                modifier = Modifier.semantics { heading() })
-            Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
-                style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.78f))
+    }.getOrNull()
+}
+
+@Composable
+private fun CountryMasthead(place: NodePlace, compact: Boolean, editing: Boolean, onSearch: () -> Unit, onEditMode: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val night = LocalContentColor.current.luminance() > 0.5f
+    val code = place.code
+    val picture = key(code, night) {
+        val loaded by produceState<Bitmap?>(panoramas.get("$code/$night"), code, night) {
+            if (code != null && value == null) value = withContext(Dispatchers.IO) { loadPanorama(context, code, night) }
+        }
+        loaded
+    }
+    val photographed = picture != null
+    val ink = if (photographed) Color.White else LocalContentColor.current
+    val height = if (compact || code == null) 84.dp else 128.dp
+    Box(Modifier.fillMaxWidth().heightIn(min = height)) {
+        if (picture != null) {
+            Image(picture.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
+            // Darken the type's edge of the photograph. Keep the middle in the city's original colours.
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+                Color.Black.copy(alpha = 0.07f), Color.Black.copy(alpha = 0.24f), Color.Black.copy(alpha = 0.82f)))))
+        }
+        Row(Modifier.fillMaxWidth().align(Alignment.BottomStart).padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 7.dp),
+            verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f).padding(bottom = 3.dp)) {
+                Text(place.name, fontFamily = KoneSerif, fontSize = if (compact) 29.sp else 38.sp,
+                    lineHeight = if (compact) 34.sp else 46.sp, color = ink, modifier = Modifier.semantics { heading() })
+                Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
+                    style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.88f))
+            }
+            IconButton(onClick = onSearch) {
+                Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open), Modifier.size(20.dp), tint = ink)
+            }
+            IconButton(onClick = onEditMode) {
+                Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
+                    stringResource(if (editing) R.string.kone_atlas_done else R.string.kone_atlas_edit), Modifier.size(18.dp), tint = ink)
+            }
         }
     }
 }
 
 @Composable
 private fun CityEntry(city: CityRoutes, selectedId: Long, editing: Boolean, act: (Long) -> Unit) {
-    val ink = LocalContentColor.current
-    val solo = city.routes.singleOrNull()
-    val current = city.routes.any { it.profile.id == selectedId }
+    val target = city.titleRoute(selectedId).profile
+    val current = target.id == selectedId
+    val solo = city.routes.size == 1
     val edit = stringResource(R.string.kone_node_edit)
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp)) {
-        val titleAction = if (solo == null) Modifier.semantics { heading() } else Modifier
-            .heightIn(min = 48.dp).pressable({ act(solo.profile.id) }, onClickLabel = if (editing) edit else solo.profile.name)
-            .semantics { selected = current; contentDescription = solo.profile.name }.wrapContentHeight()
-        Row(Modifier.fillMaxWidth().then(titleAction), horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(city.title, Modifier.weight(1f, fill = false), fontFamily = KoneSerif,
-                fontSize = if (current) 37.sp else 30.sp, lineHeight = if (current) 44.sp else 38.sp,
-                fontWeight = FontWeight.Normal, color = ink)
-            if (solo != null && current) Icon(Icons.Outlined.Check, null, Modifier.size(15.dp), tint = giltInk())
+    val ink = LocalContentColor.current
+    val fontScale = LocalDensity.current.fontScale
+    val citySize = if (current) 31.sp else 26.sp
+    val title: @Composable (Modifier) -> Unit = { modifier ->
+        Row(modifier.heightIn(min = 48.dp)
+            .pressable({ act(target.id) }, onClickLabel = if (editing) edit else target.name)
+            .semantics { selected = current; heading(); if (solo) contentDescription = target.name },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(city.title, Modifier.weight(1f, fill = false), fontFamily = KoneSerif, fontSize = citySize,
+                lineHeight = if (current) 38.sp else 33.sp, color = ink)
+            if (solo && current) Icon(Icons.Outlined.Check, null, Modifier.size(14.dp), tint = giltInk())
         }
-        if (solo == null) {
-            LazyRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(city.routes, key = { it.profile.id }) { route ->
-                    val active = route.profile.id == selectedId
-                    val reading = NodeLatency[route.profile.id]
-                    val label = stringResource(R.string.kone_atlas_route, route.number.orEmpty())
-                    Column(Modifier.widthIn(min = 54.dp).heightIn(min = 48.dp)
-                        .pressable({ act(route.profile.id) }, role = if (editing) Role.Button else Role.RadioButton,
-                            onClickLabel = if (editing) edit else label)
-                        .semantics { selected = active; contentDescription = route.profile.name }
-                        .padding(top = 6.dp, bottom = 4.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(route.number.orEmpty(), fontFamily = KoneSerif, fontStyle = FontStyle.Italic,
-                                style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "lnum, tnum"),
-                                fontSize = 22.sp, lineHeight = 27.sp, color = if (active) giltInk() else ink.copy(alpha = 0.94f))
-                            if (active) Icon(Icons.Outlined.Check, null, Modifier.size(13.dp), tint = giltInk())
-                        }
-                        if (reading != null) ReadingCaption(reading)
-                    }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+        val shortTitle = city.title.sumOf { if (it.code in 0x2E80..0xFFFF) 2L else 1L } <= 7
+        val inline = !solo && city.routes.size == 2 && fontScale <= 1.10f && maxWidth >= 212.dp && shortTitle
+        if (inline) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                title(Modifier.weight(1f))
+                Row(Modifier.selectableGroup()) {
+                    city.routes.forEach { RouteNumber(it, selectedId, editing, act) }
                 }
             }
         } else {
-            NodeLatency[solo.profile.id]?.let { ReadingCaption(it) }
+            Column {
+                title(Modifier.fillMaxWidth())
+                if (solo) {
+                    NodeLatency[target.id]?.let { ReadingCaption(it) }
+                } else {
+                    LazyRow(Modifier.fillMaxWidth().selectableGroup()) {
+                        items(city.routes, key = { it.profile.id }) { RouteNumber(it, selectedId, editing, act) }
+                    }
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun RouteNumber(route: CityRoute, selectedId: Long, editing: Boolean, act: (Long) -> Unit) {
+    val active = route.profile.id == selectedId
+    val reading = NodeLatency[route.profile.id]
+    val label = if (editing) stringResource(R.string.kone_node_edit) else stringResource(R.string.kone_atlas_route, route.number.orEmpty())
+    Column(Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
+        .pressable({ act(route.profile.id) }, role = if (editing) Role.Button else Role.RadioButton, onClickLabel = label)
+        .semantics { selected = active; contentDescription = route.profile.name }.padding(horizontal = 2.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(route.number.orEmpty(), fontFamily = KoneSerif, fontSize = 22.sp, lineHeight = 28.sp,
+                style = TextStyle(fontFeatureSettings = "lnum, tnum"), color = if (active) giltInk() else LocalContentColor.current.copy(alpha = 0.82f))
+            if (active) Icon(Icons.Outlined.Check, null, Modifier.size(12.dp), tint = giltInk())
+        }
+        if (reading != null) ReadingCaption(reading)
     }
 }
 
 @Composable
 private fun ReadingCaption(reading: NodeReading) {
     Text(if (reading.failed) stringResource(R.string.kone_latency_unanswered) else reading.label,
-        style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.72f))
+        style = MaterialTheme.typography.labelSmall, color = LocalContentColor.current.copy(alpha = 0.78f))
 }

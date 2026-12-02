@@ -15,10 +15,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,27 +36,42 @@ import io.nekohasekai.sfa.compose.theme.LocalBackdropHalo
 import io.nekohasekai.sfa.compose.theme.LocalWallpaperOverlay
 import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.database.Profile
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-/** Start with the current node, then expose each available country before the remaining nodes. */
-internal fun quickNodeOrder(profiles: List<Profile>, selectedId: Long): List<Profile> {
-    val chosen = profiles.firstOrNull { it.id == selectedId }
+private data class QuickNode(val profile: Profile, val code: String?)
+
+/** Resolve a profile's country once per list. Imported names can require matching many country aliases. */
+private fun quickCandidates(profiles: List<Profile>, selectedId: Long): List<QuickNode> {
+    val nodes = profiles.map { QuickNode(it, FlagIcons.codeFor(it.icon, it.name)) }
+    val current = nodes.firstOrNull { it.profile.id == selectedId }
     val countries = mutableSetOf<String?>()
-    val ordered = LinkedHashMap<Long, Profile>()
-    if (chosen != null) {
-        countries.add(FlagIcons.codeFor(chosen.icon, chosen.name))
-        ordered[chosen.id] = chosen
+    val result = LinkedHashMap<Long, QuickNode>()
+    if (current != null) {
+        countries.add(current.code)
+        result[current.profile.id] = current
     }
-    profiles.forEach { node ->
-        if (countries.add(FlagIcons.codeFor(node.icon, node.name))) ordered[node.id] = node
-    }
-    profiles.forEach { ordered.putIfAbsent(it.id, it) }
-    return ordered.values.toList()
+    for (node in nodes) if (countries.add(node.code)) result[node.profile.id] = node
+    for (node in nodes) result.putIfAbsent(node.profile.id, node)
+    return result.values.toList()
 }
+
+internal fun quickNodeOrder(profiles: List<Profile>, selectedId: Long): List<Profile> =
+    quickCandidates(profiles, selectedId).map { it.profile }
 
 @Composable
 internal fun InlineNodes(profiles: List<Profile>, selectedId: Long, close: () -> Unit, openDirectory: () -> Unit, pick: (Long) -> Unit) {
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
-    val ordered = remember(profiles, selectedId) { quickNodeOrder(profiles, selectedId) }
+    val initial = remember(profiles, selectedId) {
+        val node = profiles.firstOrNull { it.id == selectedId } ?: profiles.firstOrNull()
+        listOfNotNull(node?.let { QuickNode(it, FlagIcons.codeOf(it.icon)) })
+    }
+    val ordered = key(profiles, selectedId) {
+        val candidates by produceState(initial, profiles, selectedId) {
+            value = withContext(Dispatchers.Default) { quickCandidates(profiles, selectedId) }
+        }
+        candidates
+    }
     val ink = LocalContentColor.current
     val haptics = rememberHaptics()
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -67,29 +86,43 @@ internal fun InlineNodes(profiles: List<Profile>, selectedId: Long, close: () ->
         }
     }
     LazyRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        items(ordered, key = { it.id }) { node ->
+        items(ordered, key = { it.profile.id }) { (node, code) ->
             val on = node.id == selectedId
-            val code = FlagIcons.codeFor(node.icon, node.name)
             val country = Countries.byCode(code)?.let { if (chinese) it.zh else it.en }
-            val ms = NodeLatency[node.id]?.ms
+            val reading = NodeLatency[node.id]
+            val detail = when {
+                reading?.failed == true -> stringResource(R.string.kone_latency_unanswered)
+                else -> reading?.label
+            }
             Column(Modifier.widthIn(min = 64.dp, max = 175.dp).heightIn(min = 68.dp)
                 .pressable(onClick = { haptics.tick(); pick(node.id) }, role = Role.RadioButton)
-                .semantics { selected = on }.padding(vertical = 4.dp),
+                .semantics { selected = on; contentDescription = node.name }.padding(vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                InkText(shortName(node.name, code), style = MaterialTheme.typography.titleLarge.copy(
-                    fontFamily = KoneSerif, fontSize = 22.sp, lineHeight = 27.sp, fontFeatureSettings = "lnum"),
-                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (on || country != null || ms != null) {
+                if (on || country != null || detail != null) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (on) Icon(Icons.Outlined.Check, null, Modifier.size(13.dp))
-                        if (country != null || ms != null) {
-                            InkText(listOfNotNull(country, ms?.let { "$it ms" }).joinToString(" · "),
+                        if (country != null || detail != null) {
+                            InkText(listOfNotNull(country, detail).joinToString(" · "),
                                 style = MaterialTheme.typography.labelSmall, color = ink.copy(alpha = 0.8f),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
+                val name = remember(node.name, code) { shortName(node.name, code) }
+                val title = remember(name) {
+                    buildAnnotatedString {
+                        append(name)
+                        val suffix = name.substringAfterLast(' ', "")
+                        if (suffix.length in 1..3 && suffix.all { it in '0'..'9' }) {
+                            addStyle(SpanStyle(fontSize = 16.sp, baselineShift = BaselineShift(0.24f),
+                                fontFeatureSettings = "lnum, tnum"), name.length - suffix.length, name.length)
+                        }
+                    }
+                }
+                InkText(title, style = MaterialTheme.typography.titleLarge.copy(
+                    fontFamily = KoneSerif, fontSize = 25.sp, lineHeight = 30.sp),
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -121,7 +154,7 @@ internal fun NodeDirectory(onBack: () -> Unit, categories: Boolean, openCategori
                     }
                 }
             }
-            Column(Modifier.padding(start = 20.dp, end = 20.dp).fillMaxSize(), content = content)
+            Column(Modifier.fillMaxSize().then(if (categories) Modifier.padding(horizontal = 20.dp) else Modifier), content = content)
         }
     }
 }

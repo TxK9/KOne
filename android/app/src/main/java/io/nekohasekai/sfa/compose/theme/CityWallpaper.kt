@@ -20,6 +20,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,7 +40,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
 import org.json.JSONObject
-import org.json.JSONArray
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayInputStream
@@ -62,16 +62,20 @@ internal object CityWallpapers {
         cached?.let { (language, entries) -> if (language == locale) return entries }
         val names = resources.getStringArray(io.nekohasekai.sfa.R.array.kone_city_labels)
             .associate { it.substringBefore('|') to it.substringAfter('|') }
-        val items = runCatching {
-            JSONArray(context.assets.open("wallpaper/catalog.json").bufferedReader().use { it.readText() })
+        val countries = mutableMapOf<String, String>()
+        val entries = runCatching {
+            context.assets.open("wallpaper/places.tsv").bufferedReader().useLines { lines ->
+                lines.map { line ->
+                    val fields = line.split('\t')
+                    val code = fields[3]
+                    val country = countries.getOrPut(code) {
+                        if (code.length == 2) java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(locale) else ""
+                    }
+                    CityWallpaperChoice(fields[0], names[fields[1]] ?: fields[2], country.ifBlank { fields[4] },
+                        fields[5], fields[6].ifBlank { "UTC" }, code)
+                }.toList()
+            }
         }.getOrNull() ?: return emptyList()
-        val entries = (0 until items.length()).map { index ->
-            val item = items.getJSONObject(index)
-            val code = item.optString("country").uppercase(java.util.Locale.ROOT)
-            val country = if (code.length == 2) java.util.Locale.Builder().setRegion(code).build().getDisplayCountry(locale) else ""
-            CityWallpaperChoice(item.getString("id"), names[item.optString("cityId")] ?: item.getString("cityLabel"),
-                country.ifBlank { item.getString("countryLabel") }, item.getString("title"), item.optString("cityZone", "UTC"), code)
-        }
         cached = locale to entries
         return entries
     }
@@ -228,14 +232,24 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
         onDispose { lifecycle.removeObserver(observer) }
     }
     val scene = CityWallpapers.selected
-    var hostReady by remember { mutableStateOf(false) }
-    val web = remember(context) {
+    // Let the native controls draw before WebView loads Chromium on the main thread.
+    var startRenderer by remember(context) { mutableStateOf(false) }
+    LaunchedEffect(context, active) {
+        if (active && !startRenderer) {
+            androidx.compose.runtime.withFrameNanos { }
+            androidx.compose.runtime.withFrameNanos { }
+            startRenderer = true
+        }
+    }
+    var hostReady by remember(context) { mutableStateOf(false) }
+    var livePicture by remember(context) { mutableStateOf(false) }
+    val web = remember(context, startRenderer) {
+        if (!startRenderer) return@remember null
         runCatching {
         object : WebView(context) {
             override fun onTouchEvent(event: MotionEvent?) = false
         }.apply {
-            // Until the scene arrives the view shows the tone the page's ink is written on (CityCanvas).
-            setBackgroundColor(cityTone(CityInk.light(context, CityWallpapers.selected)))
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             settings.apply {
@@ -255,25 +269,35 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
         }
         }.getOrNull()
     }
-    if (web == null) {
-        // A disabled or unavailable system WebView must not prevent the VPN from opening.
-        val bitmap by produceState<android.graphics.Bitmap?>(null, scene) {
-            val id = scene.takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: "original"
-            val night = CityInk.light(context, id)
-            val time = if (night) "night" else "day"
-            val image = withContext(Dispatchers.IO) {
-                runCatching { context.assets.open("wallpaper/images/$id-$time.webp").use(android.graphics.BitmapFactory::decodeStream) }.getOrNull()
+    Box(modifier) {
+        if (!livePicture) {
+            val staticOnly = startRenderer && web == null
+            val bitmap by produceState<android.graphics.Bitmap?>(null, scene, staticOnly) {
+                val id = scene.takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: "original"
+                val night = CityInk.light(context, id)
+                val time = if (night) "night" else "day"
+                val image = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.assets.open("wallpaper/images/$id-$time.webp").use {
+                            val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = if (staticOnly) 1 else 2 }
+                            android.graphics.BitmapFactory.decodeStream(it, null, options)
+                        }
+                    }.getOrNull()
+                }
+                if (image != null) {
+                    value = image
+                    if (staticOnly) {
+                        CityLight.read(id, if (night) "0" else "1")
+                        CityWallpapers.painted = id
+                    }
+                }
             }
-            if (image != null) {
-                value = image
-                CityLight.read(id, if (night) "0" else "1")
-                CityWallpapers.painted = id
-            }
+            bitmap?.let { Image(it.asImageBitmap(), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
         }
-        DisposableEffect(Unit) { onDispose { CityWallpapers.painted = null } }
-        bitmap?.let { Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop) }
-        return
+        if (web != null) AndroidView(factory = { web }, modifier = Modifier.matchParentSize().graphicsLayer())
     }
+    DisposableEffect(context) { onDispose { CityWallpapers.painted = null } }
+    if (web == null) return
     LaunchedEffect(web) {
         web.loadUrl("https://appassets.androidplatform.net/wallpaper/viewer.html")
     }
@@ -301,7 +325,10 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
                 web.evaluateJavascript(query) { if (result.isActive) result.resume(it) }
             }
             val ready = CityWallpapers.selected == scene && CityLight.read(scene, value)
-            if (ready) CityWallpapers.painted = scene
+            if (ready) {
+                CityWallpapers.painted = scene
+                livePicture = true
+            }
             delay(if (ready) 60_000L else if (attempts++ < 40) 65L else 1000L)
         }
     }
@@ -313,8 +340,5 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
             }
         }
     }
-    DisposableEffect(web) { onDispose { CityWallpapers.painted = null; web.stopLoading(); web.onPause(); web.removeAllViews(); web.destroy() } }
-    // A layer of its own: each frame the city paints redraws this view alone, not the shade and
-    // backdrop drawn beside it, which would otherwise be redrawn with every one of its frames.
-    AndroidView(factory = { web }, modifier = modifier.graphicsLayer())
+    DisposableEffect(web) { onDispose { web.stopLoading(); web.onPause(); web.removeAllViews(); web.destroy() } }
 }

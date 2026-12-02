@@ -17,6 +17,12 @@ class CityRoutesTest {
         assertEquals(listOf(2L), entries[1].routes.map { it.profile.id })
     }
 
+    @Test fun cityTitleKeepsSelectedSiblingOrUsesTheFirstNumberedRoute() {
+        val city = cityRoutes(listOf(node(1, "US Seattle 09"), node(2, "US Seattle 01")), "US").single()
+        assertEquals(1L, city.titleRoute(1).profile.id)
+        assertEquals(2L, city.titleRoute(93).profile.id)
+    }
+
     @Test fun leavesUnstructuredNamesIpsAndDuplicateSuffixesIntact() {
         val nodes = listOf(node(1, "Office 365"), node(2, "192.0.2.1"), node(3, "Proxy 01"), node(4, "Proxy 01"))
         val entries = cityRoutes(nodes, null)

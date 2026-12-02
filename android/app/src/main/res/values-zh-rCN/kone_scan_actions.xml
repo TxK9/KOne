@@ -19,4 +19,5 @@
         <item quantity="other">有 %1$d 条链接无法识别</item>
     </plurals>
     <string name="kone_scan_choose_image">选择其他图片</string>
+    <string name="kone_scan_from_album">从相册选图</string>
 </resources>

@@ -92,13 +92,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -124,7 +122,6 @@ import io.nekohasekai.sfa.compose.theme.LocalBackdrop
 import io.nekohasekai.sfa.compose.theme.LocalBackdropHalo
 import io.nekohasekai.sfa.compose.theme.LocalTransparentUi
 import io.nekohasekai.sfa.compose.theme.KnineMotion
-import io.nekohasekai.sfa.compose.theme.rememberReadingAlpha
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
 import io.nekohasekai.sfa.compose.util.FlagGlyph
 import io.nekohasekai.sfa.compose.util.FlagIcons
@@ -134,12 +131,8 @@ import io.nekohasekai.sfa.constant.Status
 import io.nekohasekai.sfa.database.Profile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.util.lerp
-import io.nekohasekai.sfa.compose.theme.rememberBackdropBusyness
-import io.nekohasekai.sfa.database.Settings
 import io.nekohasekai.sfa.utils.CommandTarget
 import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -255,21 +248,11 @@ internal fun KnineDashboard(
     var shelfOpen by rememberSaveable { mutableStateOf(false) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) quickOpen = false }
-    var statusOpen by rememberSaveable { mutableStateOf(false) }
-    var collapsed by remember { mutableStateOf(Settings.kninePanelCollapsed) }
     fun closeShelf() {
         shelfOpen = false
         categoryMode = false
         editing = null
     }
-    fun setCollapsed(value: Boolean) {
-        closeShelf()
-        if (collapsed == value) return
-        collapsed = value
-        statusOpen = false
-        Settings.kninePanelCollapsed = value
-    }
-
     // A new category is named right where its nodes will be.
     fun addCategory() {
         val id = NodeCategoryStore.add(context.getString(R.string.kone_dashboard_new_category))
@@ -302,15 +285,6 @@ internal fun KnineDashboard(
     var cardOpen by remember { mutableStateOf(false) }
     LaunchedEffect(started) { if (!started) cardOpen = false }
     BackHandler(enabled = cardOpen) { cardOpen = false }
-
-    // Connection details open on demand and fold away by themselves.
-    LaunchedEffect(statusOpen) {
-        if (statusOpen) {
-            delay(8_000)
-            statusOpen = false
-        }
-    }
-    LaunchedEffect(started) { if (!started) statusOpen = false }
 
     // Node health, only while this page is on screen: every 6 s on Wi-Fi and mobile data and again whenever the connection changes the network underneath.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -385,39 +359,13 @@ internal fun KnineDashboard(
     val recede by animateFloatAsState(if (cardOpen) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "recede")
 
     BackdropContrastScope(Modifier.fillMaxSize()) {
-        val ink = LocalContentColor.current
-        // The ink paintings shade with their own green-black; a city shades with its own tone, night
-        // blue under light ink and paper under dark (CityCanvas).
-        val backdrop = LocalBackdrop.current
         val surface = knineTone()
-        // Bright photos keep a glass card; dark photos drop it, like the rest of the app.
-        val clear = LocalTransparentUi.current
-        var panelBounds by remember { mutableStateOf(Rect.Zero) }
-        var blockHeight by remember { mutableIntStateOf(0) }
-        val support = if (backdrop != null) rememberReadingAlpha(backdrop, panelBounds, ink, 4.5f) else 0.9f
-        val busy = if (backdrop != null) rememberBackdropBusyness(backdrop, panelBounds) else 1f
-        // Thin glass over a calm photo, thicker over a busy one; the text glow carries the rest.
-        val film = (support * lerp(0.45f, 0.85f, busy)).coerceIn(0.10f, 0.55f)
-        val halo = surface.copy(alpha = if (clear) 0.92f else lerp(0.70f, 0.88f, busy))
-        val density = LocalDensity.current
-        // A photo whose subject sits low gets the panel above it instead of over it.
-        val atTop = backdrop?.panelAtTop == true
-        // Folded with its list lifted, the list is what the veil is measured for.
-        val shelfShown = collapsed && shelfOpen
-        val panelOnTop = atTop && !collapsed
-        val measure = Modifier.onGloballyPositioned { panelBounds = it.boundsInWindow() }
-        val glass = Modifier.knineFilm(RoundedCornerShape(28.dp), film, surface, ink)
-        val panelSurface = Modifier
-            .then(if (shelfShown) Modifier else measure)
-            // Folded, the line has no underlay at all, like the start action beside it.
-            .then(if (clear || collapsed) Modifier else glass)
-            .foldGesture(atTop && !collapsed) { setCollapsed(it) }
-        // The lifted list never has a card: it floats over the veil on bright photos too.
-        val shelfSurface = measure
-        // Typing a category name lifts the bottom block above the keyboard.
+        val halo = surface.copy(alpha = when {
+            LocalTransparentUi.current -> 0.92f
+            LocalBackdrop.current == null -> 0.88f
+            else -> 0.70f
+        })
         val bottomInset = maxOf(navInset, WindowInsets.ime.asPaddingValues().calculateBottomPadding())
-        val edgeInset = if (panelOnTop) topInset else bottomInset
-        val veilShown by animateFloatAsState(if ((clear && !collapsed) || shelfShown) 1f else 0f, tween(260), label = "veil")
 
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalBackdropHalo provides halo) {
@@ -583,22 +531,6 @@ internal fun KnineDashboard(
 
 /** The core reports URL test times in Unix seconds; accept milliseconds too. */
 private fun probeSeconds(time: Long): Long = if (time > 100_000_000_000L) time / 1_000 else time
-
-/** Dragging toward the panel's screen edge folds it to one line; dragging away unfolds it. */
-private fun Modifier.foldGesture(atTop: Boolean, onFold: (Boolean) -> Unit): Modifier = pointerInput(atTop) {
-    var travel = 0f
-    val threshold = 40.dp.toPx()
-    detectVerticalDragGestures(
-        onDragStart = { travel = 0f },
-        onDragEnd = {
-            val towardEdge = if (atTop) -travel else travel
-            if (towardEdge > threshold) onFold(true) else if (towardEdge < -threshold) onFold(false)
-        },
-    ) { change, amount ->
-        travel += amount
-        change.consume()
-    }
-}
 
 /** A short bar on the folding edge; tapping it folds or unfolds the panel. */
 @Composable

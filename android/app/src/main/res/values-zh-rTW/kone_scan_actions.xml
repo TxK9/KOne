@@ -19,4 +19,5 @@
         <item quantity="other">有 %1$d 條連結無法辨識</item>
     </plurals>
     <string name="kone_scan_choose_image">選擇其他圖片</string>
+    <string name="kone_scan_from_album">從相簿選圖</string>
 </resources>

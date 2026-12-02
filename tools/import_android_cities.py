@@ -62,6 +62,14 @@ def main():
     (output / "motion.json").write_text(json.dumps(motion, ensure_ascii=False, separators=(",", ":")))
     (output / "life.json").write_text(json.dumps(life, ensure_ascii=False, separators=(",", ":")))
     (output / "catalog.json").write_text(json.dumps(scenes, ensure_ascii=False, separators=(",", ":")))
+    # The native title and clock never consume the renderer's geometry or animation tables.
+    columns = ("id", "cityId", "cityLabel", "country", "countryLabel", "title", "cityZone")
+    lines = []
+    for scene in scenes:
+        values = [scene.get(key, "") for key in columns]
+        assert all(not any(c in value for c in "\t\r\n") for value in values)
+        lines.append("\t".join(values))
+    (output / "places.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     manifest = {"format": 1, "scenes": len(scenes), "images": len(files), "bytes": sum(f["bytes"] for f in files), "files": files}
     (output / "images.json").write_text(json.dumps(manifest, separators=(",", ":")))
     print(json.dumps({key: value for key, value in manifest.items() if key != "files"}))

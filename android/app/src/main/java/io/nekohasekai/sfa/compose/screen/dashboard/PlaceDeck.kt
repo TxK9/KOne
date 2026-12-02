@@ -53,6 +53,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -96,6 +97,8 @@ import io.nekohasekai.sfa.compose.util.FlagGlyph
 import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.database.Profile
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Large libraries use a country index, with a list and search across countries. */
 internal const val PLACES_FROM = 13
@@ -121,12 +124,15 @@ internal data class NodePlace(val code: String?, val name: String, val nodes: Li
 private fun rank(reading: NodeReading?): Int = reading?.takeIf { !it.failed }?.ms ?: Int.MAX_VALUE
 
 /** [profiles] gathered by country, each place's nodes fastest first, the places fastest first and "elsewhere" last. */
-internal fun nodePlaces(profiles: List<Profile>, chinese: Boolean, elsewhere: String, reading: (Long) -> NodeReading?): List<NodePlace> =
-    profiles.groupBy { FlagIcons.codeFor(it.icon, it.name) }.map { (code, nodes) ->
-        val sorted = nodes.sortedWith(compareBy({ rank(reading(it.id)) }, { it.userOrder }))
+internal fun nodePlaces(profiles: List<Profile>, chinese: Boolean, elsewhere: String, reading: (Long) -> NodeReading?): List<NodePlace> {
+    val readings = profiles.associate { it.id to reading(it.id) }
+    return profiles.groupBy { FlagIcons.codeFor(it.icon, it.name) }.map { (code, nodes) ->
+        val sorted = nodes.sortedWith(compareBy({ rank(readings[it.id]) }, { it.userOrder }))
         val country = Countries.byCode(code)
-        NodePlace(code, country?.let { if (chinese) it.zh else it.en } ?: elsewhere, sorted, sorted.firstOrNull()?.let { reading(it.id) }?.takeIf { !it.failed })
+        NodePlace(code, country?.let { if (chinese) it.zh else it.en } ?: elsewhere, sorted,
+            sorted.firstOrNull()?.let { readings[it.id] }?.takeUnless { it.failed })
     }.sortedWith(compareBy({ it.code == null }, { rank(it.best) }, { it.name }))
+}
 
 /** Match every word across the node name and its country without matching unrelated cities. */
 internal class NodeSearchQuery(query: String) {
@@ -188,7 +194,14 @@ internal fun PlaceDeck(
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
     val elsewhere = stringResource(R.string.kone_places_elsewhere)
     // Pin the row order for this visit so a probe finishing under the finger cannot change the choice.
-    val places = remember(profiles, chinese, elsewhere) { nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] } }
+    val places = if (fullPage) {
+        val loaded by produceState(emptyList<NodePlace>(), profiles, chinese, elsewhere) {
+            value = withContext(Dispatchers.Default) { nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] } }
+        }
+        loaded
+    } else {
+        remember(profiles, chinese, elsewhere) { nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] } }
+    }
     if (places.isEmpty()) return
     val home = (places.firstOrNull { place -> place.nodes.any { it.id == selectedId } } ?: places.first()).code
     var focus by rememberSaveable { mutableStateOf(home) }
@@ -197,7 +210,8 @@ internal fun PlaceDeck(
     val place = places.firstOrNull { it.code == focus } ?: places.first()
     // The board follows the eye only once it rests, so sweeping along the index flips nothing; a
     // search across every place announces none.
-    LaunchedEffect(place.code, searching) {
+    LaunchedEffect(place.code, searching, fullPage) {
+        if (fullPage) return@LaunchedEffect
         if (searching) {
             onFocus(null)
         } else {
@@ -205,7 +219,7 @@ internal fun PlaceDeck(
             onFocus(place.code)
         }
     }
-    Column(modifier) {
+    Column(modifier.then(if (fullPage && searching) Modifier.padding(horizontal = 20.dp) else Modifier)) {
         if (searching) {
             val ordered = remember(places) {
                 places.flatMap { place -> place.nodes.map { it to place.code } }.sortedBy { rank(NodeLatency[it.first.id]) }

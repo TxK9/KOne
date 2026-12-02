@@ -21,4 +21,5 @@
         <item quantity="other">%1$d links could not be read.</item>
     </plurals>
     <string name="kone_scan_choose_image">Choose another image</string>
+    <string name="kone_scan_from_album">Choose from photos</string>
 </resources>

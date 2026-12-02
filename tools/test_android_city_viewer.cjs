@@ -7,7 +7,7 @@ const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../android/app/src/main/assets/wallpaper/viewer.js'), 'utf8');
 const origin = 'https://appassets.androidplatform.net';
 
-function viewer(reducedMotion = false) {
+function viewer(reducedMotion = false, fetch) {
   const events = new Map();
   const timers = [];
   const frames = [];
@@ -27,7 +27,7 @@ function viewer(reducedMotion = false) {
       };
     },
   };
-  vm.runInNewContext(source, {window, document, location: {origin}, URLSearchParams,
+  vm.runInNewContext(source, {window, document, location: {origin}, URLSearchParams, fetch,
     setTimeout: fn => timers.push(fn), matchMedia: () => ({matches: reducedMotion})});
   function notify(frame, type, scene, from = origin) {
     events.get('message')({source: frame.contentWindow, origin: from, data: {type, scene}});
@@ -96,4 +96,46 @@ test('reselecting the displayed city cancels a pending switch and reduced motion
   assert.deepEqual(frames, [paris]);
   assert.equal(timers.length, 0);
   assert.deepEqual(paris.calls[0], ['active', false]);
+});
+
+test('different and concurrent city requests reuse the three immutable library files; failed reads can retry', async () => {
+  const files = {'catalog.json': [{id: 'tokyo'}, {id: 'london'}], 'motion.json': {}, 'life.json': {}};
+  const reads = [];
+  let available = false;
+  const {host} = viewer(false, async name => {
+    reads.push(name);
+    return {ok: available, json: async () => files[name]};
+  });
+  await assert.rejects(host.sceneData('tokyo'), /Missing bundled resource/);
+  available = true;
+  const [tokyo, london] = await Promise.all([host.sceneData('tokyo'), host.sceneData('london')]);
+  assert.equal(tokyo[0].id, 'tokyo');
+  assert.equal(london[0].id, 'london');
+  assert.equal(tokyo[1], london[1]);
+  assert.equal((await host.sceneData('missing'))[0].id, 'tokyo');
+  assert.equal(reads.length, 6);
+});
+
+test('a pending switch freezes the visible city, and failure resumes it only with the screen active', () => {
+  const {host, frames, notify} = viewer();
+  host.select('tokyo', true);
+  const tokyo = frames[0];
+  notify(tokyo, 'city-ready', 'tokyo');
+  host.select('london', true);
+  assert.deepEqual(tokyo.calls.at(-1), ['active', false]);
+  notify(frames[1], 'city-failed', 'london');
+  assert.deepEqual(tokyo.calls.at(-1), ['active', true]);
+  host.active(false);
+  host.select('paris', true);
+  assert.equal(host.isActive(), false);
+  notify(frames[1], 'city-failed', 'paris');
+  assert.deepEqual(tokyo.calls.at(-1), ['active', false]);
+});
+
+test('the native place index tracks every display field in the bundled catalog', () => {
+  const assets = path.join(__dirname, '../android/app/src/main/assets/wallpaper');
+  const catalog = JSON.parse(fs.readFileSync(path.join(assets, 'catalog.json'), 'utf8'));
+  const fields = ['id', 'cityId', 'cityLabel', 'country', 'countryLabel', 'title', 'cityZone'];
+  const entries = fs.readFileSync(path.join(assets, 'places.tsv'), 'utf8').trimEnd().split('\n');
+  assert.deepEqual(entries, catalog.map(scene => fields.map(field => scene[field] || '').join('\t')));
 });

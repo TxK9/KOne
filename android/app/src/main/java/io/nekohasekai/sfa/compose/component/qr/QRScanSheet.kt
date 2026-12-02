@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FlashlightOff
@@ -45,8 +46,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -60,7 +59,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.screen.dashboard.pressable
 import io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics
-import io.nekohasekai.sfa.compose.screen.dashboard.rememberMotionOn
 import io.nekohasekai.sfa.compose.screen.qrscan.QRScanResult
 import io.nekohasekai.sfa.compose.screen.qrscan.QRScanUiState
 import io.nekohasekai.sfa.compose.screen.qrscan.QRScanViewModel
@@ -126,7 +124,6 @@ fun QRScanSheet(
         }
     }
 
-    val motion = rememberMotionOn()
     val haptics = rememberHaptics()
     val deliver by rememberUpdatedState(onScanResult)
     LaunchedEffect(sheetId, currentResult) {
@@ -136,7 +133,6 @@ fun QRScanSheet(
             viewModel.saveScannedNodes(sheetId)
         } else {
             haptics.confirm()
-            if (motion && result !is QRScanResult.SavedNodes && !startWithImage) delay(120)
             viewModel.clearResult()
             deliver(result)
         }
@@ -156,17 +152,24 @@ fun QRScanSheet(
     val title = stringResource(if (startWithImage) R.string.kone_scan_album_title else titleRes)
     var cameraAttempt by remember { mutableIntStateOf(0) }
     var zoomOpen by rememberSaveable { mutableStateOf(false) }
-    ScannerWindow(title, camera = live || (!startWithImage && permission), onDismiss) { colors ->
+    val needsPermission = !startWithImage && !permission
+    val sourceError = state.errorMessage?.takeIf { startWithImage || !state.cameraReady }
+    val chooseSource = !state.savingNodes && !state.isDecodingImage && (needsPermission || sourceError != null)
+    fun retryCamera() {
+        viewModel.dismissError()
+        cameraAttempt++
+    }
+    ScannerWindow(title, camera = !startWithImage && permission, onDismiss) { colors ->
         if (live) {
             key(cameraAttempt) {
-                CameraPreview(viewModel, owner, recognized = currentResult != null,
+                CameraPreview(viewModel, owner,
                     showGuide = state.cameraReady && state.errorMessage == null && !state.isDecodingImage)
             }
         }
-        val shade = if (live) Color.Black.copy(alpha = 0.76f) else colors.paper
+        val shade = if (live && !chooseSource) Color.Black.copy(alpha = 0.76f) else colors.paper
         Column(Modifier.fillMaxSize()) {
             ScannerHeading(title, colors, onDismiss, shade) {
-                if (live) CameraActions(state, viewModel, owner) { zoomOpen = !zoomOpen }
+                if (live && !chooseSource) CameraActions(state, viewModel, owner) { zoomOpen = !zoomOpen }
             }
             if (live && zoomOpen && state.cameraReady && state.maxZoomRatio > 1f) {
                 ZoomControl(state, viewModel::setZoomRatio, Modifier.fillMaxWidth().background(shade))
@@ -185,30 +188,24 @@ fun QRScanSheet(
                             Text(status, style = MaterialTheme.typography.bodyMedium, color = colors.ink)
                         }
                     }
-                    startWithImage && state.errorMessage != null -> {
-                        Column(Modifier.align(Alignment.CenterStart).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(state.errorMessage.orEmpty(), color = colors.ink, style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                            TextButton(onClick = ::chooseImage, contentPadding = PaddingValues(vertical = 8.dp)) {
-                                Text(stringResource(R.string.kone_scan_choose_image), color = colors.ink, textDecoration = TextDecoration.Underline)
-                            }
+                    chooseSource -> {
+                        val album = stringResource(R.string.kone_scan_from_album)
+                        val permissionLabel = stringResource(if (settingsRequired) R.string.knine_qr_open_permission_settings else R.string.knine_qr_allow_camera)
+                        val retry = stringResource(R.string.kone_scanner_retry)
+                        val allowCamera: () -> Unit = {
+                            if (settingsRequired) {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                            } else request.launch(Manifest.permission.CAMERA)
                         }
-                    }
-                    !permission && !startWithImage -> {
-                        Column(Modifier.align(Alignment.CenterStart).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.kone_scan_permission_title), fontFamily = KoneSerif,
-                                fontSize = 27.sp, lineHeight = 34.sp, color = colors.ink)
-                            Text(stringResource(R.string.kone_scan_permission_note), style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
-                            TextButton(contentPadding = PaddingValues(vertical = 8.dp), onClick = {
-                                if (settingsRequired) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
-                                else request.launch(Manifest.permission.CAMERA)
-                            }) {
-                                Text(stringResource(if (settingsRequired) R.string.knine_qr_open_permission_settings else R.string.knine_qr_allow_camera),
-                                    color = colors.ink, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline)
-                            }
-                        }
+                        ScanSourceChoices(
+                            note = sourceError ?: stringResource(R.string.kone_scan_permission_title),
+                            primary = if (needsPermission) permissionLabel else album,
+                            onPrimary = if (needsPermission) allowCamera else ::chooseImage,
+                            secondary = when { needsPermission -> album; !startWithImage -> retry; else -> null },
+                            onSecondary = if (needsPermission) ::chooseImage else ::retryCamera,
+                            colors = colors,
+                            modifier = Modifier.align(Alignment.Center).fillMaxWidth().background(colors.paper),
+                        )
                     }
                 }
                 val progress = state.qrsProgress
@@ -218,7 +215,7 @@ fun QRScanSheet(
                         color = colors.ink, trackColor = colors.ink.copy(alpha = 0.25f))
                 }
             }
-            if (!startWithImage || state.errorMessage == null) Column(Modifier.fillMaxWidth().scannerScrim(shade, top = false)) {
+            if (!chooseSource) Column(Modifier.fillMaxWidth().scannerScrim(shade, top = false)) {
                 state.errorMessage?.let { error ->
                     Text(error, Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.bodyMedium, color = colors.ink)
@@ -248,6 +245,37 @@ fun QRScanSheet(
                         Text(stringResource(if (startWithImage) R.string.kone_scan_choose_image else R.string.knine_qr_image),
                             style = MaterialTheme.typography.bodyLarge, color = colors.ink)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScanSourceChoices(
+    note: String,
+    primary: String,
+    onPrimary: () -> Unit,
+    secondary: String?,
+    onSecondary: () -> Unit,
+    colors: ScannerColors,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier, contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = 26.dp, vertical = 18.dp)) {
+            Text(note, style = MaterialTheme.typography.bodyMedium, color = colors.secondary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).pressable(onPrimary),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(primary, Modifier.weight(1f), fontFamily = KoneSerif, fontSize = 32.sp,
+                    lineHeight = 40.sp, color = colors.ink)
+                Icon(Icons.AutoMirrored.Outlined.ArrowForward, null, Modifier.size(22.dp), tint = colors.ink)
+            }
+            if (secondary != null) {
+                Box(Modifier.heightIn(min = 48.dp).pressable(onSecondary), contentAlignment = Alignment.CenterStart) {
+                    Text(secondary, style = MaterialTheme.typography.bodyLarge, color = colors.ink)
                 }
             }
         }
@@ -296,7 +324,7 @@ private fun ZoomControl(state: QRScanUiState, change: (Float) -> Unit, modifier:
 }
 
 @Composable
-private fun CameraPreview(viewModel: QRScanViewModel, owner: LifecycleOwner, recognized: Boolean, showGuide: Boolean) {
+private fun CameraPreview(viewModel: QRScanViewModel, owner: LifecycleOwner, showGuide: Boolean) {
     val context = LocalContext.current
     val preview = remember(context) { PreviewView(context).apply { implementationMode = PreviewView.ImplementationMode.COMPATIBLE } }
     var focusAt by remember { mutableStateOf<Offset?>(null) }
@@ -326,7 +354,7 @@ private fun CameraPreview(viewModel: QRScanViewModel, owner: LifecycleOwner, rec
             if (showGuide) detectTransformGestures { _, _, zoom, _ -> if (zoom != 1f) viewModel.pinchZoom(zoom) }
         }) {
             if (!showGuide) return@Canvas
-            val side = size.minDimension * if (recognized) 0.66f else 0.72f
+            val side = size.minDimension * 0.72f
             val rect = Rect(center, side / 2f)
             val mask = Color.Black.copy(alpha = 0.21f)
             drawRect(mask, Offset.Zero, Size(size.width, rect.top))

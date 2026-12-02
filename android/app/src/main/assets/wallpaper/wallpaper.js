@@ -4,8 +4,11 @@
   const params = new URLSearchParams(location.search), layers = [], stage = document.getElementById('stage');
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const motionAllowed = () => params.get('motion') !== 'off' && !reducedMotion?.matches;
+  const embedded = window.parent && window.parent !== window;
+  const host = embedded ? window.parent.KOneCity : null;
   // Browser visibility can hide the page, but only the host can resume its own pause.
-  let hostActive = true, visible = !document.hidden, running = motionAllowed() && visible, elapsed = 0, anchor = performance.now();
+  let hostActive = host?.isActive() ?? true, visible = hostActive && !document.hidden;
+  let running = motionAllowed() && visible, elapsed = 0, anchor = performance.now();
   document.documentElement.dataset.motion = motionAllowed() ? 'on' : 'off';
   let sky = null, scene = null, timer = null, ready = false, error = null;
   const clock = () => elapsed + (running ? (performance.now() - anchor) / 1000 : 0);
@@ -16,7 +19,6 @@
     }
     return Date.now();
   };
-  const embedded = window.parent && window.parent !== window;
   if (embedded) document.documentElement.dataset.embedded = 'true';
   function notifyHost(type) {
     if (embedded) window.parent.postMessage({type, scene: params.get('scene')}, location.origin);
@@ -53,7 +55,12 @@
     if (visible && !updateSky()) return;
     schedule();
   }
-  function active(value) { hostActive = Boolean(value); syncActivity(); }
+  function active(value) {
+    const next = Boolean(value);
+    if (hostActive === next) return;
+    hostActive = next;
+    syncActivity();
+  }
   // No JavaScript-to-native bridge. Android only supplies visibility to this local page.
   let linked = false;
   // The app says when KOne connects; the city answers with a sweep of light (see pulse-v1.js).
@@ -74,8 +81,12 @@
   document.addEventListener('visibilitychange', syncActivity);
   reducedMotion?.addEventListener?.('change', syncActivity);
   const read = name => fetch(name).then(response => { if (!response.ok) throw Error('Missing bundled resource'); return response.json(); });
-  Promise.all([read('catalog.json'), read('motion.json'), read('life.json')]).then(async ([catalog, motion, life]) => {
-    scene = catalog.find(item => item.id === params.get('scene')) || catalog[0];
+  const sceneId = params.get('scene');
+  const loadScene = host ? host.sceneData(sceneId) :
+    Promise.all([read('catalog.json'), read('motion.json'), read('life.json')])
+      .then(([catalog, motion, life]) => [catalog.find(item => item.id === sceneId) || catalog[0], motion, life]);
+  loadScene.then(async ([chosen, motion, life]) => {
+    scene = chosen;
     // The stage keeps the artwork's original coordinates on every screen aspect ratio.
     const resize = () => {
       const aspect = scene.crop.aspect, w = innerWidth, h = w / aspect;
@@ -99,7 +110,10 @@
     // The city's own sky is an extra: if it cannot start, the artwork still runs.
     try { if (window.KOnePulseV1) layers.push(KOnePulseV1.attach(document.getElementById('pulse'), scene, options)); } catch (_) {}
     sky = NycSkyV5.attach(document.getElementById('sky'), scene, 'day', {zone:scene.cityLocation, instant:time()});
-    ready = true; if (!updateSky()) return; syncActivity(); connected(linked);
+    ready = true;
+    syncActivity();
+    if (error || (!visible && !updateSky())) return;
+    connected(linked);
     document.documentElement.dataset.ready = 'true';
     notifyHost('city-ready');
   }).catch(fail);

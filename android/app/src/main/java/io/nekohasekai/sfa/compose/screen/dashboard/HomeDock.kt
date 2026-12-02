@@ -88,9 +88,6 @@ internal fun HomeDock(
     modifier: Modifier = Modifier,
 ) {
     val empty = uiState.profilesLoaded && !uiState.isLoading && uiState.profiles.isEmpty() && status == Status.Stopped
-    val stateIn = entrance(260)
-    val nodeIn = entrance(340)
-    val ringIn = entrance(300, 680)
     AnimatedContent(targetState = choosing && !empty, modifier = modifier,
         transitionSpec = { fadeIn(tween(135)) togetherWith fadeOut(tween(90)) }, label = "dockChoices") { showChoices ->
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -98,7 +95,7 @@ internal fun HomeDock(
                 InlineNodes(uiState.profiles, uiState.selectedProfileId, closeChoices, openDirectory, pick)
                 return@Column
             }
-            Row(Modifier.fillMaxWidth().rise(stateIn, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f), empty = empty)
                 if (!empty && uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
             }
@@ -106,7 +103,7 @@ internal fun HomeDock(
                 val haptics = rememberHaptics()
                 var anchor by remember { mutableStateOf(Offset.Zero) }
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 72.dp).rise(nodeIn, 8.dp),
+                    Modifier.fillMaxWidth().heightIn(min = 72.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -129,17 +126,11 @@ internal fun HomeDock(
             }
             // The node's name sits right under the line of state; the ring hangs from the same top line.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp).rise(nodeIn, 14.dp))
+                NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp))
                 AerialConnect(
                     status,
                     onStart,
                     onStop,
-                    modifier = Modifier.graphicsLayer {
-                        val shown = ringIn.value
-                        alpha = shown
-                        scaleX = 0.86f + 0.14f * shown
-                        scaleY = 0.86f + 0.14f * shown
-                    },
                     outer = 88.dp,
                     inner = 72.dp,
                     glyphSize = 24.dp,
