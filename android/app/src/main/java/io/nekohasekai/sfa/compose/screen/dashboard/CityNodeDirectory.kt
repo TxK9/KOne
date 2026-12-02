@@ -6,8 +6,6 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -243,14 +241,9 @@ private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean
         last.artId = landmark?.id
     }
     val showLandmark = landmark != null && (!panoramaMode || path == null)
+    val print = if (showArt && showLandmark && landmark != null) rememberLandmarkPrint(landmark) else null
     if (showArt && showLandmark && landmark != null) {
-        val motion = rememberMotionOn()
-        Crossfade(targetState = place.code to landmark.id, animationSpec = tween(if (motion) 170 else 0),
-            modifier = Modifier.fillMaxWidth().height(if (compact) 68.dp else 136.dp).testTag("directory-landmark"),
-            label = "landmark") { (country, id) ->
-            if (country == "US" || country == "JP") LandmarkArchitecture(id, Modifier.fillMaxSize())
-            else ExtraLandmarkArchitecture(id, Modifier.fillMaxSize())
-        }
+        LandmarkIllustration(print, compact)
     } else if (showArt && path != null) {
         key(path) {
             var unavailable by remember { mutableStateOf(false) }
@@ -265,7 +258,7 @@ private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean
     }
 
     val count = pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size)
-    val title = if (showLandmark && landmark != null) stringResource(landmark.nameRes) else place.name
+    val title = if (showLandmark && landmark != null) stringResource((print?.landmark ?: landmark).nameRes) else place.name
     val subtitle = if (showLandmark) "${place.name} · $count" else count
     @Composable fun Title(modifier: Modifier = Modifier) {
         Text(title, modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
