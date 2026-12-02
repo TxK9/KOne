@@ -121,7 +121,7 @@ fun Theme(
     // ink rather than the last city's while the new one loads.
     if (cityWallpaper) remember { CityWallpapers.refresh(context) }
     // The living city wears light ink at night and dark ink by day (CityInk), from its first frame.
-    val cityLight = !cityWallpaper || CityInk.light(context, CityWallpapers.shown)
+    val cityLight = !cityWallpaper || CityInk.light(context, CityWallpapers.visibleScene)
     val initialTheme = if (cityWallpaper) WallpaperTheme(cityLight) else WallpaperCatalog.initialThemeFor(backdropRes)
     var settledTheme by remember { mutableStateOf(initialTheme) }
     var displayedTheme by remember { mutableStateOf(initialTheme) }
@@ -179,9 +179,8 @@ fun Theme(
             leavingBackdrop = null
             foregroundTransition.animateTo(1f, tween(260, easing = FastOutSlowInEasing))
         } else {
-            // The same picture turning to the other ink (a city at dawn or dusk): the page fades
-            // through it rather than flipping its colours in place.
-            val turning = settledTheme.lightInk != nextTheme.lightInk
+            // A city already crossfades in its renderer. Keep the controls visible as its ink changes.
+            val turning = !cityWallpaper && settledTheme.lightInk != nextTheme.lightInk
             if (turning) foregroundTransition.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
             displayedTheme = nextTheme
             settledTheme = nextTheme

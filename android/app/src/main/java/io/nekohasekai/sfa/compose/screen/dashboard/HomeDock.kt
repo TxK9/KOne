@@ -65,9 +65,8 @@ import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.constant.Status
 
 /*
- * The foot of the home page, laid out like the city's own label above it: one left margin, a
- * hairline, a line of state in small capitals with the routing mode at its end, then the node in
- * use in the serif with the ring to connect beside it.
+ * The home dock shares its leading edge with the city caption. The inline selector takes the
+ * place of the status and connection controls while the user is choosing a node.
  */
 
 @Composable
@@ -78,78 +77,74 @@ internal fun HomeDock(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onChoose: () -> Unit,
+    choosing: Boolean,
+    closeChoices: () -> Unit,
+    openDirectory: () -> Unit,
+    pick: (Long) -> Unit,
     onScan: () -> Unit,
     onImport: (Offset) -> Unit,
     onDetails: () -> Unit,
     onMode: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val gilt = giltColor()
     val empty = uiState.profilesLoaded && !uiState.isLoading && uiState.profiles.isEmpty() && status == Status.Stopped
-    // Coming onto the page: the gilt rule draws out from the left, then the line of state, the
-    // node and the ring settle into place one after another.
-    val ruleIn = entrance(60, 820)
     val stateIn = entrance(260)
     val nodeIn = entrance(340)
     val ringIn = entrance(300, 680)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(bottom = 6.dp)
-                .height(0.8.dp)
-                .graphicsLayer {
-                    scaleX = ruleIn.value
-                    transformOrigin = TransformOrigin(0f, 0.5f)
-                }
-                .background(gilt.copy(alpha = 0.72f)),
-        )
-        Row(Modifier.fillMaxWidth().rise(stateIn, 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f), empty = empty)
-            if (!empty && uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
-        }
-        if (empty) {
-            val haptics = rememberHaptics()
-            var anchor by remember { mutableStateOf(Offset.Zero) }
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 72.dp).rise(nodeIn, 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.weight(1f).heightIn(min = 52.dp).pressable(onClick = {
-                    haptics.tick()
-                    onScan()
-                }), contentAlignment = Alignment.CenterStart) {
-                    FitText(stringResource(R.string.kone_scan_import),
-                        TextStyle(fontFamily = KoneSerif, fontSize = 29.sp, lineHeight = 37.sp),
-                        minSp = 21f, lines = 2)
-                }
-                Box(Modifier.heightIn(min = 48.dp).onGloballyPositioned { anchor = it.boundsInRoot().center }
-                    .pressable(onClick = { haptics.tick(); onImport(anchor) }).padding(horizontal = 5.dp),
-                    contentAlignment = Alignment.Center) {
-                    BText(stringResource(R.string.kone_import_other),
-                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.graphicsLayer { alpha = 0.84f })
-                }
+    AnimatedContent(targetState = choosing && !empty, modifier = modifier,
+        transitionSpec = { fadeIn(tween(135)) togetherWith fadeOut(tween(90)) }, label = "dockChoices") { showChoices ->
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (showChoices) {
+                InlineNodes(uiState.profiles, uiState.selectedProfileId, closeChoices, openDirectory, pick)
+                return@Column
             }
-            return@Column
-        }
-        // The node's name sits right under the line of state; the ring hangs from the same top line.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp).rise(nodeIn, 14.dp))
-            AerialConnect(
-                status,
-                onStart,
-                onStop,
-                modifier = Modifier.graphicsLayer {
-                    val shown = ringIn.value
-                    alpha = shown
-                    scaleX = 0.86f + 0.14f * shown
-                    scaleY = 0.86f + 0.14f * shown
-                },
-                outer = 88.dp,
-                inner = 72.dp,
-                glyphSize = 24.dp,
-            )
+            Row(Modifier.fillMaxWidth().rise(stateIn, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                StatusLine(status, uiState.serviceStartTime, host, onDetails, Modifier.weight(1f), empty = empty)
+                if (!empty && uiState.clashModes.size > 1) ModeWord(uiState.clashModes, uiState.selectedClashMode, onMode)
+            }
+            if (empty) {
+                val haptics = rememberHaptics()
+                var anchor by remember { mutableStateOf(Offset.Zero) }
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 72.dp).rise(nodeIn, 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.weight(1f).heightIn(min = 52.dp).pressable(onClick = {
+                        haptics.tick()
+                        onScan()
+                    }), contentAlignment = Alignment.CenterStart) {
+                        FitText(stringResource(R.string.kone_scan_import),
+                            TextStyle(fontFamily = KoneSerif, fontSize = 29.sp, lineHeight = 37.sp),
+                            minSp = 21f, lines = 2)
+                    }
+                    Box(Modifier.heightIn(min = 48.dp).onGloballyPositioned { anchor = it.boundsInRoot().center }
+                        .pressable(onClick = { haptics.tick(); onImport(anchor) }).padding(horizontal = 5.dp),
+                        contentAlignment = Alignment.Center) {
+                        BText(stringResource(R.string.kone_import_other),
+                            style = MaterialTheme.typography.bodyMedium, modifier = Modifier.graphicsLayer { alpha = 0.84f })
+                    }
+                }
+                return@Column
+            }
+            // The node's name sits right under the line of state; the ring hangs from the same top line.
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp).rise(nodeIn, 14.dp))
+                AerialConnect(
+                    status,
+                    onStart,
+                    onStop,
+                    modifier = Modifier.graphicsLayer {
+                        val shown = ringIn.value
+                        alpha = shown
+                        scaleX = 0.86f + 0.14f * shown
+                        scaleY = 0.86f + 0.14f * shown
+                    },
+                    outer = 88.dp,
+                    inner = 72.dp,
+                    glyphSize = 24.dp,
+                )
+            }
         }
     }
 }
@@ -254,7 +249,7 @@ private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> 
 
 /**
  * The node in use, named in the serif like the city; under it its flag, its country and its
- * latency. A tap raises the node sheet; with no node yet, it opens the ways to import.
+ * latency. A tap opens the inline selector; with no node yet, it opens the ways to import.
  */
 @Composable
 private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport: (Offset) -> Unit, modifier: Modifier) {

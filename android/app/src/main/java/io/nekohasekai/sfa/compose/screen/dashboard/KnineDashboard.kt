@@ -1,5 +1,6 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInVertically
@@ -249,15 +250,17 @@ internal fun KnineDashboard(
     // Where the import fan opens from when it was not the top bar's Import: the empty list's button.
     var importFrom by remember { mutableStateOf<Offset?>(null) }
     var dialAnchor by remember { mutableStateOf<Offset?>(null) }
-    var editing by remember { mutableStateOf<String?>(null) }
-    var shelfOpen by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var categoryMode by rememberSaveable { mutableStateOf(false) }
+    var shelfOpen by rememberSaveable { mutableStateOf(false) }
+    var quickOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) quickOpen = false }
     var statusOpen by rememberSaveable { mutableStateOf(false) }
     var collapsed by remember { mutableStateOf(Settings.kninePanelCollapsed) }
     fun closeShelf() {
         shelfOpen = false
+        categoryMode = false
         editing = null
-        io.nekohasekai.sfa.compose.theme.CityWallpapers.preview = null
-        Departures.announce(null, null)
     }
     fun setCollapsed(value: Boolean) {
         closeShelf()
@@ -270,7 +273,9 @@ internal fun KnineDashboard(
     // A new category is named right where its nodes will be.
     fun addCategory() {
         val id = NodeCategoryStore.add(context.getString(R.string.kone_dashboard_new_category))
-        if (collapsed) shelfOpen = true
+        quickOpen = false
+        shelfOpen = true
+        categoryMode = true
         editing = id
     }
     LaunchedEffect(addCategoryRequested) {
@@ -283,8 +288,15 @@ internal fun KnineDashboard(
     LaunchedEffect(selectedId) {
         if (editing == null && selectedGroupIndex != pagerState.currentPage) pagerState.scrollToPage(selectedGroupIndex)
     }
-    BackHandler(enabled = editing != null || shelfOpen) {
-        if (editing != null) editing = null else closeShelf()
+    fun backFromDirectory() {
+        when {
+            editing != null -> editing = null
+            categoryMode && profiles.isNotEmpty() -> categoryMode = false
+            else -> closeShelf()
+        }
+    }
+    BackHandler(enabled = shelfOpen || quickOpen) {
+        if (shelfOpen) backFromDirectory() else quickOpen = false
     }
     // The connection card rises from the status line, and only while connected.
     var cardOpen by remember { mutableStateOf(false) }
@@ -353,31 +365,16 @@ internal fun KnineDashboard(
         profiles.firstOrNull { it.id == profileId }?.let(actions.edit)
     }
 
-    val motion = rememberMotionOn()
-
-    /** The city a node's country flies to from the one on screen; null for the same country or none. */
-    fun destinationOf(code: String?): String? {
-        val walls = io.nekohasekai.sfa.compose.theme.CityWallpapers
-        val here = walls.choices(context).firstOrNull { it.id == walls.selected }?.code
-        return if (code == null || code.equals(here, ignoreCase = true)) null else walls.sceneFor(context, code)
-    }
-
-    // Picked from the sheet, the list sinks back once the mark has shown; then a node in another
-    // country takes off for its city (Departure.kt), and one in the same country only changes gate.
     fun pick(profileId: Long) {
+        val profile = profiles.firstOrNull { it.id == profileId } ?: return
+        quickOpen = false
+        closeShelf()
         actions.select(profileId)
-        val node = profiles.firstOrNull { it.id == profileId }
-        val to = node?.let { destinationOf(FlagIcons.codeFor(it.icon, it.name)) }
-        val ms = NodeLatency[profileId]?.takeIf { !it.failed }?.ms
-        val fromSheet = shelfOpen
-        // The board takes the route at once; the route starts across the sky once the sheet that
-        // covered it is on its way down.
-        if (to != null) Departures.depart(scope, context, to, ms, motion, boarding = if (fromSheet) 520L else 0L) else Departures.announce(null, null)
-        if (fromSheet) {
-            scope.launch {
-                delay(320)
-                closeShelf()
-            }
+        val walls = io.nekohasekai.sfa.compose.theme.CityWallpapers
+        val code = FlagIcons.codeFor(profile.icon, profile.name) ?: return
+        if (io.nekohasekai.sfa.compose.theme.WallpaperCatalog.mode == io.nekohasekai.sfa.compose.theme.WallpaperMode.City &&
+            walls.choices(context).firstOrNull { it.id == walls.selected }?.code != code) {
+            walls.sceneFor(context, code)?.let { walls.show(it) }
         }
     }
 
@@ -385,7 +382,7 @@ internal fun KnineDashboard(
     val panelAlpha by animateFloatAsState(if (overlay) 0f else 1f, tween(320), label = "panelAlpha")
     // With a sheet up the page behind steps back a little, smaller and quieter, as a card does
     // when another is laid over it.
-    val recede by animateFloatAsState(if (shelfOpen || cardOpen) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "recede")
+    val recede by animateFloatAsState(if (cardOpen) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 320f), label = "recede")
 
     BackdropContrastScope(Modifier.fillMaxSize()) {
         val ink = LocalContentColor.current
@@ -424,92 +421,78 @@ internal fun KnineDashboard(
 
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalBackdropHalo provides halo) {
-                // A flight between countries draws its route across the sky (Departure.kt).
-                DepartureRoute(Modifier.matchParentSize().graphicsLayer { alpha = panelAlpha })
-                // The city is the page (AerialHome): its name in the sky; at its foot, in the plain band
-                // the artwork leaves, one ring, one line of state and the node in use.
-                CityCaption(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
-                        // Not before the top bar has its height, or the name would open over the wordmark.
-                        .graphicsLayer {
-                            alpha = (if (topInset > 0.dp) panelAlpha else 0f) * (1f - 0.3f * recede)
-                            scaleX = 1f - 0.05f * recede
-                            scaleY = 1f - 0.05f * recede
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-                        },
-                )
-                // A soft shade rises from the foot of the city so the dock's type reads without a card.
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.5f)
-                        .graphicsLayer { alpha = panelAlpha }
-                        .background(
-                            Brush.verticalGradient(
-                                0f to surface.copy(alpha = 0f),
-                                0.32f to surface.copy(alpha = 0.55f),
-                                0.6f to surface.copy(alpha = 0.78f),
-                                1f to surface.copy(alpha = 0.86f),
+                if (!shelfOpen) {
+                    if (quickOpen) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { quickOpen = false } })
+                    CityCaption(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
+                            // Not before the top bar has its height, or the name would open over the wordmark.
+                            .graphicsLayer {
+                                alpha = (if (topInset > 0.dp) panelAlpha else 0f) * (1f - 0.3f * recede)
+                                scaleX = 1f - 0.05f * recede
+                                scaleY = 1f - 0.05f * recede
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                            },
+                    )
+                    // A soft shade rises from the foot of the city so the dock's type reads without a card.
+                    Box(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .fillMaxHeight(0.5f)
+                            .graphicsLayer { alpha = panelAlpha }
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to surface.copy(alpha = 0f),
+                                    0.32f to surface.copy(alpha = 0.55f),
+                                    0.6f to surface.copy(alpha = 0.78f),
+                                    1f to surface.copy(alpha = 0.86f),
+                                ),
                             ),
-                        ),
-                )
-                HomeDock(
-                    uiState = uiState,
-                    status = serviceStatus,
-                    host = host,
-                    onStart = actions.start,
-                    onStop = actions.stop,
-                    onChoose = { shelfOpen = true },
-                    onScan = imports?.scan ?: actions.import,
-                    onImport = { at ->
-                        importFrom = at
-                        actions.import()
-                    },
-                    onDetails = { cardOpen = true },
-                    onMode = { mode ->
-                        if (mode != uiState.selectedClashMode) {
-                            actions.selectMode(mode)
-                            io.nekohasekai.sfa.compose.theme.CityWallpapers.sweep(back = mode.equals("rule", ignoreCase = true))
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 16.dp, bottom = navInset + 18.dp)
-                        // Under a frosted sheet only the city should glow through, never these lines.
-                        .graphicsLayer { alpha = panelAlpha * (1f - recede) },
-                )
-                // The nodes rise in a sheet, only when asked for. The routing mode stays on the home
-                // page's own word (HomeDock), so the sheet stays low enough for the board above it.
-                NodeSheet(
-                    visible = shelfOpen,
-                    onDismiss = ::closeShelf,
-                    // Searching brings up the keyboard; the sheet rises above it so the results show.
-                    bottomInset = bottomInset,
-                    modes = emptyList(),
-                    selectedMode = "",
-                    onMode = {},
-                ) {
-                    if (profiles.size >= PLACES_FROM) {
-                        // A long list goes by place; the board under the city's name announces the place in view.
+                    )
+                    HomeDock(
+                        uiState = uiState,
+                        status = serviceStatus,
+                        host = host,
+                        onStart = actions.start,
+                        onStop = actions.stop,
+                        onChoose = { quickOpen = true },
+                        choosing = quickOpen,
+                        closeChoices = { quickOpen = false },
+                        openDirectory = { quickOpen = false; shelfOpen = true },
+                        pick = ::pick,
+                        onScan = imports?.scan ?: actions.import,
+                        onImport = { at ->
+                            importFrom = at
+                            actions.import()
+                        },
+                        onDetails = { cardOpen = true },
+                        onMode = { mode ->
+                            if (mode != uiState.selectedClashMode) {
+                                actions.selectMode(mode)
+                                io.nekohasekai.sfa.compose.theme.CityWallpapers.sweep(back = mode.equals("rule", ignoreCase = true))
+                            }
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 16.dp, bottom = navInset + 18.dp)
+                            // Under a frosted sheet only the city should glow through, never these lines.
+                            .graphicsLayer { alpha = panelAlpha * (1f - recede) },
+                    )
+                } else NodeDirectory(onBack = ::backFromDirectory, categories = categoryMode || profiles.isEmpty(),
+                    openCategories = { categoryMode = true }, modifier = Modifier
+                    .fillMaxSize().background(surface).padding(top = topInset, bottom = bottomInset)) {
+                    if (profiles.isNotEmpty() && !categoryMode && editing == null) {
                         PlaceDeck(
                             profiles = profiles,
                             selectedId = selectedId,
                             onSelect = ::pick,
                             onEdit = ::edit,
-                            onFocus = { code ->
-                                if (shelfOpen) {
-                                    val best = profiles.filter { FlagIcons.codeFor(it.icon, it.name) == code }
-                                        .mapNotNull { profile -> NodeLatency[profile.id]?.takeIf { !it.failed }?.ms }
-                                        .minOrNull()
-                                    // Another country goes up on the board; the city itself waits for take-off.
-                                    Departures.announce(destinationOf(code), best)
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
+                            onFocus = {},
+                            fullPage = true,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     } else {
                         NodeDeck(
@@ -531,7 +514,7 @@ internal fun KnineDashboard(
                             },
                             onOpenDial = { dialAnchor = it },
                             modifier = Modifier.fillMaxWidth(),
-                            onImport = if (profiles.isEmpty()) ({ at -> importFrom = at; actions.import() }) else null,
+                            onImport = if (profiles.isEmpty()) ({ at -> closeShelf(); importFrom = at; actions.import() }) else null,
                         )
                     }
                 }

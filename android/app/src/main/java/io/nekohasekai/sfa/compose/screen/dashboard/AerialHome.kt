@@ -118,7 +118,7 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
     if (WallpaperCatalog.mode != WallpaperMode.City) return
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
-    val scene = CityWallpapers.shown
+    val scene = CityWallpapers.visibleScene
     val choices = remember(context, locale) { CityWallpapers.choices(context) }
     val choice = remember(choices, scene) { choices.firstOrNull { it.id == scene } } ?: return
     val zone = remember(choice.zone) { runCatching { ZoneId.of(choice.zone) }.getOrDefault(ZoneId.systemDefault()) }
@@ -133,18 +133,10 @@ internal fun CityCaption(modifier: Modifier = Modifier) {
     val formatter = remember(locale, clock) {
         DateTimeFormatter.ofPattern(android.text.format.DateFormat.getBestDateTimePattern(locale, if (clock) "Hm" else "hm"), locale)
     }
-    fun cityOf(id: String) = choices.firstOrNull { it.id == id }?.city.orEmpty()
-    val flight = Departures.flight
-    val next = Departures.next
-    val board = when {
-        flight != null -> Departures.boardLine("${cityOf(flight.from)}  →  ${cityOf(flight.to)}", flight.ms)
-        next != null -> Departures.boardLine("${stringResource(R.string.kone_board_next)}  ·  ${cityOf(next)}", Departures.nextMs)
-        else -> stringResource(R.string.kone_city_local_time, formatter.format(now))
-    }
-    CityLabel(choice.city, choice.country, board, modifier)
+    CityLabel(choice.city, choice.country, stringResource(R.string.kone_city_local_time, formatter.format(now)), modifier)
 }
 
-/** A country line, a display face for the city, and a quiet line for its clock or route. */
+/** A country line, a display face for the city, and its local clock. */
 @Composable
 internal fun CityLabel(city: String, country: String, time: String, modifier: Modifier = Modifier) {
     val locale = LocalConfiguration.current.locales[0]

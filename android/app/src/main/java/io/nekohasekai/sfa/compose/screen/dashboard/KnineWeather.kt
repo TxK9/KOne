@@ -19,10 +19,12 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.nekohasekai.sfa.R
 
 /** A glyph or a word in the weather's ink: deeper on a light page, brighter on a dark one. */
 internal fun weatherInk(weather: NodeWeather, ink: Color): Color =
@@ -36,6 +38,12 @@ internal fun weatherInk(weather: NodeWeather, ink: Color): Color =
 internal fun WeatherSeal(weather: NodeWeather, size: Dp = 18.dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(size * 0.2f)
     val paths = remember(weather) { WeatherGlyphs.paths(weather).map { PathParser().parsePathString(it).toPath() } }
+    val description = stringResource(when (weather) {
+        NodeWeather.Clear -> R.string.kone_health_good
+        NodeWeather.Mist -> R.string.kone_health_slow
+        NodeWeather.Cut -> R.string.kone_health_unreachable
+        NodeWeather.Rest -> R.string.kone_device_not_connected
+    })
     val cut = Color(weather.onPigment)
     val edge = LocalContentColor.current.copy(alpha = 0.16f)
     Canvas(
@@ -44,7 +52,7 @@ internal fun WeatherSeal(weather: NodeWeather, size: Dp = 18.dp, modifier: Modif
             .clip(shape)
             .background(Color(weather.pigment))
             .border(1.dp, edge, shape)
-            .semantics { contentDescription = weather.word },
+            .semantics { contentDescription = description },
     ) {
         val unit = this.size.width * 0.6f / 24f
         translate(this.size.width * 0.2f, this.size.height * 0.2f) {

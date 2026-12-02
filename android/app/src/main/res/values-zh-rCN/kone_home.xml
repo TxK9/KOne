@@ -3,7 +3,6 @@
     <string name="kone_home_tap_to_connect">点击连接</string>
     <string name="kone_tab_home">首页</string>
     <string name="kone_home_ready">就绪</string>
-    <string name="kone_board_next">下一站</string>
     <string name="kone_card_details">连接详情</string>
     <string name="kone_places_elsewhere">其他</string>
     <string name="kone_places_fastest">最快</string>
@@ -26,4 +25,9 @@
     <string name="kone_card_speed">速度</string>
     <string name="kone_card_home">回家</string>
     <string name="kone_card_open">打开</string>
+    <string name="kone_node_directory">全部节点</string>
+    <string name="kone_atlas_edit">编辑线路</string>
+    <string name="kone_atlas_done">完成编辑</string>
+    <string name="kone_atlas_route">线路 %1$s</string>
+    <string name="kone_default_local_nodes">本地节点</string>
 </resources>

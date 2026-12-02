@@ -259,12 +259,16 @@ private fun NameField(name: String, onName: (String) -> Unit, modifier: Modifier
     )
 }
 
+@Composable
+private fun fallbackCategoryLabel(name: String): String =
+    if (name == NodeCategories.DEFAULT_FALLBACK_NAME) stringResource(R.string.kone_default_local_nodes) else name
+
 /** Live health and the category, in one quiet line under the name. */
 @Composable
 private fun NodeSummary(profile: Profile, savedName: String, modifier: Modifier) {
     val state = NodeCategoryStore.state
     val group = NodeCategories.categoryFor(profile.id, savedName, state).let { id ->
-        if (id == NodeCategories.FALLBACK_ID) state.fallbackName to state.fallbackFlag else state.categories.firstOrNull { it.id == id }?.let { it.name to it.flag }
+        if (id == NodeCategories.FALLBACK_ID) fallbackCategoryLabel(state.fallbackName) to state.fallbackFlag else state.categories.firstOrNull { it.id == id }?.let { it.name to it.flag }
     }
     val reading = NodeLatency[profile.id]
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -290,7 +294,7 @@ private fun NodeSummary(profile: Profile, savedName: String, modifier: Modifier)
 private fun CategoryChoice(profile: Profile, savedName: String) {
     val state = NodeCategoryStore.state
     val current = NodeCategories.categoryFor(profile.id, savedName, state)
-    val targets = listOf(Triple(NodeCategories.FALLBACK_ID, state.fallbackName, state.fallbackFlag)) +
+    val targets = listOf(Triple(NodeCategories.FALLBACK_ID, fallbackCategoryLabel(state.fallbackName), state.fallbackFlag)) +
         state.categories.map { Triple(it.id, it.name, it.flag) }
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp)) {
         BText(stringResource(R.string.categories), style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 2.dp, bottom = 10.dp).graphicsLayer { alpha = 0.7f })

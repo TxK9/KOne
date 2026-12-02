@@ -97,20 +97,7 @@ import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.database.Profile
 import kotlinx.coroutines.delay
 
-/*
- * Many nodes, chosen by place, set like the index of a guidebook. A long list is gathered by the
- * country each node's flag or name says. Across the top runs an index of places in small
- * capitals, fastest first, the one in view in full ink and underlined; under it the place in the
- * serif, its count and its best time; then its nodes, numbered, between hairlines, fastest first,
- * in a list three and a half rows tall that scrolls inside the sheet, so the city keeps the top
- * of the screen. The node in use wears a dot of ink in place of its number. Under its place a
- * node drops the country from its name, so "美国 洛杉矶 01" reads "洛杉矶 01". Once the list is
- * long a search button beside Fastest opens a field in the index's place. Focusing a place puts
- * it on the board under the city's name (NEXT · TOKYO); choosing a node there flies to its city
- * (Departure.kt).
- */
-
-/** From this many nodes the sheet gathers them by place instead of listing them. */
+/** Large libraries use a country index, with a list and search across countries. */
 internal const val PLACES_FROM = 13
 
 /** The place index, for finding it in tests. */
@@ -196,6 +183,7 @@ internal fun PlaceDeck(
     onEdit: (Long) -> Unit,
     onFocus: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    fullPage: Boolean = false,
 ) {
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
     val elsewhere = stringResource(R.string.kone_places_elsewhere)
@@ -239,9 +227,12 @@ internal fun PlaceDeck(
             } else {
                 BText(pluralStringResource(R.plurals.kone_places_nodes, found.size, found.size),
                     style = indexCaps, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect, onEdit = onEdit, query = words)
+                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect, onEdit = onEdit, query = words, fullPage = fullPage)
             }
 
+        } else if (fullPage) {
+            CityNodeDirectory(places, place, selectedId, onFocus = { focus = it },
+                onSearch = { searching = true }, onSelect = onSelect, onEdit = onEdit)
         } else {
             PlaceIndex(places, place.code) { focus = it }
             AnimatedContent(
@@ -257,9 +248,8 @@ internal fun PlaceDeck(
                     PlaceHeader(shown.copy(best = best),
                         onSearch = if (profiles.size >= SEARCH_FROM) ({ searching = true }) else null,
                     ) { if (fastest != null && best != null) onSelect(fastest.id) }
-                    // A stationer's double rule under the place's name, drawn out from the middle each time a place opens.
-                    DoubleRule(Modifier.padding(start = 4.dp, top = 2.dp, bottom = 6.dp))
-                    NodeRows(shown.nodes, selectedId, code = shown.code, showFlags = false, onSelect = onSelect, onEdit = onEdit)
+                    Spacer(Modifier.height(8.dp))
+                    NodeRows(shown.nodes, selectedId, code = shown.code, showFlags = false, onSelect = onSelect, onEdit = onEdit, fullPage = fullPage)
                 }
             }
         }
@@ -368,7 +358,7 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
 
 /** Nodes in a list of its own height that scrolls inside the sheet, its edges fading when there is more. */
 @Composable
-private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit, query: String? = null) {
+private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit, query: String? = null, fullPage: Boolean = false) {
     val state = rememberLazyListState()
     val more = nodes.size > VISIBLE_ROWS
     // Rows that come in with the list rise into place one after another; rows scrolled to later simply show.
@@ -383,7 +373,7 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
         modifier = Modifier
             .fillMaxWidth()
             // One height whatever the place holds, so the sheet never jumps between places.
-            .height(ROW_HEIGHT * VISIBLE_ROWS)
+            .then(if (fullPage) Modifier.fillMaxSize() else Modifier.height(ROW_HEIGHT * VISIBLE_ROWS))
             .then(if (more) Modifier.fadeEdges(top = state.canScrollBackward, bottom = state.canScrollForward) else Modifier),
     ) {
         itemsIndexed(nodes, key = { _, it -> it.id }) { index, node ->

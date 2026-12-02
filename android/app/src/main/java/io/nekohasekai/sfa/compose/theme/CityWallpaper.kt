@@ -38,7 +38,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
+import org.json.JSONObject
 import org.json.JSONArray
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.ByteArrayInputStream
 import kotlin.math.roundToInt
 
@@ -77,15 +80,6 @@ internal object CityWallpapers {
     var selected by mutableStateOf(Settings.knineCityWallpaper)
         private set
 
-    /**
-     * A city shown for a while in place of [selected]: the country being looked at in the node
-     * sheet ([sceneFor]). Null otherwise.
-     */
-    var preview by mutableStateOf<String?>(null)
-
-    /** The city on screen: the previewed one while there is one, otherwise the one whose turn it is. */
-    val shown: String get() = preview ?: selected
-
     /** The city to show for a country ([code], ISO alpha-2): the first in the showcase, else any of its own. */
     fun sceneFor(context: Context, code: String?): String? {
         val wanted = code?.uppercase()?.takeIf { it.isNotBlank() } ?: return null
@@ -93,21 +87,15 @@ internal object CityWallpapers {
         return CityShowcase.order().firstOrNull { it in own } ?: own.firstOrNull()
     }
 
-    /** Keeps the previewed city as the one shown, as if its turn had come; the turns go on from it. */
-    fun settle(now: Long = System.currentTimeMillis()) {
-        show(preview ?: return, now)
-    }
-
-    /** Shows [id] at once as the city whose turn it is, as a flight landing there does; the turns go on from it. */
+    /** Select a city and restart its normal rotation interval. */
     fun show(id: String, now: Long = System.currentTimeMillis()) {
         Settings.knineCityWallpaper = id
         Settings.knineCityWallpaperChangedAt = now
         selected = id
-        preview = null
     }
 
-    /** True while the city on screen is being flown away from: it blurs out (rememberCityBlur). */
-    var leaving by mutableStateOf(false)
+    var painted by mutableStateOf<String?>(null)
+    val visibleScene: String get() = painted ?: selected
 
     /** How many sheets are up over the home page; while any is, the city goes a little out of focus. */
     var sheets by androidx.compose.runtime.mutableIntStateOf(0)
@@ -184,7 +172,11 @@ internal object CityShowcase {
 /** Only bundled wallpaper files can be read. The decorative view has no touch or native bridge. */
 internal class WallpaperAssetClient(private val context: Context, private val ready: (WebView) -> Unit = {}) : WebViewClient() {
     override fun onPageFinished(view: WebView, url: String?) { ready(view) }
-    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) = true
+    override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+        val uri = request?.url ?: return true
+        return request.isForMainFrame || uri.scheme != "https" || uri.encodedAuthority != "appassets.androidplatform.net" ||
+            uri.encodedPath != "/wallpaper/index.html"
+    }
     @Deprecated("Legacy WebView navigation callback")
     override fun shouldOverrideUrlLoading(view: WebView?, url: String?) = true
 
@@ -235,17 +227,15 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    // The city's own clock and weather; motion follows the system's animation setting alone.
-    val url = Uri.Builder().scheme("https").authority("appassets.androidplatform.net").path("/wallpaper/index.html")
-        .appendQueryParameter("scene", CityWallpapers.shown)
-        .appendQueryParameter("motion", if (systemMotion) "on" else "off").build().toString()
+    val scene = CityWallpapers.selected
+    var hostReady by remember { mutableStateOf(false) }
     val web = remember(context) {
         runCatching {
         object : WebView(context) {
             override fun onTouchEvent(event: MotionEvent?) = false
         }.apply {
             // Until the scene arrives the view shows the tone the page's ink is written on (CityCanvas).
-            setBackgroundColor(cityTone(CityInk.light(context, CityWallpapers.shown)))
+            setBackgroundColor(cityTone(CityInk.light(context, CityWallpapers.selected)))
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             settings.apply {
@@ -261,50 +251,58 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
                 setGeolocationEnabled(false)
                 mediaPlaybackRequiresUserGesture = true
             }
-            webViewClient = WallpaperAssetClient(context) { page ->
-                page.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($activeNow)", null)
-                page.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.connected && window.KOneWallpaper.connected(${CityWallpapers.connected})", null)
-            }
+            webViewClient = WallpaperAssetClient(context) { hostReady = true }
         }
         }.getOrNull()
     }
     if (web == null) {
         // A disabled or unavailable system WebView must not prevent the VPN from opening.
-        val bitmap by produceState<android.graphics.Bitmap?>(null, CityWallpapers.shown) {
-            val id = CityWallpapers.shown.takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: "original"
-            value = withContext(Dispatchers.IO) {
-                runCatching { context.assets.open("wallpaper/images/$id-day.webp").use { android.graphics.BitmapFactory.decodeStream(it) } }.getOrNull()
+        val bitmap by produceState<android.graphics.Bitmap?>(null, scene) {
+            val id = scene.takeIf { it.matches(Regex("[a-z0-9-]+")) } ?: "original"
+            val night = CityInk.light(context, id)
+            val time = if (night) "night" else "day"
+            val image = withContext(Dispatchers.IO) {
+                runCatching { context.assets.open("wallpaper/images/$id-$time.webp").use(android.graphics.BitmapFactory::decodeStream) }.getOrNull()
+            }
+            if (image != null) {
+                value = image
+                CityLight.read(id, if (night) "0" else "1")
+                CityWallpapers.painted = id
             }
         }
+        DisposableEffect(Unit) { onDispose { CityWallpapers.painted = null } }
         bitmap?.let { Image(it.asImageBitmap(), null, modifier, contentScale = ContentScale.Crop) }
         return
     }
-    LaunchedEffect(web, url) {
-        // A scene loading shows paper under dark ink and night blue under light, never a dark ground under dark ink.
-        web.setBackgroundColor(cityTone(CityInk.light(context, CityWallpapers.shown)))
-        web.loadUrl(url)
+    LaunchedEffect(web) {
+        web.loadUrl("https://appassets.androidplatform.net/wallpaper/viewer.html")
     }
-    LaunchedEffect(web, CityWallpapers.connected) {
-        web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.connected && window.KOneWallpaper.connected(${CityWallpapers.connected})", null)
+    LaunchedEffect(web, hostReady, scene, systemMotion) {
+        if (hostReady) web.evaluateJavascript("window.KOneCity?.select(${JSONObject.quote(scene)},$systemMotion)", null)
     }
-    // A routing change: one lighter sweep, never replayed when the page reloads.
+    LaunchedEffect(web, hostReady, CityWallpapers.connected) {
+        if (hostReady) web.evaluateJavascript("window.KOneCity?.connected(${CityWallpapers.connected})", null)
+    }
+    val sweepsOnEntry = remember(web) { CityWallpapers.sweeps }
     LaunchedEffect(web, CityWallpapers.sweeps) {
-        if (CityWallpapers.sweeps > 0) {
-            web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.sweep && window.KOneWallpaper.sweep(${CityWallpapers.sweepBack})", null)
-        }
+        if (CityWallpapers.sweeps != sweepsOnEntry) web.evaluateJavascript("window.KOneCity?.sweep(${CityWallpapers.sweepBack})", null)
     }
-    LaunchedEffect(web, active) {
+    LaunchedEffect(web, hostReady, active) {
         if (active) web.onResume()
-        web.evaluateJavascript("window.KOneWallpaper && window.KOneWallpaper.active($activeNow)", null)
+        if (hostReady) web.evaluateJavascript("window.KOneCity?.active($activeNow)", null)
         if (!active) web.onPause()
     }
-    // How far day has come in the scene, so the shade over it knows how bright it is (CityLight).
-    LaunchedEffect(web, url, resumed) {
-        if (!resumed) return@LaunchedEffect
-        val scene = CityWallpapers.shown
+    LaunchedEffect(web, hostReady, scene, systemMotion, active) {
+        if (!hostReady || !active) return@LaunchedEffect
+        val query = "window.KOneCity?.daylight(${JSONObject.quote(scene)})"
+        var attempts = 0
         while (true) {
-            web.evaluateJavascript(CityLight.QUERY) { CityLight.read(scene, it) }
-            delay(if (CityLight.shown?.scene == scene) 60_000L else 2_000L)
+            val value = suspendCancellableCoroutine<String?> { result ->
+                web.evaluateJavascript(query) { if (result.isActive) result.resume(it) }
+            }
+            val ready = CityWallpapers.selected == scene && CityLight.read(scene, value)
+            if (ready) CityWallpapers.painted = scene
+            delay(if (ready) 60_000L else if (attempts++ < 40) 65L else 1000L)
         }
     }
     // The page's depth of field (rememberCityBlur), in whole pixels.
@@ -315,7 +313,7 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
             }
         }
     }
-    DisposableEffect(web) { onDispose { web.stopLoading(); web.onPause(); web.removeAllViews(); web.destroy() } }
+    DisposableEffect(web) { onDispose { CityWallpapers.painted = null; web.stopLoading(); web.onPause(); web.removeAllViews(); web.destroy() } }
     // A layer of its own: each frame the city paints redraws this view alone, not the shade and
     // backdrop drawn beside it, which would otherwise be redrawn with every one of its frames.
     AndroidView(factory = { web }, modifier = modifier.graphicsLayer())

@@ -87,7 +87,6 @@ private val DEPTH_BLUR = 2.dp
 // Behind a popup the city frosts, so a menu or dialog reads as vellum laid over it.
 private val FOCUS_BLUR = 14.dp
 // The city being flown away from goes well out of focus before the next one comes in.
-private val LEAVE_BLUR = 12.dp
 // Behind a sheet: deep enough that only light and colour come through, as through frosted glass.
 private val SHEET_BLUR = 22.dp
 
@@ -374,7 +373,6 @@ internal fun Modifier.cityLine(large: Boolean = false): Modifier {
 internal fun rememberCityBlur(state: CityCanvasState, overlay: WallpaperOverlayState): State<Float> {
     val target = when {
         Build.VERSION.SDK_INT < 31 -> 0.dp
-        CityWallpapers.leaving -> LEAVE_BLUR
         // Behind a sheet the city goes deep out of focus, so the translucent sheet reads as frosted vellum.
         CityWallpapers.sheets > 0 -> SHEET_BLUR
         overlay.windows.intValue > 0 -> FOCUS_BLUR
@@ -397,7 +395,7 @@ internal fun CityCanvas(state: CityCanvasState, overlay: WallpaperOverlayState, 
     val tone by androidx.compose.animation.animateColorAsState(Color(cityTone(lightInk)), tween(600, easing = FastOutSlowInEasing), label = "cityTone")
     val lively by animateFloatAsState(if (CityWallpapers.lively) 1f else 0f, tween(700, easing = FastOutSlowInEasing), label = "cityVeil")
     val focus by animateFloatAsState(if (overlay.windows.intValue > 0) 1f else 0f, tween(420, easing = FastOutSlowInEasing), label = "cityFocus")
-    val scene = CityWallpapers.shown
+    val scene = CityWallpapers.visibleScene
     // Day in twentieths: a slow dusk remeasures the scene every few minutes, not at every reading.
     val daylight = CityLight.shown?.takeIf { it.scene == scene }?.let { (it.daylight * 20f).roundToInt() / 20f }
     val shade by produceState<CityShade?>(null, scene, daylight, lightInk) {

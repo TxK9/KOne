@@ -16,11 +16,17 @@
     }
     return Date.now();
   };
+  const embedded = window.parent && window.parent !== window;
+  if (embedded) document.documentElement.dataset.embedded = 'true';
+  function notifyHost(type) {
+    if (embedded) window.parent.postMessage({type, scene: params.get('scene')}, location.origin);
+  }
   function fail(failure) {
     error = failure?.message || 'Wallpaper unavailable'; ready = false; active(false);
     // Whatever did load stays visible rather than behind the fade.
     document.documentElement.dataset.ready = 'true';
     document.documentElement.dataset.error = 'wallpaper-unavailable';
+    notifyHost('city-failed');
   }
   function updateSky() {
     if (error !== null) return false;
@@ -95,5 +101,6 @@
     sky = NycSkyV5.attach(document.getElementById('sky'), scene, 'day', {zone:scene.cityLocation, instant:time()});
     ready = true; if (!updateSky()) return; syncActivity(); connected(linked);
     document.documentElement.dataset.ready = 'true';
+    notifyHost('city-ready');
   }).catch(fail);
 })();
