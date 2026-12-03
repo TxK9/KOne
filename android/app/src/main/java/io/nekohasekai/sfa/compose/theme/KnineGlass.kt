@@ -142,7 +142,6 @@ fun KnineDropdownMenu(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    WallpaperPopupVisibility(expanded)
     GlassTheme(freezeKey = expanded) {
         val dark = MaterialTheme.colorScheme.onSurface.red > 0.5f
         val ink = MaterialTheme.colorScheme.onSurface

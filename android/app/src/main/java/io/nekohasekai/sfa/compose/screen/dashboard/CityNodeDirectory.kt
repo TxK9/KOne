@@ -221,6 +221,7 @@ internal fun CityNodeDirectory(
                 DirectoryNavigation(
                     title = if (compactTitle) place.name else stringResource(R.string.kone_node_directory),
                     onBack = ::back,
+                    paper = paper,
                 ) {
                     Row(Modifier.controlGlass(paper, opacity = 0.90f),
                         verticalAlignment = Alignment.CenterVertically) {
@@ -309,13 +310,13 @@ internal fun CityNodeDirectory(
 internal val DirectoryMargin = 24.dp
 
 @Composable
-internal fun DirectoryNavigation(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun DirectoryNavigation(title: String, onBack: () -> Unit, paper: Color, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Box(Modifier.size(36.dp).controlGlass(knineTone(), opacity = 0.88f), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(36.dp).controlGlass(paper, opacity = 0.88f), contentAlignment = Alignment.Center) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.content_description_back), Modifier.size(24.dp))
             }
         }

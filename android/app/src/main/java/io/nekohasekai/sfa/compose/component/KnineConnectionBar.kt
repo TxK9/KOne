@@ -12,6 +12,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.filled.SwapVert
@@ -68,11 +69,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.screen.dashboard.KnineArrive
 import io.nekohasekai.sfa.compose.screen.dashboard.StatusDot
+import io.nekohasekai.sfa.compose.screen.dashboard.knineTone
 import io.nekohasekai.sfa.compose.screen.dashboard.rememberMotionOn
 import io.nekohasekai.sfa.compose.theme.BackdropContrastScope
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 import io.nekohasekai.sfa.compose.theme.WallpaperGlass
+import io.nekohasekai.sfa.compose.theme.controlGlass
 import io.nekohasekai.sfa.constant.Status
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -96,35 +99,35 @@ fun KnineConnectAction(status: Status, onStart: () -> Unit, onStop: () -> Unit, 
         Status.Stopping -> stringResource(R.string.status_stopping)
     }
     BackdropContrastScope {
-        WallpaperGlass(enabled = glass) {
-            ExtendedFloatingActionButton(
-                modifier = Modifier.semantics { contentDescription = label },
-                onClick = {
-                    when (status) {
-                        Status.Stopped -> onStart()
-                        Status.Started -> onStop()
-                        else -> Unit
-                    }
-                },
-                icon = { PowerSeal(status) },
-                text = {
-                    // The words change in place: the old ones lift away, the new settle from below,
-                    // and the action widens or narrows to them without a jump.
-                    AnimatedContent(
-                        targetState = label,
-                        transitionSpec = {
-                            (slideInVertically(tween(320, easing = KnineArrive)) { it / 3 } + fadeIn(tween(240, delayMillis = 80))) togetherWith
-                                (slideOutVertically(tween(200)) { -it / 3 } + fadeOut(tween(140))) using
-                                SizeTransform(clip = false) { _, _ -> tween(320, easing = KnineArrive) }
-                        },
-                        label = "connectLabel",
-                    ) { shown -> Text(shown, fontWeight = FontWeight.SemiBold, emphasized = true) }
-                },
-                containerColor = Color.Transparent,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-            )
-        }
+        val material = if (glass) Modifier.controlGlass(knineTone(), opacity = 0.86f) else Modifier
+        ExtendedFloatingActionButton(
+            modifier = material.semantics { contentDescription = label },
+            shape = CircleShape,
+            onClick = {
+                when (status) {
+                    Status.Stopped -> onStart()
+                    Status.Started -> onStop()
+                    else -> Unit
+                }
+            },
+            icon = { PowerSeal(status) },
+            text = {
+                // The words change in place: the old ones lift away, the new settle from below,
+                // and the action widens or narrows to them without a jump.
+                AnimatedContent(
+                    targetState = label,
+                    transitionSpec = {
+                        (slideInVertically(tween(320, easing = KnineArrive)) { it / 3 } + fadeIn(tween(240, delayMillis = 80))) togetherWith
+                            (slideOutVertically(tween(200)) { -it / 3 } + fadeOut(tween(140))) using
+                            SizeTransform(clip = false) { _, _ -> tween(320, easing = KnineArrive) }
+                    },
+                    label = "connectLabel",
+                ) { shown -> Text(shown, fontWeight = FontWeight.SemiBold, emphasized = true) }
+            },
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+        )
     }
 }
 

@@ -145,7 +145,7 @@ internal fun SearchableCityDirectory(
                     progress = { progress.value }, modifier = Modifier.matchParentSize())
                 Column(Modifier.align(Alignment.TopCenter).widthIn(max = 620.dp).fillMaxSize().padding(bottom = keyboardInset)) {
                     Box(Modifier.graphicsLayer { alpha = progress.value }) {
-                        DirectoryNavigation(stringResource(R.string.kone_node_directory), onBack = { onSearchChange(false) })
+                        DirectoryNavigation(stringResource(R.string.kone_node_directory), onBack = { onSearchChange(false) }, paper = paper)
                     }
                     Column(Modifier.padding(horizontal = DirectoryMargin)) {
                         DirectorySearchField(query, searching = searchOpen,
