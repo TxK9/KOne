@@ -56,3 +56,17 @@ copies the pure-JVM sources (`PairedProfile`, `CountryProfileGrouping`) and thei
 tests into a plain Kotlin JVM project and runs them using only Maven Central. This
 gives unit-test evidence only. It is not an Android compile, so changes to
 Android-bound files still need a full Gradle build.
+
+## Translation checks
+
+`python3 android/config/translations/check_translations.py` compares every locale
+under `android/app/src/main/res` with the English defaults. It reports missing
+keys, stale keys and format placeholder differences. Simplified (`zh-rCN`) and
+Traditional (`zh-rTW`) Chinese must be complete. Other upstream locales fall back
+to English for KOne-specific strings and are reported only. The check uses only
+the Python standard library and does not need the Android SDK.
+
+A cloud workspace whose network policy blocks `jitpack.io` and the Sonatype
+snapshot repository cannot resolve all Gradle dependencies. There, only
+resource-level checks such as this script and `aapt2 compile` are available.
+Those checks are not compilation or unit-test evidence.
