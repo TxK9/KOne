@@ -245,11 +245,13 @@ internal fun KnineDashboard(
     var dialAnchor by remember { mutableStateOf<Offset?>(null) }
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryMode by rememberSaveable { mutableStateOf(false) }
+    var directorySearchOpen by rememberSaveable { mutableStateOf(false) }
     var shelfOpen by rememberSaveable { mutableStateOf(false) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) quickOpen = false }
     fun closeShelf() {
         shelfOpen = false
+        directorySearchOpen = false
         categoryMode = false
         editing = null
     }
@@ -257,6 +259,7 @@ internal fun KnineDashboard(
     fun addCategory() {
         val id = NodeCategoryStore.add(context.getString(R.string.kone_dashboard_new_category))
         quickOpen = false
+        directorySearchOpen = false
         shelfOpen = true
         categoryMode = true
         editing = id
@@ -273,6 +276,7 @@ internal fun KnineDashboard(
     }
     fun backFromDirectory() {
         when {
+            directorySearchOpen -> directorySearchOpen = false
             editing != null -> editing = null
             categoryMode && profiles.isNotEmpty() -> categoryMode = false
             else -> closeShelf()
@@ -434,8 +438,9 @@ internal fun KnineDashboard(
                             .graphicsLayer { alpha = panelAlpha * (1f - recede) },
                     )
                 } else NodeDirectory(onBack = ::backFromDirectory, categories = categoryMode || profiles.isEmpty(),
-                    openCategories = { categoryMode = true }, modifier = Modifier
-                    .fillMaxSize().background(surface).padding(top = topInset, bottom = bottomInset)) {
+                    openCategories = { directorySearchOpen = false; categoryMode = true }, modifier = Modifier
+                    .fillMaxSize().background(surface)
+                    .padding(top = topInset, bottom = if (categoryMode) bottomInset else navInset)) {
                     if (profiles.isNotEmpty() && !categoryMode && editing == null) {
                         PlaceDeck(
                             profiles = profiles,
@@ -444,6 +449,10 @@ internal fun KnineDashboard(
                             onEdit = ::edit,
                             onFocus = {},
                             fullPage = true,
+                            directorySearchOpen = directorySearchOpen,
+                            onDirectorySearchChange = { directorySearchOpen = it },
+                            searchKeyboardInset = (bottomInset - navInset).coerceAtLeast(0.dp),
+                            directorySurface = surface,
                             modifier = Modifier.fillMaxSize(),
                         )
                     } else {

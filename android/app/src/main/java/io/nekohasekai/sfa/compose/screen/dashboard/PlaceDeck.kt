@@ -138,20 +138,23 @@ internal fun nodePlaces(profiles: List<Profile>, chinese: Boolean, elsewhere: St
 internal class NodeSearchQuery(query: String) {
     private val terms = normalized(query).split(WHITESPACE).filter { it.isNotEmpty() }
 
-    fun matches(name: String, code: String?): Boolean {
-        if (terms.isEmpty()) return true
-        val nodeName = normalized(name)
-        val country = Countries.byCode(code)
-        return terms.all { term ->
-            nodeName.contains(term) || country != null && (
-                country.code.equals(term, ignoreCase = true) || country.en.contains(term, ignoreCase = true) || country.zh.contains(term))
-        }
+    fun matches(name: String, code: String?): Boolean = matches(Entry(name, code))
+
+    fun matches(entry: Entry): Boolean = terms.all { term ->
+        entry.name.contains(term) || term == entry.code || entry.countries.any { it.contains(term) }
     }
 
-    private fun normalized(text: String): String =
-        java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
+    class Entry(name: String, code: String?) {
+        private val country = Countries.byCode(code)
+        val name = normalized(name)
+        val code = country?.code?.lowercase(java.util.Locale.ROOT)
+        val countries = country?.let { listOf(it.en, it.zh).map(::normalized) }.orEmpty()
+    }
 
     private companion object {
+        fun normalized(text: String): String =
+            java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
+
         val WHITESPACE = Regex("""\s+""")
     }
 }
@@ -190,6 +193,10 @@ internal fun PlaceDeck(
     onFocus: (String?) -> Unit,
     modifier: Modifier = Modifier,
     fullPage: Boolean = false,
+    directorySearchOpen: Boolean = false,
+    onDirectorySearchChange: (Boolean) -> Unit = {},
+    searchKeyboardInset: Dp = 0.dp,
+    directorySurface: Color? = null,
 ) {
     val chinese = LocalConfiguration.current.locales[0].language == "zh"
     val elsewhere = stringResource(R.string.kone_places_elsewhere)
@@ -212,10 +219,16 @@ internal fun PlaceDeck(
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val place = places.firstOrNull { it.code == focus } ?: places.first()
+    if (fullPage) {
+        SearchableCityDirectory(places, place, selectedId, directorySearchOpen, onDirectorySearchChange,
+            onFocus = { focus = it }, onSelect = onSelect, onEdit = onEdit,
+            paper = directorySurface ?: knineTone(), keyboardInset = searchKeyboardInset, modifier = modifier)
+        return
+    }
+
     // The board follows the eye only once it rests, so sweeping along the index flips nothing; a
     // search across every place announces none.
-    LaunchedEffect(place.code, searching, fullPage) {
-        if (fullPage) return@LaunchedEffect
+    LaunchedEffect(place.code, searching) {
         if (searching) {
             onFocus(null)
         } else {
@@ -223,7 +236,7 @@ internal fun PlaceDeck(
             onFocus(place.code)
         }
     }
-    Column(modifier.then(if (fullPage && searching) Modifier.padding(horizontal = 20.dp) else Modifier)) {
+    Column(modifier) {
         if (searching) {
             val ordered = remember(places) {
                 places.flatMap { place -> place.nodes.map { it to place.code } }.sortedBy { rank(NodeLatency[it.first.id]) }
@@ -245,18 +258,9 @@ internal fun PlaceDeck(
             } else {
                 BText(pluralStringResource(R.plurals.kone_places_nodes, found.size, found.size),
                     style = indexCaps, modifier = Modifier.padding(start = 4.dp, top = 8.dp))
-                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = { id ->
-                    if (fullPage) {
-                        focus = places.firstOrNull { group -> group.nodes.any { it.id == id } }?.code
-                        closeSearch()
-                    }
-                    onSelect(id)
-                }, onEdit = onEdit, query = words, fullPage = fullPage)
+                NodeRows(found, selectedId, code = null, showFlags = true, onSelect = onSelect,
+                    onEdit = onEdit, query = words)
             }
-
-        } else if (fullPage) {
-            CityNodeDirectory(places, place, selectedId, onFocus = { focus = it },
-                onSearch = { searching = true }, onSelect = onSelect, onEdit = onEdit)
         } else {
             PlaceIndex(places, place.code) { focus = it }
             AnimatedContent(
@@ -273,7 +277,7 @@ internal fun PlaceDeck(
                         onSearch = if (profiles.size >= SEARCH_FROM) ({ searching = true }) else null,
                     ) { if (fastest != null && best != null) onSelect(fastest.id) }
                     Spacer(Modifier.height(8.dp))
-                    NodeRows(shown.nodes, selectedId, code = shown.code, showFlags = false, onSelect = onSelect, onEdit = onEdit, fullPage = fullPage)
+                    NodeRows(shown.nodes, selectedId, code = shown.code, showFlags = false, onSelect = onSelect, onEdit = onEdit)
                 }
             }
         }
@@ -382,7 +386,7 @@ private fun PlaceHeader(place: NodePlace, onSearch: (() -> Unit)?, onFastest: ()
 
 /** Nodes in a list of its own height that scrolls inside the sheet, its edges fading when there is more. */
 @Composable
-private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit, query: String? = null, fullPage: Boolean = false) {
+internal fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, showFlags: Boolean, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit, query: String? = null, fullPage: Boolean = false) {
     val state = rememberLazyListState()
     val more = nodes.size > VISIBLE_ROWS
     // Rows that come in with the list rise into place one after another; rows scrolled to later simply show.
@@ -398,11 +402,11 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
             .fillMaxWidth()
             // One height whatever the place holds, so the sheet never jumps between places.
             .then(if (fullPage) Modifier.fillMaxSize() else Modifier.height(ROW_HEIGHT * VISIBLE_ROWS))
-            .then(if (more) Modifier.fadeEdges(top = state.canScrollBackward, bottom = state.canScrollForward) else Modifier),
+            .then(if (!fullPage && more) Modifier.fadeEdges(top = state.canScrollBackward, bottom = state.canScrollForward) else Modifier),
     ) {
         itemsIndexed(nodes, key = { _, it -> it.id }) { index, node ->
-            val step = remember { if (android.os.SystemClock.uptimeMillis() - openedAt < 450) cascade[0]++ else -1 }
-            NodeLine(index, node, node.id == selectedId, code, showFlags, last = index == nodes.lastIndex, step = step, { onSelect(node.id) }, { onEdit(node.id) })
+            val step = remember { if (!fullPage && android.os.SystemClock.uptimeMillis() - openedAt < 450) cascade[0]++ else -1 }
+            NodeLine(index.takeUnless { fullPage }, node, node.id == selectedId, code, showFlags, last = index == nodes.lastIndex, step = step, { onSelect(node.id) }, { onEdit(node.id) })
         }
     }
 }
@@ -412,7 +416,7 @@ private fun NodeRows(nodes: List<Profile>, selectedId: Long, code: String?, show
  * hairline. The node in use is in full ink and wears a dot of ink where its number was.
  */
 @Composable
-private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?, showFlag: Boolean, last: Boolean, step: Int, onSelect: () -> Unit, onEdit: () -> Unit) {
+private fun NodeLine(index: Int?, node: Profile, selected: Boolean, code: String?, showFlag: Boolean, last: Boolean, step: Int, onSelect: () -> Unit, onEdit: () -> Unit) {
     val ink = LocalContentColor.current
     val gilt = giltColor()
     val haptics = rememberHaptics()
@@ -447,9 +451,10 @@ private fun NodeLine(index: Int, node: Profile, selected: Boolean, code: String?
                 .semantics { this.selected = selected },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.width(NUMBER_COLUMN).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
+            val markerWidth = if (index == null) 18.dp else NUMBER_COLUMN
+            Box(Modifier.width(markerWidth).padding(start = 4.dp), contentAlignment = Alignment.CenterStart) {
                 // The number in an italic serif, as a catalogue numbers its plates; the node in use wears a gilt dot.
-                BText(
+                if (index != null) BText(
                     "%02d".format(index + 1),
                     style = TextStyle(fontFamily = KoneSerif, fontStyle = FontStyle.Italic, fontSize = 17.sp, fontFeatureSettings = "lnum, tnum"),
                     maxLines = 1,

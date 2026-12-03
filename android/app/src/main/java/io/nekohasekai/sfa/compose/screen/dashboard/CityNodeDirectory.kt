@@ -32,12 +32,15 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.TextStyle
@@ -95,7 +99,8 @@ internal fun CityRoutes.titleRoute(selectedId: Long): CityRoute =
 @Composable
 internal fun CityNodeDirectory(
     places: List<NodePlace>, place: NodePlace, selectedId: Long,
-    onFocus: (String?) -> Unit, onSearch: () -> Unit, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit,
+    onFocus: (String?) -> Unit, onSearch: (Offset) -> Unit, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit,
+    coveredBySearch: Boolean, revealNodeId: Long?, onRevealNode: () -> Unit,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var panoramaMode by rememberSaveable { mutableStateOf(false) }
@@ -103,16 +108,18 @@ internal fun CityNodeDirectory(
         panoramaMode = false
         onSelect(id)
     }
-    BackHandler(enabled = editing) { editing = false }
+    BackHandler(enabled = editing && !coveredBySearch) { editing = false }
     val haptics = rememberHaptics()
-    val index = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
-    val rail = rememberLazyListState(initialFirstVisibleItemIndex = (index - 2).coerceAtLeast(0))
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val countryIndex = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
+    val rail = rememberLazyListState(initialFirstVisibleItemIndex = (countryIndex - 2).coerceAtLeast(0))
+    val semantics = if (coveredBySearch) Modifier.semantics { hideFromAccessibility() } else Modifier
+    BoxWithConstraints(Modifier.fillMaxSize().then(semantics)) {
         val compact = maxHeight < 320.dp
         val showArt = maxHeight >= 210.dp
         Column {
             CountryMasthead(place, selectedId, compact, showArt, editing, panoramaMode,
-                toggleArt = { panoramaMode = !panoramaMode }, onSearch = onSearch, onEditMode = { editing = !editing })
+                toggleArt = { panoramaMode = !panoramaMode }, onSearch = onSearch,
+                coveredBySearch = coveredBySearch, onEditMode = { editing = !editing })
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (places.size > 1) {
                     val chinese = LocalConfiguration.current.locales[0].language == "zh"
@@ -140,6 +147,22 @@ internal fun CityNodeDirectory(
                         cities.indexOfFirst { city -> city.routes.any { it.profile.id == selectedId } }
                     }
                     val list = rememberLazyListState(initialFirstVisibleItemIndex = selectedCity.coerceAtLeast(0))
+                    LaunchedEffect(revealNodeId, cities) {
+                        val id = revealNodeId ?: return@LaunchedEffect
+                        val index = cities.indexOfFirst { city -> city.routes.any { it.profile.id == id } }
+                        if (index >= 0) {
+                            val viewport = rail.layoutInfo
+                            val countryVisible = viewport.visibleItemsInfo.any { entry ->
+                                entry.index == countryIndex && entry.offset >= viewport.viewportStartOffset &&
+                                    entry.offset + entry.size <= viewport.viewportEndOffset
+                            }
+                            if (places.size > 1 && !countryVisible) {
+                                rail.requestScrollToItem((countryIndex - 2).coerceAtLeast(0))
+                            }
+                            list.scrollToItem(index + 1)
+                        }
+                        onRevealNode()
+                    }
                     LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list,
                         contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
                         item {
@@ -217,7 +240,8 @@ private class LastLandmark {
 
 @Composable
 private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean, showArt: Boolean, editing: Boolean,
-                            panoramaMode: Boolean, toggleArt: () -> Unit, onSearch: () -> Unit, onEditMode: () -> Unit) {
+                            panoramaMode: Boolean, toggleArt: () -> Unit, onSearch: (Offset) -> Unit,
+                            coveredBySearch: Boolean, onEditMode: () -> Unit) {
     val ink = LocalContentColor.current
     val context = LocalContext.current.applicationContext
     val night = ink.luminance() > 0.5f
@@ -275,8 +299,11 @@ private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean
                     style = MaterialTheme.typography.labelMedium, color = ink)
             }
         }
-        IconButton(onClick = onSearch) {
-            Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open), Modifier.size(20.dp))
+        var searchCenter by remember { mutableStateOf(Offset.Unspecified) }
+        IconButton(onClick = { onSearch(searchCenter) }, enabled = !coveredBySearch,
+            modifier = Modifier.onGloballyPositioned { searchCenter = it.boundsInRoot().center }) {
+            Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open),
+                Modifier.size(20.dp).graphicsLayer { alpha = if (coveredBySearch) 0f else 1f })
         }
         IconButton(onClick = onEditMode) {
             Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
