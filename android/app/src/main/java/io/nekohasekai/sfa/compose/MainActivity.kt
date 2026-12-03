@@ -3,7 +3,6 @@ package io.nekohasekai.sfa.compose
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentResolver
@@ -64,7 +63,6 @@ import androidx.compose.material3.MaterialTheme
 import io.nekohasekai.sfa.compose.theme.KnineGlassBottomSheet as ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -133,11 +131,13 @@ import io.nekohasekai.sfa.compose.component.SnackbarHost
 import io.nekohasekai.sfa.compose.component.UpdateAvailableDialog
 import io.nekohasekai.sfa.compose.component.UptimeText
 import io.nekohasekai.sfa.compose.model.Connection
+import io.nekohasekai.sfa.compose.navigation.KoneNavigationBar
 import io.nekohasekai.sfa.compose.navigation.NavHost
 import io.nekohasekai.sfa.compose.navigation.NewProfileArgs
 import io.nekohasekai.sfa.compose.navigation.ProfileRoutes
 import io.nekohasekai.sfa.compose.navigation.Screen
-import io.nekohasekai.sfa.compose.navigation.bottomNavigationScreens
+import io.nekohasekai.sfa.compose.navigation.navigationBackdrop
+import io.nekohasekai.sfa.compose.navigation.rememberNavigationBackdrop
 import io.nekohasekai.sfa.compose.screen.configuration.ProfileImportHandler
 import io.nekohasekai.sfa.compose.screen.connections.ConnectionDetailsScreen
 import io.nekohasekai.sfa.compose.screen.connections.ConnectionsPage
@@ -1019,10 +1019,11 @@ class MainActivity :
         val density = LocalDensity.current
         var connectionBarHeight by remember(density) { mutableStateOf(80.dp) }
         var remoteBarHeight by remember(density) { mutableStateOf(88.dp) }
+        val navigationGlass = if (useNavigationRail || isSubScreen) null else rememberNavigationBackdrop()
         val scaffoldContent: @Composable (PaddingValues) -> Unit = { paddingValues ->
             CompositionLocalProvider(LocalScaffoldPadding provides paddingValues) {
                 Box(
-                    modifier = Modifier.fillMaxSize().consumeWindowInsets(paddingValues),
+                    modifier = Modifier.fillMaxSize().consumeWindowInsets(paddingValues).navigationBackdrop(navigationGlass),
                 ) {
                     // Service Status Bar (shown when service is running or stopping);
                     // remote control replaces it with the remote session bar.
@@ -1354,47 +1355,21 @@ class MainActivity :
                     topBar = topBarContent,
                     bottomBar = {
                         if (!isSubScreen) {
-                            // KOne's own feed raises the dot as well as the upstream checker.
                             val koneUpdate by io.nekohasekai.sfa.update.KoneUpdates.state.collectAsState()
-                            val hasUpdate = UpdateState.hasUpdate.value || koneUpdate.release != null
                             BackdropContrastScope {
-                            Row(
-                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer)
-                                    .windowInsetsPadding(androidx.compose.material3.NavigationBarDefaults.windowInsets)
-                                    .selectableGroup().padding(horizontal = 6.dp),
-                            ) {
-                                bottomNavigationScreens.forEach { screen ->
-                                    val selected = currentRootRoute == screen.route
-                                    val label = stringResource(screen.titleRes)
-                                    Box(Modifier.weight(1f).heightIn(min = 56.dp)
-                                        .selectable(selected = selected, role = androidx.compose.ui.semantics.Role.Tab) {
-                                            navController.navigate(screen.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                                launchSingleTop = true
-                                                restoreState = true
-                                            }
-                                        }.padding(horizontal = 2.dp, vertical = 6.dp),
-                                        contentAlignment = Alignment.Center) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                            BadgedBox(badge = {
-                                                when {
-                                                    screen == Screen.Settings && hasUpdate -> Badge(containerColor = MaterialTheme.colorScheme.primary)
-                                                    screen == Screen.Tools && taildropFailedCount > 0 -> Badge(containerColor = MaterialTheme.colorScheme.error) { Text("!", adaptive = false) }
-                                                    screen == Screen.Tools && toolsUnreadCount > 0 -> Badge(containerColor = MaterialTheme.colorScheme.error) { Text("$toolsUnreadCount", adaptive = false) }
-                                                }
-                                            }) {
-                                                Text(label, style = MaterialTheme.typography.labelMedium,
-                                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (selected) 1f else 0.72f),
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2,
-                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                            }
-                                            Spacer(Modifier.height(5.dp))
-                                            io.nekohasekai.sfa.compose.screen.dashboard.KoneTabMark(selected)
-                                        }
+                                KoneNavigationBar(
+                                    currentRoute = currentRootRoute.orEmpty(),
+                                    hasUpdate = UpdateState.hasUpdate.value || koneUpdate.release != null,
+                                    toolErrors = taildropFailedCount,
+                                    toolUnread = toolsUnreadCount,
+                                    backdrop = navigationGlass,
+                                ) { screen ->
+                                    navController.navigate(screen.route) {
+                                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
                                 }
-                            }
                             }
                         }
                     },

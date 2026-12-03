@@ -1,6 +1,5 @@
 package io.nekohasekai.sfa.compose.screen.dashboard
 
-import androidx.compose.foundation.border
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,18 +7,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandLess
@@ -29,6 +24,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu
+import io.nekohasekai.sfa.compose.theme.controlGlass
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -140,28 +135,6 @@ internal fun HomeDock(
     }
 }
 
-/** A tab's mark: a small gilt dot that springs up over the page you go to and sinks from the one you leave. */
-@Composable
-internal fun KoneTabMark(on: Boolean) {
-    val gilt = giltColor()
-    val shown by androidx.compose.animation.core.animateFloatAsState(
-        if (on) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
-        label = "tabMark",
-    )
-    Box(
-        Modifier
-            .size(16.dp, 2.dp)
-            .graphicsLayer {
-                scaleX = shown
-                scaleY = shown
-                alpha = shown.coerceIn(0f, 1f)
-            }
-            .clip(androidx.compose.foundation.shape.CircleShape)
-            .background(gilt),
-    )
-}
-
 private val smallCaps: TextStyle
     @Composable get() = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium)
 
@@ -217,7 +190,8 @@ private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> 
     Box {
         Row(
             Modifier.heightIn(min = 48.dp).pressable(onClick = { expanded = true },
-                onClickLabel = stringResource(R.string.kone_routing_mode)).padding(start = 9.dp),
+                onClickLabel = stringResource(R.string.kone_routing_mode))
+                .controlGlass(knineTone(), opacity = 0.80f).padding(horizontal = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             FlapText(label.uppercase(locale), smallCaps, fontWeight = FontWeight.SemiBold)

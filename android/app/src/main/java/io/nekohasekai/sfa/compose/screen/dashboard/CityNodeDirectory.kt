@@ -29,7 +29,7 @@ import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material3.DropdownMenu
+import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu as DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.Velocity
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
 import io.nekohasekai.sfa.compose.theme.KoneSerif
+import io.nekohasekai.sfa.compose.theme.controlGlass
 import io.nekohasekai.sfa.database.Profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -221,30 +222,33 @@ internal fun CityNodeDirectory(
                     title = if (compactTitle) place.name else stringResource(R.string.kone_node_directory),
                     onBack = ::back,
                 ) {
-                    DirectorySearchButton(paper, covered = coveredBySearch, onOpen = onSearch,
-                        onAnchor = { searchAnchor = it }, pullProgress = { pull.floatValue / pullDistance })
-                    if (editing) {
-                        IconButton(onClick = { editing = false }, enabled = !coveredBySearch) {
-                            Icon(Icons.Outlined.Check, stringResource(R.string.kone_atlas_done), Modifier.size(20.dp))
-                        }
-                    } else {
-                        Box {
-                            IconButton(onClick = { menuOpen = true }, enabled = !coveredBySearch) {
-                                Icon(Icons.Default.MoreHoriz, stringResource(R.string.title_others), Modifier.size(22.dp))
+                    Row(Modifier.controlGlass(paper, opacity = 0.90f),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        DirectorySearchButton(paper, covered = coveredBySearch, onOpen = onSearch,
+                            onAnchor = { searchAnchor = it }, pullProgress = { pull.floatValue / pullDistance })
+                        if (editing) {
+                            IconButton(onClick = { editing = false }, enabled = !coveredBySearch) {
+                                Icon(Icons.Outlined.Check, stringResource(R.string.kone_atlas_done), Modifier.size(20.dp))
                             }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.categories)) },
-                                    leadingIcon = { Icon(Icons.Outlined.AccountTree, null) },
-                                    onClick = { menuOpen = false; onCategories() })
-                                DropdownMenuItem(text = { Text(stringResource(R.string.kone_atlas_edit)) },
-                                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
-                                    onClick = { menuOpen = false; editing = true })
-                                if (panoramaPath != null) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(if (panoramaOpen) R.string.close else R.string.kone_show_panorama)) },
-                                        leadingIcon = { Icon(Icons.Outlined.Landscape, null) },
-                                        onClick = { menuOpen = false; panoramaOpen = !panoramaOpen },
-                                    )
+                        } else {
+                            Box {
+                                IconButton(onClick = { menuOpen = true }, enabled = !coveredBySearch) {
+                                    Icon(Icons.Default.MoreHoriz, stringResource(R.string.title_others), Modifier.size(22.dp))
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.categories)) },
+                                        leadingIcon = { Icon(Icons.Outlined.AccountTree, null) },
+                                        onClick = { menuOpen = false; onCategories() })
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.kone_atlas_edit)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                                        onClick = { menuOpen = false; editing = true })
+                                    if (panoramaPath != null) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(if (panoramaOpen) R.string.close else R.string.kone_show_panorama)) },
+                                            leadingIcon = { Icon(Icons.Outlined.Landscape, null) },
+                                            onClick = { menuOpen = false; panoramaOpen = !panoramaOpen },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -311,7 +315,9 @@ internal fun DirectoryNavigation(title: String, onBack: () -> Unit, actions: @Co
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.content_description_back), Modifier.size(26.dp))
+            Box(Modifier.size(36.dp).controlGlass(knineTone(), opacity = 0.88f), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.content_description_back), Modifier.size(24.dp))
+            }
         }
         Crossfade(title, Modifier.weight(1f), animationSpec = tween(140), label = "directory navigation") { label ->
             Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

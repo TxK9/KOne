@@ -22,9 +22,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu as DropdownMenu
+import io.nekohasekai.sfa.compose.theme.controlGlass
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
@@ -126,70 +128,76 @@ fun DashboardScreen(
                 }
             },
             actions = {
-                if (kninePanel && uiState.profiles.isNotEmpty()) {
-                    IconButton(onClick = { requestedImport = DashboardImport.Scan }) {
-                        Icon(Icons.Outlined.QrCodeScanner, stringResource(R.string.kone_scan_import), modifier = Modifier.size(21.dp))
+                Row(
+                    Modifier.padding(end = if (kninePanel) 10.dp else 0.dp)
+                        .then(if (kninePanel) Modifier.controlGlass(knineTone(), opacity = 0.86f) else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (kninePanel && uiState.profiles.isNotEmpty()) {
+                        IconButton(onClick = { requestedImport = DashboardImport.Scan }) {
+                            Icon(Icons.Outlined.QrCodeScanner, stringResource(R.string.kone_scan_import), modifier = Modifier.size(21.dp))
+                        }
                     }
-                }
-                Box {
-                    IconButton(
-                        onClick = { showOthersMenu = true },
-                        modifier = Modifier.onGloballyPositioned { menuAnchor = it.boundsInRoot().center },
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.title_others),
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showOthersMenu,
-                        onDismissRequest = { showOthersMenu = false },
-                    ) {
-                        if (kninePanel) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.kone_import_other)) },
-                                // The menu's own ink, like every line laid over the city.
-                                leadingIcon = { Icon(imageVector = Icons.Default.ContentPaste, contentDescription = null) },
-                                onClick = {
-                                    showOthersMenu = false
-                                    viewModel.showAddProfileSheet()
-                                },
-                            )
-                            if (io.nekohasekai.sfa.BuildConfig.DEBUG) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.kone_import_samples)) }, onClick = {
-                                    showOthersMenu = false
-                                    requestedImport = DashboardImport.Samples
-                                })
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.kone_dashboard_add_category)) },
-                                leadingIcon = { Icon(imageVector = Icons.Default.Add, contentDescription = null) },
-                                onClick = {
-                                    showOthersMenu = false
-                                    addCategoryRequested = true
-                                },
-                            )
-                        } else {
-                            // Dashboard items arrange the card list, which the dashboard panel replaces.
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.dashboard_items)) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Default.GridView,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                },
-                                onClick = {
-                                    showOthersMenu = false
-                                    viewModel.toggleCardSettingsDialog()
-                                },
+                    Box {
+                        IconButton(
+                            onClick = { showOthersMenu = true },
+                            modifier = Modifier.onGloballyPositioned { menuAnchor = it.boundsInRoot().center },
+                        ) {
+                            Icon(
+                                imageVector = if (kninePanel) Icons.Default.MoreHoriz else Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.title_others),
                             )
                         }
-                        RemoteControlMenuItems(
-                            servers = remoteServers,
-                            onAction = { showOthersMenu = false },
-                        )
+                        DropdownMenu(
+                            expanded = showOthersMenu,
+                            onDismissRequest = { showOthersMenu = false },
+                        ) {
+                            if (kninePanel) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.kone_import_other)) },
+                                    // The menu's own ink, like every line laid over the city.
+                                    leadingIcon = { Icon(imageVector = Icons.Default.ContentPaste, contentDescription = null) },
+                                    onClick = {
+                                        showOthersMenu = false
+                                        viewModel.showAddProfileSheet()
+                                    },
+                                )
+                                if (io.nekohasekai.sfa.BuildConfig.DEBUG) {
+                                    DropdownMenuItem(text = { Text(stringResource(R.string.kone_import_samples)) }, onClick = {
+                                        showOthersMenu = false
+                                        requestedImport = DashboardImport.Samples
+                                    })
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.kone_dashboard_add_category)) },
+                                    leadingIcon = { Icon(imageVector = Icons.Default.Add, contentDescription = null) },
+                                    onClick = {
+                                        showOthersMenu = false
+                                        addCategoryRequested = true
+                                    },
+                                )
+                            } else {
+                                // Dashboard items arrange the card list, which the dashboard panel replaces.
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.dashboard_items)) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.GridView,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    },
+                                    onClick = {
+                                        showOthersMenu = false
+                                        viewModel.toggleCardSettingsDialog()
+                                    },
+                                )
+                            }
+                            RemoteControlMenuItems(
+                                servers = remoteServers,
+                                onAction = { showOthersMenu = false },
+                            )
+                        }
                     }
                 }
             },

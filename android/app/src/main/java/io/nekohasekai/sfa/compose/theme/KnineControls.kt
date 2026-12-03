@@ -93,10 +93,7 @@ fun KnineSegmented(
                     .offset(x = knobX)
                     .width(knobW)
                     .height(32.dp)
-                    .shadow(1.dp, RoundedCornerShape(9.dp))
-                    .background(surface, RoundedCornerShape(9.dp))
-                    // Edged in a gilt hairline, as a chosen card is in a fine box.
-                    .border(0.7.dp, Color(KninePalette.gilt(ink.luminance() > 0.5f)).copy(alpha = 0.55f), RoundedCornerShape(9.dp)),
+                    .controlGlass(surface, opacity = 0.98f),
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {

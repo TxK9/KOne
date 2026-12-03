@@ -145,42 +145,18 @@ fun KnineDropdownMenu(
     WallpaperPopupVisibility(expanded)
     GlassTheme(freezeKey = expanded) {
         val dark = MaterialTheme.colorScheme.onSurface.red > 0.5f
-        val edge = gilt(dark)
-        // A menu card: frosted vellum framed twice in gilt, a fine rule inside a finer one, headed by
-        // a small fleuron; its choices in the serif and its icons in gilt, as a card is engraved.
-        val base = MaterialTheme.typography
-        val menuType = base.copy(
-            labelLarge = androidx.compose.ui.text.TextStyle(
-                fontFamily = KoneSerif,
-                fontSize = androidx.compose.ui.unit.TextUnit(20f, androidx.compose.ui.unit.TextUnitType.Sp),
-                lineHeight = androidx.compose.ui.unit.TextUnit(24f, androidx.compose.ui.unit.TextUnitType.Sp),
-                fontFeatureSettings = "lnum",
-            ),
-        )
-        val menuColors = MaterialTheme.colorScheme.copy(onSurfaceVariant = edge)
+        val ink = MaterialTheme.colorScheme.onSurface
         NativeDropdownMenu(
             expanded = expanded,
             onDismissRequest = onDismissRequest,
-            modifier = modifier
-                .padding(5.dp)
-                .border(BorderStroke(0.5.dp, edge.copy(alpha = 0.3f)), RoundedCornerShape(13.dp))
-                .padding(horizontal = 2.dp),
-            shape = RoundedCornerShape(18.dp),
-            containerColor = frostedPanel(dark, 0.88f),
+            modifier = modifier,
+            shape = RoundedCornerShape(22.dp),
+            containerColor = frostedPanel(dark, 0.91f),
             tonalElevation = 0.dp,
-            shadowElevation = if (LocalTransparentUi.current) 0.dp else 10.dp,
-            border = BorderStroke(0.8.dp, edge.copy(alpha = 0.55f)),
-        ) {
-            io.nekohasekai.sfa.compose.screen.dashboard.Fleuron(
-                Modifier
-                    .align(androidx.compose.ui.Alignment.CenterHorizontally)
-                    .padding(top = 6.dp, bottom = 2.dp),
-                color = edge,
-            )
-            MaterialTheme(colorScheme = menuColors, typography = menuType) {
-                content()
-            }
-        }
+            shadowElevation = if (LocalTransparentUi.current) 0.dp else 8.dp,
+            border = BorderStroke(0.7.dp, ink.copy(alpha = 0.20f)),
+            content = content,
+        )
     }
 }
 

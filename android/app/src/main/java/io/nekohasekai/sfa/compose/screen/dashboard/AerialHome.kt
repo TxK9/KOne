@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.theme.controlGlass
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
@@ -204,7 +205,7 @@ internal fun AerialConnect(
             Status.Stopping -> R.string.status_stopping
         },
     )
-    val ring by animateColorAsState(if (started) ok else ink.copy(alpha = 0.55f), tween(480), label = "ring")
+    val ring by animateColorAsState(if (started) ok else Color.Transparent, tween(480), label = "ring")
     val glyph by animateColorAsState(if (started) ok else ink, tween(480), label = "glyph")
     val ringWidth by animateDpAsState(if (started) 2.dp else 1.dp, tween(480), label = "ringWidth")
     val halo by animateFloatAsState(if (started) 1f else 0f, tween(700), label = "halo")
@@ -262,7 +263,7 @@ internal fun AerialConnect(
                     }
                 }, enabled = !busy, onClickLabel = label, pressedScale = 0.94f)
                 .clip(CircleShape)
-                .background(tone.copy(alpha = 0.28f))
+                .controlGlass(tone, opacity = 0.70f)
                 .border(ringWidth, ring, CircleShape)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,

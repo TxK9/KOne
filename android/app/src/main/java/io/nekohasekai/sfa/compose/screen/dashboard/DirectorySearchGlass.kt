@@ -19,23 +19,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.theme.drawControlGlass
 
 @Composable
 internal fun DirectorySearchButton(
@@ -69,7 +63,7 @@ internal fun DirectorySearchButton(
         ) {
             Canvas(Modifier.matchParentSize()) {
                 val lift = maxOf(compression, pullProgress().coerceIn(0f, 1f) * 0.6f)
-                drawSearchGlass(Rect(Offset.Zero, size), paper, ink, lift * 0.12f)
+                if (lift > 0f) drawControlGlass(Rect(Offset.Zero, size), paper, ink, opacity = lift * 0.65f, lift = lift * 0.09f)
             }
             Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open),
                 Modifier.size(19.dp), tint = ink)
@@ -98,26 +92,6 @@ internal fun DirectorySearchGlass(
             lerp(from.right, destination.right, p) - origin.x,
             lerp(from.bottom, destination.bottom, p) - origin.y,
         )
-        drawSearchGlass(rect, paper, ink, p * 0.025f)
+        drawControlGlass(rect, paper, ink, lift = p * 0.025f)
     }
-}
-
-private fun DrawScope.drawSearchGlass(rect: Rect, paper: Color, ink: Color, lift: Float) {
-    val radius = minOf(rect.width, rect.height) / 2f
-    val base = lerp(paper, ink, 0.065f + lift)
-    val rim = if (paper.luminance() < 0.48f) Color.White else ink
-    val topLeft = rect.topLeft
-    val size = Size(rect.width, rect.height)
-    val corner = CornerRadius(radius)
-    val edge = Brush.linearGradient(
-        listOf(rim.copy(alpha = 0.44f), rim.copy(alpha = 0.075f), rim.copy(alpha = 0.20f)),
-        start = topLeft,
-        end = rect.bottomRight,
-    )
-    drawRoundRect(
-        Brush.verticalGradient(listOf(lerp(base, ink, 0.09f), base, lerp(base, ink, 0.035f)),
-            startY = rect.top, endY = rect.bottom),
-        topLeft = topLeft, size = size, cornerRadius = corner,
-    )
-    drawRoundRect(edge, topLeft = topLeft, size = size, cornerRadius = corner, style = Stroke(1.dp.toPx()))
 }
