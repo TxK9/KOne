@@ -32,6 +32,7 @@
     <string name="knine_error_dup_param">連線包含重複參數</string>
     <string name="knine_error_transport">請使用完整設定匯入此傳輸方式</string>
     <string name="knine_error_unencrypted">配對設定檔需要加密的 VLESS 連線</string>
+    <string name="knine_error_flow">不支援的 VLESS 流量控制</string>
     <string name="knine_error_no_pbk">缺少 Reality 公鑰</string>
     <string name="knine_error_bad_pbk">Reality 公鑰格式無效</string>
     <string name="knine_error_bad_sid">Reality Short ID 格式無效</string>

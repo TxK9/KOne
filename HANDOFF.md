@@ -70,3 +70,21 @@ A cloud workspace whose network policy blocks `jitpack.io` and the Sonatype
 snapshot repository cannot resolve all Gradle dependencies. There, only
 resource-level checks such as this script and `aapt2 compile` are available.
 Those checks are not compilation or unit-test evidence.
+
+## Consolidated scheduled-run work (2026-12-03)
+
+Between 2026-11-16 and 2026-12-02, scheduled cloud runs each branched from `main`
+and re-implemented overlapping VLESS import fixes on separate unmerged
+`claude/happy-lamport-*` branches. Branch `claude/happy-lamport-3zews5` combines
+them: the import hardening and JVM harness from `happy-lamport-ffjhsp`, the
+Traditional Chinese pack and translation parity check from `happy-lamport-04qiz0`,
+and the `BoxService` ordering from `happy-lamport-q5g2h8`, which reports a blank
+profile as an empty configuration before running the paired-profile check.
+The `ykhyxm`, `agp8l6`, `ak3eyt` and earlier VLESS branches are subsets of this
+work. Start later work from this branch, or merge it into `main` first, rather
+than repeating these fixes.
+
+Checks run for this consolidation: `tools/jvm-unit-harness/run.sh` (26 tests
+passed), `check_translations.py` (zh-rCN and zh-rTW complete) and
+`go build ./cmd/sing-box` in `core/`. No Android Gradle build, installation or
+device test was run.
