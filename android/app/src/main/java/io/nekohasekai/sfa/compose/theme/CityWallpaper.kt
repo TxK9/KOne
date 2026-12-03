@@ -26,18 +26,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.nekohasekai.sfa.database.Settings
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.snapshotFlow
 import org.json.JSONObject
 import kotlin.coroutines.resume
@@ -217,11 +214,7 @@ internal fun CityWallpaper(modifier: Modifier = Modifier, blur: () -> Float = { 
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     val active = resumed && (LocalWallpaperOverlay.current?.opaqueWindows?.intValue ?: 0) == 0
     val activeNow by androidx.compose.runtime.rememberUpdatedState(active)
-    var systemMotion by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        val scale = currentCoroutineContext()[MotionDurationScale]
-        snapshotFlow { (scale?.scaleFactor ?: 1f) > 0f }.collectLatest { systemMotion = it }
-    }
+    val systemMotion = rememberMotionScale() > 0f
     DisposableEffect(lifecycle) {
         CityWallpapers.refresh(context)
         val observer = LifecycleEventObserver { _, event ->

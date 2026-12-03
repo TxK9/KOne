@@ -118,7 +118,7 @@ private val ROW_HEIGHT = 56.dp
 /** The number column at the left of every row, where the node in use wears its dot. */
 private val NUMBER_COLUMN = 36.dp
 
-internal data class NodePlace(val code: String?, val name: String, val nodes: List<Profile>, val best: NodeReading?, val landmarks: NodeLandmarkIndex? = null)
+internal data class NodePlace(val code: String?, val name: String, val nodes: List<Profile>, val best: NodeReading?)
 
 /** A latency to sort by: answering nodes by their time, failed and untested ones last. */
 private fun rank(reading: NodeReading?): Int = reading?.takeIf { !it.failed }?.ms ?: Int.MAX_VALUE
@@ -204,9 +204,7 @@ internal fun PlaceDeck(
     val places = if (fullPage) {
         val loaded by produceState(emptyList<NodePlace>(), profiles, chinese, elsewhere) {
             value = withContext(Dispatchers.Default) {
-                nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] }.map { place ->
-                    place.copy(landmarks = nodeLandmarks(place.code, place.nodes))
-                }
+                nodePlaces(profiles, chinese, elsewhere) { NodeLatency[it] }
             }
         }
         loaded

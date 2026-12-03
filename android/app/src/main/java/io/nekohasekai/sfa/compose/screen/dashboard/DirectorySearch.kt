@@ -91,7 +91,7 @@ internal fun SearchableCityDirectory(
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var trigger by remember { mutableStateOf<SearchGlassAnchor?>(null) }
+    var trigger by remember { mutableStateOf<Rect?>(null) }
     var revealNodeId by remember { mutableStateOf<Long?>(null) }
     var backInProgress by remember { mutableStateOf(false) }
     val motion = rememberMotionOn()
@@ -144,7 +144,7 @@ internal fun SearchableCityDirectory(
                     progress = { progress.value }, modifier = Modifier.matchParentSize())
                 Column(Modifier.fillMaxSize().padding(bottom = keyboardInset).padding(horizontal = 18.dp)) {
                     DirectorySearchField(query, searching = searchOpen,
-                        trigger = trigger?.bounds?.center ?: Offset.Unspecified,
+                        trigger = trigger?.center ?: Offset.Unspecified,
                         fraction = { progress.value }, onQuery = { query = it },
                         onBounds = { searchBounds = it },
                         onClose = { onSearchChange(false) })

@@ -15,11 +15,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -53,7 +51,6 @@ import io.nekohasekai.sfa.compose.theme.ink.SkyClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
@@ -105,27 +102,25 @@ internal fun PlainBackdropMark(dark: Boolean, modifier: Modifier = Modifier) {
     val clock = remember { mutableDoubleStateOf(0.0) }
     val still = remember { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
+    val speed = rememberMotionScale()
+    LaunchedEffect(lifecycle, speed) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            val motionScale = currentCoroutineContext()[MotionDurationScale]
-            snapshotFlow { motionScale?.scaleFactor ?: 1f }.collectLatest { speed ->
-                if (speed <= 0f) {
-                    // Animations off: the first mountain, settled, with its seal.
-                    still.value = true
-                    clock.doubleValue = FADE_SECONDS + 2.0
-                } else {
-                    still.value = false
-                    val resumedAt = clock.doubleValue
-                    var origin: Long? = null
-                    var previousUpdate = 0L
-                    while (currentCoroutineContext().isActive) {
-                        val now = withFrameNanos { it }
-                        val start = origin ?: now.also { origin = it }
-                        // A cheap frame callback gates layer writes to about 30 Hz, high-refresh phones included.
-                        if (now - previousUpdate >= 32_000_000L) {
-                            clock.doubleValue = resumedAt + (now - start) / 1_000_000_000.0 / speed
-                            previousUpdate = now
-                        }
+            if (speed <= 0f) {
+                // Animations off: the first mountain, settled, with its seal.
+                still.value = true
+                clock.doubleValue = FADE_SECONDS + 2.0
+            } else {
+                still.value = false
+                val resumedAt = clock.doubleValue
+                var origin: Long? = null
+                var previousUpdate = 0L
+                while (currentCoroutineContext().isActive) {
+                    val now = withFrameNanos { it }
+                    val start = origin ?: now.also { origin = it }
+                    // A cheap frame callback gates layer writes to about 30 Hz, high-refresh phones included.
+                    if (now - previousUpdate >= 32_000_000L) {
+                        clock.doubleValue = resumedAt + (now - start) / 1_000_000_000.0 / speed
+                        previousUpdate = now
                     }
                 }
             }

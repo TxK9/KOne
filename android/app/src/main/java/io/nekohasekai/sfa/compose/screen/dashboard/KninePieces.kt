@@ -52,6 +52,7 @@ import io.nekohasekai.sfa.compose.theme.WallpaperCatalog
 import io.nekohasekai.sfa.compose.theme.WallpaperMode
 import io.nekohasekai.sfa.compose.theme.cityTone
 import io.nekohasekai.sfa.compose.theme.knineSurface
+import io.nekohasekai.sfa.compose.theme.rememberMotionScale
 
 /** Status green that keeps contrast with the current ink direction. */
 internal fun okColor(ink: Color): Color = if (ink.luminance() > 0.5f) Color(0xFF7FD4A2) else Color(0xFF2F8F5B)
@@ -75,14 +76,7 @@ internal fun knineTone(): Color {
  * finite animations at once then; loops check this and rest instead of breathing.
  */
 @Composable
-internal fun rememberMotionOn(): Boolean {
-    val scale = androidx.compose.runtime.rememberCoroutineScope().coroutineContext[androidx.compose.ui.MotionDurationScale]
-    if (scale != null) return scale.scaleFactor > 0f
-    val resolver = LocalContext.current.contentResolver
-    return remember(resolver) {
-        android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-    }
-}
+internal fun rememberMotionOn(): Boolean = rememberMotionScale() > 0f
 
 /** Clear glass: a light film and a hairline in the page's own ink, without blur or shadow. */
 internal fun Modifier.knineFilm(shape: Shape, alpha: Float, surface: Color, ink: Color): Modifier = this

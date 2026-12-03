@@ -4,9 +4,25 @@ import io.nekohasekai.sfa.R
 import androidx.annotation.StringRes
 import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.LocalContext
 import io.nekohasekai.sfa.Application
 import io.nekohasekai.sfa.database.Settings
+
+@Composable
+internal fun rememberMotionScale(): Float {
+    // Reading the window's scale can start its observer and update state.
+    val scale = rememberCoroutineScope().coroutineContext[MotionDurationScale]
+    if (scale != null) return scale.scaleFactor
+    val resolver = LocalContext.current.contentResolver
+    return remember(resolver) {
+        android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }
+}
 
 /** How the categories lay out when the current category is tapped again. */
 enum class KnineSwitcherStyle(val id: String, @StringRes val labelRes: Int) {
