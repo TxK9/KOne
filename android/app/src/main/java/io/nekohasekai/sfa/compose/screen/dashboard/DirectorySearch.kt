@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -45,12 +45,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
@@ -89,7 +91,7 @@ internal fun SearchableCityDirectory(
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var trigger by remember { mutableStateOf(Offset.Unspecified) }
+    var trigger by remember { mutableStateOf<SearchGlassAnchor?>(null) }
     var revealNodeId by remember { mutableStateOf<Long?>(null) }
     var backInProgress by remember { mutableStateOf(false) }
     val motion = rememberMotionOn()
@@ -110,7 +112,10 @@ internal fun SearchableCityDirectory(
         val target = if (searchOpen) 1f else 0f
         if (motion) progress.animateTo(target, tween(if (searchOpen) 210 else 155, easing = FastOutSlowInEasing))
         else progress.snapTo(target)
-        if (!searchOpen) query = ""
+        if (!searchOpen) {
+            query = ""
+            trigger = null
+        }
     }
 
     Box(modifier) {
@@ -118,7 +123,7 @@ internal fun SearchableCityDirectory(
         CityNodeDirectory(places, place, selectedId, onFocus,
             onSearch = { at -> trigger = at; onSearchChange(true) },
             onSelect = onSelect, onEdit = onEdit, coveredBySearch = covering,
-            revealNodeId = revealNodeId, onRevealNode = { revealNodeId = null })
+            revealNodeId = revealNodeId, onRevealNode = { revealNodeId = null }, paper = paper)
 
         if (covering) {
             val matches = remember(index, query) {
@@ -126,16 +131,22 @@ internal fun SearchableCityDirectory(
                 index?.filter { filter.matches(it.terms) }
             }
             val results = remember(matches) { matches?.map(SearchNode::profile) }
-            val total = remember(places) { places.sumOf { it.nodes.size } }
+            var searchBounds by remember { mutableStateOf(Rect.Zero) }
+            var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
             Box(Modifier.matchParentSize()
+                .onGloballyPositioned { overlayOrigin = it.positionInRoot() }
                 .drawBehind { drawRect(paper.copy(alpha = (progress.value * 1.25f).coerceAtMost(1f))) }
                 .pointerInput(Unit) { detectTapGestures {} }
                 .semantics {
                     if (searchOpen) paneTitle = label else hideFromAccessibility()
                 }) {
+                DirectorySearchGlass(trigger, searchBounds, overlayOrigin, paper,
+                    progress = { progress.value }, modifier = Modifier.matchParentSize())
                 Column(Modifier.fillMaxSize().padding(bottom = keyboardInset).padding(horizontal = 18.dp)) {
-                    DirectorySearchField(query, total, searching = searchOpen, trigger = trigger,
+                    DirectorySearchField(query, searching = searchOpen,
+                        trigger = trigger?.bounds?.center ?: Offset.Unspecified,
                         fraction = { progress.value }, onQuery = { query = it },
+                        onBounds = { searchBounds = it },
                         onClose = { onSearchChange(false) })
                     Column(Modifier.fillMaxSize().graphicsLayer {
                         alpha = ((progress.value - 0.22f) / 0.78f).coerceIn(0f, 1f)
@@ -190,11 +201,11 @@ internal fun SearchableCityDirectory(
 @Composable
 private fun DirectorySearchField(
     query: String,
-    total: Int,
     searching: Boolean,
     trigger: Offset,
     fraction: () -> Float,
     onQuery: (String) -> Unit,
+    onBounds: (Rect) -> Unit,
     onClose: () -> Unit,
 ) {
     val ink = LocalContentColor.current
@@ -217,45 +228,44 @@ private fun DirectorySearchField(
         }
     }
 
-    Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(42.dp).height(52.dp)
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).heightIn(min = 50.dp)
+            .onGloballyPositioned { onBounds(it.boundsInRoot()) },
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.width(42.dp).height(48.dp)
                 .onGloballyPositioned { iconDestination = it.boundsInRoot().center },
                 contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Search, null, tint = accent, modifier = Modifier.size(20.dp).graphicsLayer {
+                Icon(Icons.Outlined.Search, null, tint = ink, modifier = Modifier.size(19.dp).graphicsLayer {
                     val delta = if (trigger.isSpecified && iconDestination.isSpecified) trigger - iconDestination else Offset.Zero
-                    translationX = delta.x * (1f - fraction())
-                    translationY = delta.y * (1f - fraction())
+                    val remaining = 1f - fraction()
+                    translationX = delta.x * remaining
+                    translationY = delta.y * remaining
                 })
             }
-            Row(Modifier.weight(1f).graphicsLayer { alpha = fraction() },
-                verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(
-                    value = query, onValueChange = onQuery, enabled = searching, singleLine = true,
-                    textStyle = style.copy(color = ink), cursorBrush = SolidColor(accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = label },
-                    decorationBox = { field ->
-                        Box(contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) Text(stringResource(R.string.kone_places_search, total),
-                                color = ink.copy(alpha = 0.62f), style = style, maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
-                            field()
-                        }
-                    },
-                )
-                if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, enabled = searching) {
-                    Icon(Icons.Outlined.Close, stringResource(R.string.kone_places_clear), Modifier.size(17.dp))
-                }
-                TextButton(onClick = onClose, enabled = searching) {
-                    Text(stringResource(R.string.cancel))
-                }
+            BasicTextField(
+                value = query, onValueChange = onQuery, enabled = searching, singleLine = true,
+                textStyle = style.copy(color = ink), cursorBrush = SolidColor(accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                modifier = Modifier.weight(1f).graphicsLayer { alpha = fraction() }.focusRequester(focus)
+                    .semantics { contentDescription = label },
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text(label, color = ink.copy(alpha = 0.74f), style = style,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        field()
+                    }
+                },
+            )
+            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }, enabled = searching,
+                modifier = Modifier.graphicsLayer { alpha = fraction() }) {
+                Icon(Icons.Outlined.Close, stringResource(R.string.kone_places_clear), Modifier.size(17.dp))
+            } else {
+                Spacer(Modifier.width(14.dp))
             }
         }
-        HorizontalDivider(
-            Modifier.graphicsLayer { alpha = fraction() },
-            thickness = 0.5.dp, color = ink.copy(alpha = 0.22f),
-        )
+        TextButton(onClick = onClose, enabled = searching, modifier = Modifier.graphicsLayer { alpha = fraction() }) {
+            Text(stringResource(R.string.cancel))
+        }
     }
 }

@@ -16,8 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -48,14 +51,15 @@ internal fun rememberLandmarkPrint(landmark: NodeLandmark): LandmarkPrint? {
 }
 
 @Composable
-internal fun LandmarkIllustration(print: LandmarkPrint?, compact: Boolean) {
+internal fun LandmarkIllustration(print: LandmarkPrint?, compact: Boolean, onBounds: (Rect) -> Unit) {
     val motion = rememberMotionOn()
     BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         val height = if (compact) 84.dp else (maxWidth * 0.56f).coerceIn(152.dp, 246.dp)
         // A close architectural view fills the width of a phone. Wide layouts keep its proportions.
         val width = maxWidth.coerceAtMost(height * 2.15f)
         Crossfade(targetState = print, animationSpec = tween(if (motion) 130 else 0),
-            modifier = Modifier.width(width).height(height).testTag("directory-landmark"),
+            modifier = Modifier.width(width).height(height).onGloballyPositioned { onBounds(it.boundsInRoot()) }
+                .testTag("directory-landmark"),
             label = "landmarkPrint") { visible ->
             if (visible != null) Image(visible.bitmap.asImageBitmap(), null,
                 Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center)

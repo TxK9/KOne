@@ -18,7 +18,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -32,15 +31,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect as CanvasRect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -99,8 +96,8 @@ internal fun CityRoutes.titleRoute(selectedId: Long): CityRoute =
 @Composable
 internal fun CityNodeDirectory(
     places: List<NodePlace>, place: NodePlace, selectedId: Long,
-    onFocus: (String?) -> Unit, onSearch: (Offset) -> Unit, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit,
-    coveredBySearch: Boolean, revealNodeId: Long?, onRevealNode: () -> Unit,
+    onFocus: (String?) -> Unit, onSearch: (SearchGlassAnchor) -> Unit, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit,
+    coveredBySearch: Boolean, revealNodeId: Long?, onRevealNode: () -> Unit, paper: Color,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var panoramaMode by rememberSaveable { mutableStateOf(false) }
@@ -119,7 +116,7 @@ internal fun CityNodeDirectory(
         Column {
             CountryMasthead(place, selectedId, compact, showArt, editing, panoramaMode,
                 toggleArt = { panoramaMode = !panoramaMode }, onSearch = onSearch,
-                coveredBySearch = coveredBySearch, onEditMode = { editing = !editing })
+                coveredBySearch = coveredBySearch, onEditMode = { editing = !editing }, paper = paper)
             Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (places.size > 1) {
                     val chinese = LocalConfiguration.current.locales[0].language == "zh"
@@ -240,8 +237,8 @@ private class LastLandmark {
 
 @Composable
 private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean, showArt: Boolean, editing: Boolean,
-                            panoramaMode: Boolean, toggleArt: () -> Unit, onSearch: (Offset) -> Unit,
-                            coveredBySearch: Boolean, onEditMode: () -> Unit) {
+                            panoramaMode: Boolean, toggleArt: () -> Unit, onSearch: (SearchGlassAnchor) -> Unit,
+                            coveredBySearch: Boolean, onEditMode: () -> Unit, paper: Color) {
     val ink = LocalContentColor.current
     val context = LocalContext.current.applicationContext
     val night = ink.luminance() > 0.5f
@@ -266,8 +263,9 @@ private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean
     }
     val showLandmark = landmark != null && (!panoramaMode || path == null)
     val print = if (showArt && showLandmark && landmark != null) rememberLandmarkPrint(landmark) else null
+    var artworkBounds by remember { mutableStateOf(CanvasRect.Zero) }
     if (showArt && showLandmark && landmark != null) {
-        LandmarkIllustration(print, compact)
+        LandmarkIllustration(print, compact) { artworkBounds = it }
     } else if (showArt && path != null) {
         key(path) {
             var unavailable by remember { mutableStateOf(false) }
@@ -299,11 +297,11 @@ private fun CountryMasthead(place: NodePlace, selectedId: Long, compact: Boolean
                     style = MaterialTheme.typography.labelMedium, color = ink)
             }
         }
-        var searchCenter by remember { mutableStateOf(Offset.Unspecified) }
-        IconButton(onClick = { onSearch(searchCenter) }, enabled = !coveredBySearch,
-            modifier = Modifier.onGloballyPositioned { searchCenter = it.boundsInRoot().center }) {
-            Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open),
-                Modifier.size(20.dp).graphicsLayer { alpha = if (coveredBySearch) 0f else 1f })
+        DirectorySearchButton(paper, covered = coveredBySearch) { bounds ->
+            val art = print?.takeIf { artworkBounds.width > 0f && artworkBounds.height > 0f }?.let {
+                SearchGlassArtwork(it.bitmap, artworkBounds)
+            }
+            onSearch(SearchGlassAnchor(bounds, art))
         }
         IconButton(onClick = onEditMode) {
             Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
