@@ -7,7 +7,6 @@ import android.graphics.Rect
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -43,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
@@ -74,6 +72,7 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -297,7 +296,7 @@ internal fun CityNodeDirectory(
                         }
                     }
                     item(key = "country") {
-                        DirectoryCountryTitle(place, compact, current, paper, onLocate = {
+                        DirectoryCountryTitle(place, compact, current, onLocate = {
                             if (currentCity >= 0) {
                                 haptics.tick()
                                 scrollScope.launch { revealCity(currentCity, animated = true) }
@@ -322,7 +321,8 @@ internal fun CityNodeDirectory(
                                 if (editing) onEdit(id) else pick(id)
                             }
                             if (city !== cities.lastOrNull()) {
-                                HorizontalDivider(thickness = 0.5.dp, color = ink.copy(alpha = 0.09f))
+                                if (city.routes.size > 1) Spacer(Modifier.height(8.dp))
+                                else HorizontalDivider(thickness = 0.5.dp, color = ink.copy(alpha = 0.09f))
                             }
                         }
                     }
@@ -357,7 +357,6 @@ private fun DirectoryCountryTitle(
     place: NodePlace,
     compact: Boolean,
     current: CityRoute?,
-    paper: Color,
     onLocate: () -> Unit,
 ) {
     val ink = LocalContentColor.current
@@ -383,36 +382,35 @@ private fun DirectoryCountryTitle(
                 verticalAlignment = Alignment.CenterVertically) {
                 title(Modifier.weight(1f))
                 CurrentRoute(
-                    shortName(current.profile.name, place.code), paper, onLocate,
+                    shortName(current.profile.name, place.code), onLocate,
                     Modifier.width(width),
                 )
             }
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 title(Modifier.fillMaxWidth())
-                CurrentRoute(shortName(current.profile.name, place.code), paper, onLocate)
+                CurrentRoute(shortName(current.profile.name, place.code), onLocate)
             }
         }
     }
 }
 
 @Composable
-private fun CurrentRoute(name: String, paper: Color, onLocate: () -> Unit, modifier: Modifier = Modifier) {
+private fun CurrentRoute(name: String, onLocate: () -> Unit, modifier: Modifier = Modifier) {
     val ink = LocalContentColor.current
     val accent = giltInk()
     Row(
         modifier.heightIn(min = 58.dp)
             .pressable(onLocate, pressedScale = 0.97f)
-            .controlGlass(paper, opacity = 0.93f)
-            .padding(start = 14.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+            .padding(start = 6.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.End) {
             Text(stringResource(R.string.knine_country_selected), style = MaterialTheme.typography.labelSmall,
                 color = accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Crossfade(name, animationSpec = tween(145), label = "current directory route") { shown ->
-                Text(shown, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1,
+                Text(shown, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 1, textAlign = TextAlign.End,
                     overflow = TextOverflow.Ellipsis)
             }
         }
@@ -594,48 +592,47 @@ private fun CityEntry(city: CityRoutes, selectedId: Long, editing: Boolean, hasC
         return
     }
 
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp)) {
+    val fontScale = LocalDensity.current.fontScale
+    val cityHeading: @Composable (Modifier) -> Unit = { modifier ->
         Text(
             city.title,
-            Modifier.fillMaxWidth().heightIn(min = 43.dp)
+            modifier.heightIn(min = 48.dp)
                 .pressable({ act(target.id) }, onClickLabel = if (editing) edit else target.name)
                 .semantics { heading() }.wrapContentHeight(Alignment.CenterVertically),
-            style = titleStyle.copy(fontFamily = KoneSerif, fontSize = 23.sp, lineHeight = 31.sp),
+            style = titleStyle.copy(fontFamily = KoneSerif, fontSize = 26.sp, lineHeight = 34.sp),
             fontWeight = titleWeight, color = ink,
         )
-        if (city.routes.size == 2) {
-            RoutePair(city.routes, selectedId, editing, act)
-        } else {
-            LazyRow(Modifier.fillMaxWidth().selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                items(city.routes, key = { it.profile.id }) { route ->
-                    val tint = if (route.profile.id == selectedId) giltInk().copy(alpha = 0.21f) else ink.copy(alpha = 0.05f)
-                    RouteSegment(route, selectedId, editing, Modifier.widthIn(min = 94.dp)
-                        .background(tint, RoundedCornerShape(12.dp)), act)
-                }
+    }
+    val routeRows: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier.selectableGroup()) {
+            city.routes.forEachIndexed { index, route ->
+                if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 9.dp),
+                    thickness = 0.5.dp, color = ink.copy(alpha = 0.11f))
+                RouteListing(route, selectedId, editing, Modifier.fillMaxWidth(), act)
             }
         }
     }
-}
 
-@Composable
-private fun RoutePair(routes: List<CityRoute>, selectedId: Long, editing: Boolean, act: (Long) -> Unit) {
-    val ink = LocalContentColor.current
-    val accent = giltInk()
-    val active = routes.indexOfFirst { it.profile.id == selectedId }
-    val shape = RoundedCornerShape(13.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().clip(shape).background(ink.copy(alpha = 0.052f))) {
-        val slot = maxWidth / 2
-        val offset by animateDpAsState(targetValue = slot * active.coerceAtLeast(0),
-            animationSpec = tween(190), label = "active route position")
-        val opacity by animateFloatAsState(if (active >= 0) 1f else 0f, tween(160), label = "active route fill")
-        Box(Modifier.matchParentSize().offset(x = offset)) {
-            Box(Modifier.fillMaxHeight().width(slot).padding(2.dp)
-                .background(accent.copy(alpha = 0.22f * opacity), RoundedCornerShape(11.dp)))
-        }
-        Row(Modifier.fillMaxWidth().selectableGroup()) {
-            routes.forEach { route ->
-                RouteSegment(route, selectedId, editing, Modifier.weight(1f), act)
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 7.dp)) {
+        when {
+            city.routes.size > 3 -> Column {
+                cityHeading(Modifier.fillMaxWidth())
+                LazyRow(Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    items(city.routes, key = { it.profile.id }) { route ->
+                        RouteListing(route, selectedId, editing, Modifier.widthIn(min = 94.dp), act)
+                    }
+                }
+            }
+            maxWidth >= 249.dp && fontScale <= 1.22f -> Row(
+                Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                cityHeading(Modifier.weight(0.36f))
+                routeRows(Modifier.weight(0.64f))
+            }
+            else -> Column {
+                cityHeading(Modifier.fillMaxWidth())
+                routeRows(Modifier.fillMaxWidth().padding(start = 12.dp))
             }
         }
     }
@@ -652,7 +649,7 @@ private fun RouteMark(number: String?, active: Boolean) {
 }
 
 @Composable
-private fun RouteSegment(
+private fun RouteListing(
     route: CityRoute,
     selectedId: Long,
     editing: Boolean,
@@ -663,23 +660,26 @@ private fun RouteSegment(
     val reading = NodeLatency[route.profile.id]
     val ink = LocalContentColor.current
     val accent = giltInk()
+    val emphasis by animateFloatAsState(if (active) 1f else 0f, tween(170), label = "current line")
     val label = if (editing) stringResource(R.string.kone_node_edit) else stringResource(R.string.kone_atlas_route, route.number.orEmpty())
     Row(
-        modifier.heightIn(min = 49.dp)
-            .pressable({ act(route.profile.id) }, role = if (editing) Role.Button else Role.RadioButton, onClickLabel = label)
+        modifier.heightIn(min = 48.dp)
+            .pressable({ act(route.profile.id) }, role = if (editing) Role.Button else Role.RadioButton,
+                onClickLabel = label, pressedScale = 0.99f)
             .semantics { selected = active; contentDescription = route.profile.name }
-            .padding(horizontal = 13.dp, vertical = 6.dp),
+            .background(accent.copy(alpha = 0.09f * emphasis), RoundedCornerShape(8.dp))
+            .padding(horizontal = 9.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
     ) {
-        Text(route.number.orEmpty(), color = if (active) accent else ink.copy(alpha = 0.85f),
-            style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, fontFeatureSettings = "lnum, tnum"))
-        if (reading != null) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { ReadingCaption(reading) }
-        } else {
-            Spacer(Modifier.weight(1f))
+        Box(Modifier.size(2.dp, 16.dp).background(accent.copy(alpha = 0.83f * emphasis), CircleShape))
+        Text(route.number.orEmpty(), color = lerp(ink.copy(alpha = 0.82f), accent, emphasis),
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum"),
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            if (reading != null) ReadingCaption(reading)
         }
-        if (active) Icon(Icons.Outlined.Check, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+        if (active) Icon(Icons.Outlined.Check, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
     }
 }
 
