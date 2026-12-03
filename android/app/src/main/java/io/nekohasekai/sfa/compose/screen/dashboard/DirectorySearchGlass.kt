@@ -42,6 +42,8 @@ internal fun DirectorySearchButton(
     paper: Color,
     covered: Boolean,
     onOpen: (Rect) -> Unit,
+    onAnchor: (Rect) -> Unit,
+    pullProgress: () -> Float,
 ) {
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val interaction = remember { MutableInteractionSource() }
@@ -54,7 +56,10 @@ internal fun DirectorySearchButton(
         interactionSource = interaction,
     ) {
         Box(
-            Modifier.size(40.dp).onGloballyPositioned { bounds = it.boundsInRoot() }
+            Modifier.size(40.dp).onGloballyPositioned {
+                bounds = it.boundsInRoot()
+                onAnchor(bounds)
+            }
                 .graphicsLayer {
                     alpha = if (covered) 0f else 1f
                     scaleX = 1f - 0.065f * compression
@@ -63,7 +68,8 @@ internal fun DirectorySearchButton(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.matchParentSize()) {
-                drawSearchGlass(Rect(Offset.Zero, size), paper, ink, compression * 0.12f)
+                val lift = maxOf(compression, pullProgress().coerceIn(0f, 1f) * 0.6f)
+                drawSearchGlass(Rect(Offset.Zero, size), paper, ink, lift * 0.12f)
             }
             Icon(Icons.Outlined.Search, stringResource(R.string.kone_places_search_open),
                 Modifier.size(19.dp), tint = ink)

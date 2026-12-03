@@ -6,20 +6,31 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import android.util.LruCache
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.outlined.AccountTree
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Landscape
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,14 +44,20 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect as CanvasRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -52,10 +69,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Velocity
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
 import io.nekohasekai.sfa.compose.theme.KoneSerif
@@ -93,89 +111,278 @@ internal fun cityRoutes(profiles: List<Profile>, code: String?): List<CityRoutes
 internal fun CityRoutes.titleRoute(selectedId: Long): CityRoute =
     routes.firstOrNull { it.profile.id == selectedId } ?: routes.first()
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun CityNodeDirectory(
-    places: List<NodePlace>, place: NodePlace, selectedId: Long,
-    onFocus: (String?) -> Unit, onSearch: (CanvasRect) -> Unit, onSelect: (Long) -> Unit, onEdit: (Long) -> Unit,
-    coveredBySearch: Boolean, revealNodeId: Long?, onRevealNode: () -> Unit, paper: Color,
+    places: List<NodePlace>,
+    place: NodePlace,
+    selectedId: Long,
+    onFocus: (String?) -> Unit,
+    onSearch: (CanvasRect) -> Unit,
+    onSelect: (Long) -> Unit,
+    onEdit: (Long) -> Unit,
+    onBack: () -> Unit,
+    onCategories: () -> Unit,
+    coveredBySearch: Boolean,
+    revealNodeId: Long?,
+    onRevealNode: () -> Unit,
+    paper: Color,
 ) {
     var editing by rememberSaveable { mutableStateOf(false) }
     var panoramaOpen by remember { mutableStateOf(false) }
-    fun choose(id: Long) {
+    var menuOpen by remember { mutableStateOf(false) }
+    fun pick(id: Long) {
         panoramaOpen = false
         onSelect(id)
     }
-    BackHandler(enabled = editing && !coveredBySearch) { editing = false }
+    fun back() {
+        if (editing) editing = false else onBack()
+    }
+    BackHandler(enabled = editing && !coveredBySearch) { back() }
+
+    val context = LocalContext.current.applicationContext
+    val ink = LocalContentColor.current
+    val night = ink.luminance() > 0.5f
+    val motion = rememberMotionOn()
     val haptics = rememberHaptics()
-    val countryIndex = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
-    val rail = rememberLazyListState(initialFirstVisibleItemIndex = (countryIndex - 2).coerceAtLeast(0))
+    val activeCountry = places.indexOfFirst { it.code == place.code }.coerceAtLeast(0)
+    val index = rememberLazyListState((activeCountry - 1).coerceAtLeast(0))
+    val hasIndex = places.size > 1
     val semantics = if (coveredBySearch) Modifier.semantics { hideFromAccessibility() } else Modifier
-    BoxWithConstraints(Modifier.fillMaxSize().then(semantics)) {
-        val compact = maxHeight < 320.dp
-        val panoramaFits = maxHeight >= 210.dp
-        Column {
-            CountryHeader(place, compact, panoramaFits, panoramaOpen, editing, coveredBySearch, paper,
-                onPanorama = { panoramaOpen = !panoramaOpen }, onSearch = onSearch,
-                onEditMode = { editing = !editing })
-            Row(Modifier.fillMaxSize().padding(start = 16.dp, end = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (places.size > 1) {
-                    val chinese = LocalConfiguration.current.locales[0].language == "zh"
-                    LazyColumn(Modifier.width(52.dp).selectableGroup().testTag(PLACE_STRIP_TAG), state = rail,
-                        contentPadding = PaddingValues(top = 9.dp, bottom = 20.dp)) {
-                        items(places, key = { it.code.orEmpty() }) { country ->
-                            val active = country.code == place.code
-                            val ink = LocalContentColor.current
-                            Column(Modifier.fillMaxWidth().heightIn(min = 53.dp)
-                                .pressable({ if (!active) { haptics.tick(); onFocus(country.code) } }, role = Role.Tab)
-                                .semantics { selected = active; contentDescription = country.name }
-                                .padding(vertical = 4.dp), verticalArrangement = Arrangement.Center) {
-                                Text(country.code ?: "…", fontFamily = KoneSerif, fontSize = 21.sp, lineHeight = 24.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (active) giltInk() else ink.copy(alpha = 0.74f))
-                                if (chinese || country.code == null) Text(country.name, fontSize = 11.sp, lineHeight = 15.sp,
-                                    color = ink.copy(alpha = if (active) 1f else 0.74f))
+
+    BoxWithConstraints(Modifier.fillMaxSize().then(semantics), contentAlignment = Alignment.TopCenter) {
+        val compact = maxHeight < 325.dp
+        val code = place.code
+        val widePanorama = code == "US" || code == "JP"
+        val panoramaPath = remember(code, night, context) {
+            when {
+                code == null -> null
+                widePanorama -> "wallpaper/directory/${code.lowercase(java.util.Locale.ROOT)}.webp"
+                else -> CityWallpapers.sceneFor(context, code)?.let { scene ->
+                    "wallpaper/images/$scene-${if (night) "night" else "day"}.webp"
+                }
+            }
+        }
+
+        key(place.code) {
+            val list = rememberLazyListState()
+            val cities = remember(place.nodes, place.code) { cityRoutes(place.nodes, place.code) }
+            val collapseDistance = with(LocalDensity.current) { (if (compact) 54.dp else 76.dp).roundToPx() }
+            val pullDistance = with(LocalDensity.current) { 76.dp.toPx() }
+            val pull = remember { mutableFloatStateOf(0f) }
+            var searchAnchor by remember { mutableStateOf(CanvasRect.Zero) }
+            val openFromPull by rememberUpdatedState {
+                val allowed = !coveredBySearch && !editing && !menuOpen && !panoramaOpen
+                if (allowed) onSearch(searchAnchor)
+                allowed
+            }
+            val pullToSearch = remember(list, pullDistance) {
+                object : NestedScrollConnection {
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                        if (source == NestedScrollSource.UserInput) {
+                            pull.floatValue = if (list.canScrollBackward) 0f
+                            else (pull.floatValue + available.y).coerceIn(0f, pullDistance)
+                        }
+                        return Offset.Zero
+                    }
+
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        val ready = pull.floatValue >= pullDistance
+                        pull.floatValue = 0f
+                        return if (ready && openFromPull()) Velocity(0f, available.y) else Velocity.Zero
+                    }
+                }
+            }
+            val compactTitle by remember(list, collapseDistance) {
+                derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset >= collapseDistance }
+            }
+            var indexHeight by remember { mutableIntStateOf(0) }
+            val visiblePanorama = panoramaPath?.takeIf { panoramaOpen }
+            LaunchedEffect(visiblePanorama) {
+                if (visiblePanorama != null && list.firstVisibleItemIndex > 0) {
+                    if (motion) list.animateScrollToItem(0) else list.scrollToItem(0)
+                }
+            }
+            LaunchedEffect(revealNodeId, cities) {
+                val id = revealNodeId ?: return@LaunchedEffect
+                val match = cities.indexOfFirst { city -> city.routes.any { it.profile.id == id } }
+                if (match >= 0) {
+                    panoramaOpen = false
+                    // Skip the country title and the status row. A pinned country index still needs space above the match.
+                    val firstCity = if (hasIndex) 3 else 2
+                    if (visiblePanorama != null) withFrameNanos { }
+                    list.scrollToItem(firstCity + match, -indexHeight)
+                }
+                onRevealNode()
+            }
+
+            Column(Modifier.widthIn(max = 620.dp).fillMaxSize()) {
+                DirectoryNavigation(
+                    title = if (compactTitle) place.name else stringResource(R.string.kone_node_directory),
+                    onBack = ::back,
+                ) {
+                    DirectorySearchButton(paper, covered = coveredBySearch, onOpen = onSearch,
+                        onAnchor = { searchAnchor = it }, pullProgress = { pull.floatValue / pullDistance })
+                    if (editing) {
+                        IconButton(onClick = { editing = false }, enabled = !coveredBySearch) {
+                            Icon(Icons.Outlined.Check, stringResource(R.string.kone_atlas_done), Modifier.size(20.dp))
+                        }
+                    } else {
+                        Box {
+                            IconButton(onClick = { menuOpen = true }, enabled = !coveredBySearch) {
+                                Icon(Icons.Default.MoreHoriz, stringResource(R.string.title_others), Modifier.size(22.dp))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.categories)) },
+                                    leadingIcon = { Icon(Icons.Outlined.AccountTree, null) },
+                                    onClick = { menuOpen = false; onCategories() })
+                                DropdownMenuItem(text = { Text(stringResource(R.string.kone_atlas_edit)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Edit, null) },
+                                    onClick = { menuOpen = false; editing = true })
+                                if (panoramaPath != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(if (panoramaOpen) R.string.close else R.string.kone_show_panorama)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Landscape, null) },
+                                        onClick = { menuOpen = false; panoramaOpen = !panoramaOpen },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                key(place.code) {
-                    val cities = remember(place.nodes, place.code) { cityRoutes(place.nodes, place.code) }
-                    val selectedCity = remember(cities, selectedId) {
-                        cities.indexOfFirst { city -> city.routes.any { it.profile.id == selectedId } }
+
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth().nestedScroll(pullToSearch).drawWithCache {
+                        val edge = 20.dp.toPx().coerceAtMost(size.height)
+                        val fade = Brush.verticalGradient(
+                            listOf(paper.copy(alpha = 0f), paper), startY = size.height - edge, endY = size.height,
+                        )
+                        onDrawWithContent {
+                            drawContent()
+                            if (list.canScrollForward && edge > 0f) drawRect(fade,
+                                topLeft = Offset(0f, size.height - edge), size = Size(size.width, edge))
+                        }
+                    },
+                    state = list,
+                    contentPadding = PaddingValues(bottom = 20.dp),
+                ) {
+                    item(key = "country") { DirectoryCountryTitle(place, compact) }
+                    if (visiblePanorama != null) item(key = "panorama") {
+                        val picture by produceState<Bitmap?>(panoramas.get(visiblePanorama), visiblePanorama) {
+                            if (value == null) value = withContext(Dispatchers.IO) {
+                                loadPanorama(context, visiblePanorama, widePanorama)
+                            }
+                        }
+                        if (picture != null) CityPanorama(picture, place.name, compact)
                     }
-                    val list = rememberLazyListState(initialFirstVisibleItemIndex = selectedCity.coerceAtLeast(0))
-                    LaunchedEffect(revealNodeId, cities) {
-                        val id = revealNodeId ?: return@LaunchedEffect
-                        val index = cities.indexOfFirst { city -> city.routes.any { it.profile.id == id } }
-                        if (index >= 0) {
+                    if (hasIndex) stickyHeader(key = "countries") {
+                        CountryIndex(places, place.code, index, activeCountry, paper,
+                            Modifier.onSizeChanged { indexHeight = it.height }) { country ->
                             panoramaOpen = false
-                            val viewport = rail.layoutInfo
-                            val countryVisible = viewport.visibleItemsInfo.any { entry ->
-                                entry.index == countryIndex && entry.offset >= viewport.viewportStartOffset &&
-                                    entry.offset + entry.size <= viewport.viewportEndOffset
-                            }
-                            if (places.size > 1 && !countryVisible) {
-                                rail.requestScrollToItem((countryIndex - 2).coerceAtLeast(0))
-                            }
-                            list.scrollToItem(index + 1)
+                            onFocus(country)
                         }
-                        onRevealNode()
                     }
-                    LazyColumn(Modifier.weight(1f).fillMaxHeight(), state = list,
-                        contentPadding = PaddingValues(top = 8.dp, bottom = 20.dp)) {
-                        item {
-                            DirectoryFastest(place.nodes, editing, ::choose)
-                        }
-                        items(cities, key = { it.routes.first().profile.id }) { city ->
-                            CityEntry(city, selectedId, editing) { id ->
+                    item(key = "status") {
+                        Box(Modifier.padding(horizontal = DirectoryMargin)) { DirectoryFastest(place.nodes, editing, ::pick) }
+                    }
+                    items(cities, key = { it.routes.first().profile.id }) { city ->
+                        Column(Modifier.padding(horizontal = DirectoryMargin)) {
+                            CityEntry(city, selectedId, editing, place.code != null) { id ->
                                 haptics.confirm()
-                                if (editing) onEdit(id) else choose(id)
+                                if (editing) onEdit(id) else pick(id)
                             }
-                            if (city != cities.lastOrNull()) {
-                                HorizontalDivider(thickness = 0.5.dp, color = LocalContentColor.current.copy(alpha = 0.12f))
+                            if (city !== cities.lastOrNull()) {
+                                HorizontalDivider(thickness = 0.5.dp, color = ink.copy(alpha = 0.11f))
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+internal val DirectoryMargin = 24.dp
+
+@Composable
+internal fun DirectoryNavigation(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.content_description_back), Modifier.size(26.dp))
+        }
+        Crossfade(title, Modifier.weight(1f), animationSpec = tween(140), label = "directory navigation") { label ->
+            Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        actions()
+    }
+}
+
+@Composable
+private fun DirectoryCountryTitle(place: NodePlace, compact: Boolean) {
+    val ink = LocalContentColor.current
+    Column(Modifier.fillMaxWidth().padding(
+        start = DirectoryMargin, end = DirectoryMargin, top = if (compact) 2.dp else 7.dp, bottom = if (compact) 9.dp else 17.dp,
+    )) {
+        Text(place.name, modifier = Modifier.semantics { heading() }, fontFamily = KoneSerif,
+            fontSize = if (compact) 32.sp else 40.sp, lineHeight = if (compact) 40.sp else 50.sp)
+        Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
+            style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.66f))
+    }
+}
+
+@Composable
+private fun CountryIndex(
+    places: List<NodePlace>,
+    selectedCode: String?,
+    state: LazyListState,
+    activeCountry: Int,
+    paper: Color,
+    modifier: Modifier,
+    onFocus: (String?) -> Unit,
+) {
+    val haptics = rememberHaptics()
+    val ink = LocalContentColor.current
+    val accent = giltInk()
+    val motion = rememberMotionOn()
+    LaunchedEffect(activeCountry) {
+        withFrameNanos { }
+        val viewport = state.layoutInfo
+        if (viewport.visibleItemsInfo.none { item ->
+                item.index == activeCountry && item.offset >= viewport.viewportStartOffset &&
+                    item.offset + item.size <= viewport.viewportEndOffset
+            }) {
+            val start = (activeCountry - 1).coerceAtLeast(0)
+            if (motion) state.animateScrollToItem(start) else state.scrollToItem(start)
+        }
+    }
+    LazyRow(
+        Modifier.fillMaxWidth().background(paper).selectableGroup().testTag(PLACE_STRIP_TAG).then(modifier),
+        state = state,
+        contentPadding = PaddingValues(horizontal = DirectoryMargin - 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        items(places, key = { it.code.orEmpty() }) { country ->
+            val active = country.code == selectedCode
+            val emphasis by animateFloatAsState(if (active) 1f else 0f, tween(160), label = "country selection")
+            Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 49.dp)
+                .pressable({
+                    if (!active) {
+                        haptics.tick()
+                        onFocus(country.code)
+                    }
+                }, role = Role.Tab, pressedScale = 0.97f)
+                .semantics { selected = active }
+                .padding(horizontal = 9.dp, vertical = 7.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(country.name, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                    color = lerp(ink.copy(alpha = 0.69f), accent, emphasis))
+                Canvas(Modifier.align(Alignment.BottomCenter).size(16.dp, 2.dp)) {
+                    if (emphasis > 0f) drawRoundRect(accent.copy(alpha = emphasis),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
                 }
             }
         }
@@ -235,67 +442,6 @@ private fun loadPanorama(context: android.content.Context, path: String, wide: B
 }
 
 @Composable
-private fun CountryHeader(
-    place: NodePlace,
-    compact: Boolean,
-    panoramaFits: Boolean,
-    panoramaOpen: Boolean,
-    editing: Boolean,
-    coveredBySearch: Boolean,
-    paper: Color,
-    onPanorama: () -> Unit,
-    onSearch: (CanvasRect) -> Unit,
-    onEditMode: () -> Unit,
-) {
-    val ink = LocalContentColor.current
-    val context = LocalContext.current.applicationContext
-    val night = ink.luminance() > 0.5f
-    val code = place.code
-    val wide = code == "US" || code == "JP"
-    val panorama = remember(code, night, context, panoramaFits) {
-        when {
-            !panoramaFits || code == null -> null
-            wide -> "wallpaper/directory/${code.lowercase(java.util.Locale.ROOT)}.webp"
-            else -> CityWallpapers.sceneFor(context, code)?.let { scene ->
-                "wallpaper/images/$scene-${if (night) "night" else "day"}.webp"
-            }
-        }
-    }
-
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = if (compact) 62.dp else 74.dp)
-            .padding(start = 16.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(place.name, fontFamily = KoneSerif, fontSize = if (compact) 23.sp else 28.sp,
-                lineHeight = if (compact) 28.sp else 34.sp, color = ink,
-                modifier = Modifier.semantics { heading() })
-            Text(pluralStringResource(R.plurals.kone_places_nodes, place.nodes.size, place.nodes.size),
-                style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.72f))
-        }
-        if (panorama != null) IconButton(onClick = onPanorama, enabled = !coveredBySearch) {
-            Icon(if (panoramaOpen) Icons.Outlined.Close else Icons.Outlined.Landscape,
-                stringResource(if (panoramaOpen) R.string.close else R.string.kone_show_panorama),
-                Modifier.size(20.dp))
-        }
-        DirectorySearchButton(paper, covered = coveredBySearch, onOpen = onSearch)
-        IconButton(onClick = onEditMode, enabled = !coveredBySearch) {
-            Icon(if (editing) Icons.Outlined.Check else Icons.Outlined.Edit,
-                stringResource(if (editing) R.string.kone_atlas_done else R.string.kone_atlas_edit),
-                Modifier.size(19.dp))
-        }
-    }
-    if (panoramaOpen && panorama != null) key(panorama) {
-        val picture by produceState<Bitmap?>(panoramas.get(panorama), panorama) {
-            if (value == null) value = withContext(Dispatchers.IO) { loadPanorama(context, panorama, wide) }
-        }
-        if (picture != null) CityPanorama(picture, place.name, compact)
-    }
-    HorizontalDivider(thickness = 0.5.dp, color = ink.copy(alpha = 0.16f))
-}
-
-@Composable
 private fun CityPanorama(picture: Bitmap?, country: String, compact: Boolean) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val viewport = maxWidth
@@ -322,46 +468,74 @@ private fun CityPanorama(picture: Bitmap?, country: String, compact: Boolean) {
 }
 
 @Composable
-private fun CityEntry(city: CityRoutes, selectedId: Long, editing: Boolean, act: (Long) -> Unit) {
+private fun CityEntry(city: CityRoutes, selectedId: Long, editing: Boolean, hasCountry: Boolean, act: (Long) -> Unit) {
     val target = city.titleRoute(selectedId).profile
-    val current = target.id == selectedId
-    val solo = city.routes.size == 1
+    val active = target.id == selectedId
     val edit = stringResource(R.string.kone_node_edit)
     val ink = LocalContentColor.current
-    val fontScale = LocalDensity.current.fontScale
-    val citySize = if (current) 31.sp else 26.sp
-    val title: @Composable (Modifier) -> Unit = { modifier ->
-        Row(modifier.heightIn(min = 48.dp)
-            .pressable({ act(target.id) }, onClickLabel = if (editing) edit else target.name)
-            .semantics { selected = current; heading(); if (solo) contentDescription = target.name },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(city.title, Modifier.weight(1f, fill = false), fontFamily = KoneSerif, fontSize = citySize,
-                lineHeight = if (current) 38.sp else 33.sp, color = ink)
-            if (solo && current) Icon(Icons.Outlined.Check, null, Modifier.size(14.dp), tint = giltInk())
+    val titleStyle = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 28.sp)
+    val titleWeight = if (active) FontWeight.SemiBold else FontWeight.Normal
+
+    if (city.routes.size == 1) {
+        val series = if (hasCountry) remember(city.title) {
+            numberedName.matchEntire(city.title)?.takeIf { it.groupValues[2].length == 2 }
+        } else null
+        val title = series?.groupValues?.get(1) ?: city.title
+        val number = series?.groupValues?.get(2)
+        val reading = NodeLatency[target.id]
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 60.dp)
+                .pressable({ act(target.id) }, onClickLabel = if (editing) edit else target.name)
+                .semantics { selected = active; contentDescription = target.name }
+                .padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(title, Modifier.weight(1f), style = titleStyle, fontWeight = titleWeight, color = ink)
+            if (number != null || reading != null || active) {
+                Column(horizontalAlignment = Alignment.End) {
+                    if (number != null || active) RouteMark(number, active)
+                    if (reading != null) ReadingCaption(reading)
+                }
+            }
         }
+        return
     }
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-        val shortTitle = city.title.sumOf { if (it.code in 0x2E80..0xFFFF) 2L else 1L } <= 7
-        val inline = !solo && city.routes.size == 2 && fontScale <= 1.10f && maxWidth >= 212.dp && shortTitle
-        if (inline) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                title(Modifier.weight(1f))
+
+    val heading: @Composable (Modifier) -> Unit = { modifier ->
+        Text(city.title, modifier.heightIn(min = 48.dp)
+            .pressable({ act(target.id) }, onClickLabel = if (editing) edit else target.name)
+            .semantics { selected = active; heading() }.wrapContentHeight(Alignment.CenterVertically),
+            style = titleStyle, fontWeight = titleWeight, color = ink)
+    }
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        val shortTitle = city.title.sumOf { if (it.code in 0x2E80..0xFFFF) 2L else 1L } <= 13
+        if (city.routes.size == 2 && fontScale <= 1.12f && maxWidth >= 224.dp && shortTitle) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                heading(Modifier.weight(1f))
                 Row(Modifier.selectableGroup()) {
                     city.routes.forEach { RouteNumber(it, selectedId, editing, act) }
                 }
             }
         } else {
             Column {
-                title(Modifier.fillMaxWidth())
-                if (solo) {
-                    NodeLatency[target.id]?.let { ReadingCaption(it) }
-                } else {
-                    LazyRow(Modifier.fillMaxWidth().selectableGroup()) {
-                        items(city.routes, key = { it.profile.id }) { RouteNumber(it, selectedId, editing, act) }
-                    }
+                heading(Modifier.fillMaxWidth())
+                LazyRow(Modifier.fillMaxWidth().selectableGroup()) {
+                    items(city.routes, key = { it.profile.id }) { RouteNumber(it, selectedId, editing, act) }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RouteMark(number: String?, active: Boolean) {
+    val tint = if (active) giltInk() else LocalContentColor.current.copy(alpha = 0.73f)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (number != null) Text(number, color = tint,
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum"))
+        if (active) Icon(Icons.Outlined.Check, null, Modifier.size(13.dp), tint = tint)
     }
 }
 
@@ -372,12 +546,9 @@ private fun RouteNumber(route: CityRoute, selectedId: Long, editing: Boolean, ac
     val label = if (editing) stringResource(R.string.kone_node_edit) else stringResource(R.string.kone_atlas_route, route.number.orEmpty())
     Column(Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp)
         .pressable({ act(route.profile.id) }, role = if (editing) Role.Button else Role.RadioButton, onClickLabel = label)
-        .semantics { selected = active; contentDescription = route.profile.name }.padding(horizontal = 2.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(route.number.orEmpty(), fontFamily = KoneSerif, fontSize = 22.sp, lineHeight = 28.sp,
-                style = TextStyle(fontFeatureSettings = "lnum, tnum"), color = if (active) giltInk() else LocalContentColor.current.copy(alpha = 0.82f))
-            if (active) Icon(Icons.Outlined.Check, null, Modifier.size(12.dp), tint = giltInk())
-        }
+        .semantics { selected = active; contentDescription = route.profile.name }.padding(horizontal = 4.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.End) {
+        RouteMark(route.number, active)
         if (reading != null) ReadingCaption(reading)
     }
 }

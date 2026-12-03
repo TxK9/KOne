@@ -129,7 +129,7 @@ internal fun InlineNodes(profiles: List<Profile>, selectedId: Long, close: () ->
 }
 
 @Composable
-internal fun NodeDirectory(onBack: () -> Unit, categories: Boolean, openCategories: () -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun NodeDirectory(onBack: () -> Unit, showCategoryHeader: Boolean, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val wallpaper = LocalWallpaperOverlay.current
     DisposableEffect(wallpaper) {
         wallpaper?.let { it.opaqueWindows.intValue++ }
@@ -137,24 +137,18 @@ internal fun NodeDirectory(onBack: () -> Unit, categories: Boolean, openCategori
     }
     CompositionLocalProvider(LocalBackdrop provides null, LocalBackdropHalo provides null) {
         Column(modifier) {
-            Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(start = 12.dp, end = 20.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(62.dp)) {
+            if (showCategoryHeader) {
+                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.content_description_back), Modifier.size(20.dp))
                     }
-                }
-                InkText(stringResource(if (categories) R.string.categories else R.string.kone_node_directory),
-                    modifier = Modifier.weight(1f).semantics { heading() }, fontFamily = KoneSerif,
-                    fontSize = 21.sp, lineHeight = 28.sp)
-                if (!categories) {
-                    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).pressable(openCategories),
-                        contentAlignment = Alignment.CenterEnd) {
-                        InkText(stringResource(R.string.categories), style = MaterialTheme.typography.labelLarge)
-                    }
+                    InkText(stringResource(R.string.categories), modifier = Modifier.semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium)
                 }
             }
-            Column(Modifier.fillMaxSize().then(if (categories) Modifier.padding(horizontal = 20.dp) else Modifier), content = content)
+            Column(Modifier.fillMaxSize().then(if (showCategoryHeader) Modifier.padding(horizontal = 20.dp) else Modifier),
+                content = content)
         }
     }
 }

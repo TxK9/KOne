@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -61,14 +62,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.nekohasekai.sfa.R
-import io.nekohasekai.sfa.compose.theme.KoneSerif
 import io.nekohasekai.sfa.database.Profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
@@ -86,6 +85,8 @@ internal fun SearchableCityDirectory(
     onFocus: (String?) -> Unit,
     onSelect: (Long) -> Unit,
     onEdit: (Long) -> Unit,
+    onBack: () -> Unit,
+    onCategories: () -> Unit,
     paper: Color,
     keyboardInset: Dp,
     modifier: Modifier = Modifier,
@@ -119,10 +120,10 @@ internal fun SearchableCityDirectory(
     }
 
     Box(modifier) {
-        // Keep the rail, lazy list, and artwork mounted at their original size while the IME resizes search.
+        // Search uses its own keyboard inset while the directory stays at its original size.
         CityNodeDirectory(places, place, selectedId, onFocus,
             onSearch = { at -> trigger = at; onSearchChange(true) },
-            onSelect = onSelect, onEdit = onEdit, coveredBySearch = covering,
+            onSelect = onSelect, onEdit = onEdit, onBack = onBack, onCategories = onCategories, coveredBySearch = covering,
             revealNodeId = revealNodeId, onRevealNode = { revealNodeId = null }, paper = paper)
 
         if (covering) {
@@ -142,40 +143,45 @@ internal fun SearchableCityDirectory(
                 }) {
                 DirectorySearchGlass(trigger, searchBounds, overlayOrigin, paper,
                     progress = { progress.value }, modifier = Modifier.matchParentSize())
-                Column(Modifier.fillMaxSize().padding(bottom = keyboardInset).padding(horizontal = 18.dp)) {
-                    DirectorySearchField(query, searching = searchOpen,
-                        trigger = trigger?.center ?: Offset.Unspecified,
-                        fraction = { progress.value }, onQuery = { query = it },
-                        onBounds = { searchBounds = it },
-                        onClose = { onSearchChange(false) })
-                    Column(Modifier.fillMaxSize().graphicsLayer {
-                        alpha = ((progress.value - 0.22f) / 0.78f).coerceIn(0f, 1f)
-                        translationY = (1f - progress.value) * 6.dp.toPx()
-                    }) {
-                        when {
-                            results == null -> Unit
-                            results.isEmpty() -> Text(
-                                stringResource(R.string.kone_places_no_match),
-                                Modifier.padding(top = 24.dp),
-                                color = ink.copy(alpha = 0.8f),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            else -> {
-                                Text(pluralStringResource(R.plurals.kone_places_nodes, results.size, results.size),
-                                    Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
-                                    color = ink.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
-                                NodeRows(results, selectedId, code = null, showFlags = true,
-                                    onSelect = { id ->
-                                        val result = matches?.firstOrNull { it.profile.id == id }
-                                        if (searchOpen && result != null) {
-                                            revealNodeId = id
-                                            onFocus(result.code)
-                                            onSelect(id)
-                                            onSearchChange(false)
-                                        }
-                                    },
-                                    onEdit = { id -> if (searchOpen) onEdit(id) },
-                                    query = query.trim(), fullPage = true)
+                Column(Modifier.align(Alignment.TopCenter).widthIn(max = 620.dp).fillMaxSize().padding(bottom = keyboardInset)) {
+                    Box(Modifier.graphicsLayer { alpha = progress.value }) {
+                        DirectoryNavigation(stringResource(R.string.kone_node_directory), onBack = { onSearchChange(false) })
+                    }
+                    Column(Modifier.padding(horizontal = DirectoryMargin)) {
+                        DirectorySearchField(query, searching = searchOpen,
+                            trigger = trigger?.center ?: Offset.Unspecified,
+                            fraction = { progress.value }, onQuery = { query = it },
+                            onBounds = { searchBounds = it },
+                            onClose = { onSearchChange(false) })
+                        Column(Modifier.fillMaxSize().graphicsLayer {
+                            alpha = ((progress.value - 0.22f) / 0.78f).coerceIn(0f, 1f)
+                            translationY = (1f - progress.value) * 6.dp.toPx()
+                        }) {
+                            when {
+                                results == null -> Unit
+                                results.isEmpty() -> Text(
+                                    stringResource(R.string.kone_places_no_match),
+                                    Modifier.padding(top = 24.dp),
+                                    color = ink.copy(alpha = 0.8f),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                else -> {
+                                    Text(pluralStringResource(R.plurals.kone_places_nodes, results.size, results.size),
+                                        Modifier.padding(start = 4.dp, top = 12.dp, bottom = 4.dp),
+                                        color = ink.copy(alpha = 0.72f), style = MaterialTheme.typography.labelMedium)
+                                    NodeRows(results, selectedId, code = null, showFlags = true,
+                                        onSelect = { id ->
+                                            val result = matches?.firstOrNull { it.profile.id == id }
+                                            if (searchOpen && result != null) {
+                                                revealNodeId = id
+                                                onFocus(result.code)
+                                                onSelect(id)
+                                                onSearchChange(false)
+                                            }
+                                        },
+                                        onEdit = { id -> if (searchOpen) onEdit(id) },
+                                        query = query.trim(), fullPage = true)
+                                }
                             }
                         }
                     }
@@ -214,7 +220,7 @@ private fun DirectorySearchField(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val style = TextStyle(fontFamily = KoneSerif, fontSize = 21.sp, lineHeight = 27.sp)
+    val style = MaterialTheme.typography.bodyLarge.copy(fontSize = 18.sp, lineHeight = 24.sp)
     var iconDestination by remember { mutableStateOf(Offset.Unspecified) }
 
     LaunchedEffect(searching) {
@@ -228,7 +234,7 @@ private fun DirectorySearchField(
         }
     }
 
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f).heightIn(min = 50.dp)
             .onGloballyPositioned { onBounds(it.boundsInRoot()) },
             verticalAlignment = Alignment.CenterVertically) {

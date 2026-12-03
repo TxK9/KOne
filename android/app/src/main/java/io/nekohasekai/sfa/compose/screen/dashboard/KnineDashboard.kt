@@ -51,6 +51,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
@@ -123,6 +124,7 @@ import io.nekohasekai.sfa.compose.theme.LocalBackdropHalo
 import io.nekohasekai.sfa.compose.theme.LocalTransparentUi
 import io.nekohasekai.sfa.compose.theme.KnineMotion
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
+import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
 import io.nekohasekai.sfa.compose.util.FlagGlyph
 import io.nekohasekai.sfa.compose.util.FlagIcons
 import io.nekohasekai.sfa.compose.util.ProfileIconGlyph
@@ -248,6 +250,7 @@ internal fun KnineDashboard(
     var directorySearchOpen by rememberSaveable { mutableStateOf(false) }
     var shelfOpen by rememberSaveable { mutableStateOf(false) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
+    if (shelfOpen) OverrideTopBar {}
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) quickOpen = false }
     fun closeShelf() {
         shelfOpen = false
@@ -437,46 +440,51 @@ internal fun KnineDashboard(
                             // Under a frosted sheet only the city should glow through, never these lines.
                             .graphicsLayer { alpha = panelAlpha * (1f - recede) },
                     )
-                } else NodeDirectory(onBack = ::backFromDirectory, categories = categoryMode || profiles.isEmpty(),
-                    openCategories = { directorySearchOpen = false; categoryMode = true }, modifier = Modifier
-                    .fillMaxSize().background(surface)
-                    .padding(top = topInset, bottom = if (categoryMode) bottomInset else navInset)) {
-                    if (profiles.isNotEmpty() && !categoryMode && editing == null) {
-                        PlaceDeck(
-                            profiles = profiles,
-                            selectedId = selectedId,
-                            onSelect = ::selectProfile,
-                            onEdit = ::edit,
-                            onFocus = {},
-                            fullPage = true,
-                            directorySearchOpen = directorySearchOpen,
-                            onDirectorySearchChange = { directorySearchOpen = it },
-                            searchKeyboardInset = (bottomInset - navInset).coerceAtLeast(0.dp),
-                            directorySurface = surface,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        NodeDeck(
-                            groups = groups,
-                            pagerState = pagerState,
-                            selectedId = selectedId,
-                            clear = true,
-                            editing = editing,
-                            onEditingChange = { editing = it },
-                            floating = true,
-                            onSelect = ::pick,
-                            onEdit = ::edit,
-                            onDelete = { id ->
-                                profiles.firstOrNull { it.id == id }?.let { profile ->
-                                    if (id == selectedId && serviceStatus != Status.Stopped) {
-                                        android.widget.Toast.makeText(context, context.getString(R.string.kone_node_disconnect_first), android.widget.Toast.LENGTH_SHORT).show()
-                                    } else actions.delete(profile)
-                                }
-                            },
-                            onOpenDial = { dialAnchor = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            onImport = if (profiles.isEmpty()) ({ at -> closeShelf(); importFrom = at; actions.import() }) else null,
-                        )
+                } else {
+                    val showPlaces = profiles.isNotEmpty() && !categoryMode && editing == null
+                    val statusInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                    NodeDirectory(onBack = ::backFromDirectory, showCategoryHeader = !showPlaces, modifier = Modifier
+                        .fillMaxSize().background(surface)
+                        .padding(top = statusInset, bottom = if (categoryMode) bottomInset else navInset)) {
+                        if (showPlaces) {
+                            PlaceDeck(
+                                profiles = profiles,
+                                selectedId = selectedId,
+                                onSelect = ::selectProfile,
+                                onEdit = ::edit,
+                                onFocus = {},
+                                fullPage = true,
+                                directorySearchOpen = directorySearchOpen,
+                                onDirectorySearchChange = { directorySearchOpen = it },
+                                onDirectoryBack = ::backFromDirectory,
+                                onDirectoryCategories = { directorySearchOpen = false; categoryMode = true },
+                                searchKeyboardInset = (bottomInset - navInset).coerceAtLeast(0.dp),
+                                directorySurface = surface,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            NodeDeck(
+                                groups = groups,
+                                pagerState = pagerState,
+                                selectedId = selectedId,
+                                clear = true,
+                                editing = editing,
+                                onEditingChange = { editing = it },
+                                floating = true,
+                                onSelect = ::pick,
+                                onEdit = ::edit,
+                                onDelete = { id ->
+                                    profiles.firstOrNull { it.id == id }?.let { profile ->
+                                        if (id == selectedId && serviceStatus != Status.Stopped) {
+                                            android.widget.Toast.makeText(context, context.getString(R.string.kone_node_disconnect_first), android.widget.Toast.LENGTH_SHORT).show()
+                                        } else actions.delete(profile)
+                                    }
+                                },
+                                onOpenDial = { dialAnchor = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                onImport = if (profiles.isEmpty()) ({ at -> closeShelf(); importFrom = at; actions.import() }) else null,
+                            )
+                        }
                     }
                 }
                 // Where the traffic leaves: the exit's place, address and network, the node and the time.

@@ -195,6 +195,8 @@ internal fun PlaceDeck(
     fullPage: Boolean = false,
     directorySearchOpen: Boolean = false,
     onDirectorySearchChange: (Boolean) -> Unit = {},
+    onDirectoryBack: () -> Unit = {},
+    onDirectoryCategories: () -> Unit = {},
     searchKeyboardInset: Dp = 0.dp,
     directorySurface: Color? = null,
 ) {
@@ -220,6 +222,7 @@ internal fun PlaceDeck(
     if (fullPage) {
         SearchableCityDirectory(places, place, selectedId, directorySearchOpen, onDirectorySearchChange,
             onFocus = { focus = it }, onSelect = onSelect, onEdit = onEdit,
+            onBack = onDirectoryBack, onCategories = onDirectoryCategories,
             paper = directorySurface ?: knineTone(), keyboardInset = searchKeyboardInset, modifier = modifier)
         return
     }
