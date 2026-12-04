@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.runInterruptible
 import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.Proxy
 import java.net.URL
 
@@ -72,31 +71,4 @@ internal class ExitIpDetector(context: Context) {
             connection.disconnect()
         }
     }
-}
-
-internal fun parseExitIp(response: String): String? {
-    val value = response.trim()
-    if (value.isEmpty() || value.length > 45) return null
-    val isV6 = ':' in value
-    if (isV6) {
-        if (value.any { it !in "0123456789abcdefABCDEF:." }) return null
-    } else {
-        val parts = value.split('.')
-        if (parts.size != 4 || parts.any {
-                it.isEmpty() || it.length > 3 || it.any { char -> char !in '0'..'9' } ||
-                    (it.length > 1 && it.startsWith('0')) || it.toIntOrNull() !in 0..255
-            }) return null
-    }
-    // Character validation above prevents DNS lookups for arbitrary hostnames.
-    val address = runCatching { InetAddress.getByName(value) }.getOrNull() ?: return null
-    if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
-        address.isSiteLocalAddress || address.isMulticastAddress) return null
-    val bytes = address.address
-    if (bytes.size == 16 && (bytes[0].toInt() and 0xfe) == 0xfc) return null
-    if (bytes.size == 4) {
-        val a = bytes[0].toInt() and 0xff
-        val b = bytes[1].toInt() and 0xff
-        if (a == 0 || a >= 240 || (a == 100 && b in 64..127)) return null
-    }
-    return value
 }

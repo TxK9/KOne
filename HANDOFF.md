@@ -52,9 +52,16 @@ non-translation file listed in `SNAPSHOT.json` is missing.
 Some cloud network policies refuse `jitpack.io`, `api.xposed.info` and the
 Sonatype snapshot repository, so `./gradlew testOtherDebugUnitTest` cannot
 resolve the Android dependency graph. In that case, `tools/jvm-unit-harness/run.sh`
-copies the pure-JVM sources (`PairedProfile`, `CountryProfileGrouping`) and their
-tests into a plain Kotlin JVM project and runs them using only Maven Central. This
-gives unit-test evidence only. It is not an Android compile, so changes to
+copies the pure-JVM sources and their tests into a plain Kotlin JVM project and
+runs them using only Maven Central (`org.json` and ZXing core). Since 2026-12-04 it
+covers 17 of the 18 unit-test classes (85 tests): paired-profile import, country
+grouping, exit-IP parsing, the QRS fountain codec, QR frame buffering and image
+decoding, and the theme geometry and palette policies. `QRCodeGeneratorTest` is
+excluded because `QRCodeGenerator` imports Android graphics and Compose. A JVM
+stand-in for `android.util.Base64` lives in `stub/`; its decoder follows Android in
+accepting missing padding, but it is not a byte-for-byte copy of the platform
+class. A test whose source gains an Android import must leave the harness list.
+This gives unit-test evidence only. It is not an Android compile, so changes to
 Android-bound files still need a full Gradle build.
 
 ## Translation checks
