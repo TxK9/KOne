@@ -35,6 +35,7 @@
     <string name="knine_error_no_pbk">缺少 Reality 公钥</string>
     <string name="knine_error_bad_pbk">Reality 公钥格式无效</string>
     <string name="knine_error_bad_sid">Reality Short ID 格式无效</string>
+    <string name="knine_error_bad_flow">不支持的 VLESS 流控；仅支持 xtls-rprx-vision</string>
     <string name="knine_error_no_node">需要一个真实的代理节点。</string>
     <string name="knine_error_bad_config">配置格式无效</string>
     <string name="knine_error_no_tailscale">此配置未启用 Tailscale。请先创建配对的代理与 Home 配置。</string>

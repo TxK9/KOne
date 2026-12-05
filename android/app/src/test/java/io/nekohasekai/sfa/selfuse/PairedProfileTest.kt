@@ -75,4 +75,33 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    @Test
+    fun stripsBracketsFromIpv6Server() {
+        val ipv6 = link.replace("node.invalid", "[2001:db8::1]")
+        val node = JSONObject(PairedProfile.fromVlessLink(ipv6)).getJSONArray("outbounds").getJSONObject(1)
+        assertEquals("2001:db8::1", node.getString("server"))
+        assertEquals("example.org", node.getJSONObject("tls").getString("server_name"))
+    }
+
+    @Test
+    fun blankFingerprintFallsBackToChrome() {
+        val node = JSONObject(PairedProfile.fromVlessLink("$link&fp=")).getJSONArray("outbounds").getJSONObject(1)
+        assertEquals("chrome", node.getJSONObject("tls").getJSONObject("utls").getString("fingerprint"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnsupportedFlow() {
+        PairedProfile.fromVlessLink(link.replace("xtls-rprx-vision", "xtls-rprx-direct"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonObjectRuleBeforePrivateRoute() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val original = config.getJSONObject("route").getJSONArray("rules")
+        val reordered = JSONArray().put("not-a-rule")
+        for (index in 0 until original.length()) reordered.put(original.getJSONObject(index))
+        config.getJSONObject("route").put("rules", reordered)
+        PairedProfile.requirePaired(config.toString())
+    }
 }
