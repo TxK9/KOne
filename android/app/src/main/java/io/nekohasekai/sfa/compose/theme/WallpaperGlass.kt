@@ -76,25 +76,22 @@ internal fun WallpaperGlass(
 }
 
 /**
- * A group's heading in gilt small capitals, as a catalogue heads its sections and as the Tools
- * page heads its own: no pill behind it, set on the rows' left line and rising in with them.
+ * A group's heading: small and quiet in the page's own ink, set on the rows' left line. It names the
+ * group and asks for nothing more; no gilt, no capitals, no entrance of its own.
  */
 @Composable
 fun KnineSectionLabel(text: String, modifier: Modifier = Modifier) {
     // Lined up with the rows' icons, which sit closer to the edge inside the reading panel.
     val start = if (LocalReadingGlass.current) 32.dp - READING_PANEL_MARGIN else 32.dp
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
     BackdropText(
-        text = text.uppercase(locale),
-        style = MaterialTheme.typography.labelSmall.copy(
-            letterSpacing = androidx.compose.ui.unit.TextUnit(1.8f, androidx.compose.ui.unit.TextUnitType.Sp),
+        text = text,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = androidx.compose.ui.unit.TextUnit(13.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+            letterSpacing = androidx.compose.ui.unit.TextUnit(0.2f, androidx.compose.ui.unit.TextUnitType.Sp),
             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
         ),
-        color = io.nekohasekai.sfa.compose.screen.dashboard.giltInk(),
-        adaptive = false,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
         maxLines = 1,
-        modifier = modifier
-            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(6.dp))
-            .padding(start = start, end = 24.dp, top = 14.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = start, end = 24.dp, top = 14.dp, bottom = 8.dp),
     )
 }

@@ -74,6 +74,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -176,8 +180,8 @@ internal fun shortName(name: String, code: String?): String {
     return bare.ifEmpty { name }
 }
 
-/** The index's small capitals: places, counts, numbers and figures. */
-private val indexCaps: TextStyle
+/** The index's small capitals: places, counts, numbers and figures; the node sheet's labels too. */
+internal val indexCaps: TextStyle
     @Composable get() = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.4.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium)
 
 /**
@@ -253,8 +257,8 @@ internal fun PlaceDeck(
             if (found.isEmpty()) {
                 Column(Modifier.fillMaxWidth().heightIn(min = 114.dp).padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    BText(stringResource(R.string.kone_places_no_match), style = TextStyle(fontFamily = KoneSerif, fontSize = 22.sp))
-                    TextButton(onClick = { query = "" }) { BText(stringResource(R.string.kone_places_clear), color = giltInk(), adaptive = false) }
+                    BText(stringResource(R.string.kone_places_no_match), style = io.nekohasekai.sfa.compose.theme.KoneType.Heading)
+                    TextButton(onClick = { query = "" }) { BText(stringResource(R.string.kone_places_clear)) }
                 }
             } else {
                 BText(pluralStringResource(R.plurals.kone_places_nodes, found.size, found.size),
@@ -433,6 +437,19 @@ private fun NodeLine(index: Int?, node: Profile, selected: Boolean, code: String
             appear.animateTo(1f, tween(520, easing = KnineArrive))
         }
     }
+    // Chosen, the row becomes a brighter strip of glass and a band of light runs across it once,
+    // as light crosses a pane turned in the hand. The row already chosen when the list opens is
+    // simply lit, without the sweep.
+    val dark = ink.luminance() > 0.5f
+    val sweep = remember { Animatable(1f) }
+    var seen by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(selected) {
+        if (selected && seen && motion) {
+            sweep.snapTo(0f)
+            sweep.animateTo(1f, tween(760, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+        }
+        seen = true
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -440,6 +457,39 @@ private fun NodeLine(index: Int?, node: Profile, selected: Boolean, code: String
             .graphicsLayer {
                 alpha = appear.value
                 translationY = (1f - appear.value) * 14.dp.toPx()
+            }
+            .drawBehind {
+                val lit = mark.coerceIn(0f, 1f)
+                if (lit <= 0f) return@drawBehind
+                val corner = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+                val strip = Path().apply {
+                    addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 3.dp.toPx(), size.width, size.height - 3.dp.toPx(), corner))
+                }
+                clipPath(strip) {
+                    drawRect(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = (if (dark) 0.12f else 0.50f) * lit),
+                                Color.White.copy(alpha = (if (dark) 0.05f else 0.26f) * lit),
+                            ),
+                        ),
+                    )
+                    val p = sweep.value
+                    if (p < 1f) {
+                        val center = size.width * (-0.3f + 1.6f * p)
+                        val half = size.width * 0.22f
+                        drawRect(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                0f to Color.Transparent,
+                                0.5f to (if (dark) Color.White.copy(alpha = 0.26f) else gilt.copy(alpha = 0.30f)),
+                                1f to Color.Transparent,
+                                startX = center - half,
+                                endX = center + half,
+                            ),
+                        )
+                    }
+                }
+                drawPath(strip, Color.White.copy(alpha = (if (dark) 0.28f else 0.85f) * lit), style = Stroke(0.7.dp.toPx()))
             },
     ) {
         Row(
@@ -512,7 +562,7 @@ private fun NodeLine(index: Int?, node: Profile, selected: Boolean, code: String
  * weather's colour when slow, and a dash in that colour when it does not answer.
  */
 @Composable
-private fun IndexTime(reading: NodeReading) {
+internal fun IndexTime(reading: NodeReading) {
     val ink = LocalContentColor.current
     val good = !reading.failed && reading.health == NodeHealth.Good
     Box(Modifier.widthIn(min = 36.dp), contentAlignment = Alignment.CenterEnd) {

@@ -3,9 +3,19 @@ package io.nekohasekai.sfa.compose.screen.settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import io.nekohasekai.sfa.compose.component.GlassSlider
+import io.nekohasekai.sfa.compose.component.KnineRowLineStyle
+import io.nekohasekai.sfa.compose.component.KnineRowTextStart
+import kotlin.math.roundToInt
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -31,6 +41,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.nekohasekai.sfa.compose.theme.KnineSwitch
 import io.nekohasekai.sfa.compose.screen.dashboard.pressable
 import androidx.compose.ui.semantics.semantics
@@ -40,45 +51,34 @@ import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 import io.nekohasekai.sfa.compose.theme.KnineDropdownMenu as DropdownMenu
 
 /*
- * The rows every settings page shares, on a KnineRowGroup card. A row never rounds itself: the
- * card clips a press to its own corners. Titles wrap rather than cut off on a narrow phone.
+ * The rows every settings page shares, on a KnineRowGroup pane. A row never rounds itself: the
+ * pane clips a press to its own corners. Titles wrap rather than cut off on a narrow phone. The
+ * rows are simply there with their page, rather than rising in one after another.
  */
 
 /** How far a row that cannot be used now fades. */
 internal const val DISABLED_ROW_ALPHA = 0.38f
 
-/**
- * A row's icon as a small seal: the glyph in the page's ink inside a gilt hairline ring, as a crest
- * is struck on a card, rather than a bare system icon.
- */
+/** A row's icon: the glyph alone in the page's ink, a little quieter than the words. */
 @Composable
 internal fun RowIcon(icon: ImageVector) {
     io.nekohasekai.sfa.compose.component.KnineSeal(icon)
 }
 
-/** A row's title, a little heavier than the line under it. */
+/** A row's title, in the plain reading face at a comfortable size. */
 @Composable
 internal fun RowTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+    Text(text, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp))
 }
 
-/**
- * The line under a row's title, such as the choice it holds: in the serif's italic, as a value is
- * written in by hand on a printed form, a step back so the title leads.
- */
+/** The line under a row's title, such as the choice it holds: smaller and a step back, so the title leads. */
 @Composable
 internal fun RowLine(text: String, color: Color = Color.Unspecified) {
     Text(
         text,
-        style = androidx.compose.ui.text.TextStyle(
-            fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
-            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-            fontSize = androidx.compose.ui.unit.TextUnit(17.5f, androidx.compose.ui.unit.TextUnitType.Sp),
-            lineHeight = androidx.compose.ui.unit.TextUnit(22f, androidx.compose.ui.unit.TextUnitType.Sp),
-            fontFeatureSettings = "lnum",
-        ),
+        style = io.nekohasekai.sfa.compose.component.KnineRowLineStyle,
         color = color,
-        modifier = if (color == Color.Unspecified) Modifier.alpha(0.8f) else Modifier,
+        modifier = if (color == Color.Unspecified) Modifier.alpha(0.62f) else Modifier,
     )
 }
 
@@ -113,7 +113,6 @@ internal fun SettingsSwitchRow(
         },
         // Pressed, the row sinks a hair rather than washing grey; it keeps the switch's semantics.
         modifier = modifier
-            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn())
             .alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)
             .pressable(onClick = { onCheckedChange(!checked) }, enabled = enabled && !busy, role = Role.Switch, pressedScale = 0.985f)
             .semantics { toggleableState = androidx.compose.ui.state.ToggleableState(checked) },
@@ -139,7 +138,7 @@ internal fun SettingsPickRow(
     enabled: Boolean = true,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)) {
+    Box(modifier.alpha(if (enabled) 1f else DISABLED_ROW_ALPHA)) {
         ListItem(
             headlineContent = { RowTitle(title) },
             supportingContent = value?.let { { RowLine(it) } },
@@ -165,6 +164,47 @@ internal fun SettingsPickRow(
                 }
             }
         }
+    }
+}
+
+/**
+ * A setting on a scale, [value] from 0 to 1. The title and the figure share a line, and the slider
+ * runs under them, from the words' own left line to under the figure.
+ * [onValueChangeFinished] is the time to write the setting down.
+ */
+@Composable
+internal fun SettingsSliderRow(
+    title: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    onValueChangeFinished: () -> Unit = {},
+) {
+    // The track runs from the words' own left line to under the figure.
+    val start = if (icon != null) KnineRowTextStart else 16.dp
+    Column(modifier.fillMaxWidth().padding(top = 13.dp, bottom = 3.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) {
+                RowIcon(icon)
+                Spacer(Modifier.width(16.dp))
+            }
+            Box(Modifier.weight(1f)) { RowTitle(title) }
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "${(value.coerceIn(0f, 1f) * 100f).roundToInt()}%",
+                style = KnineRowLineStyle,
+                modifier = Modifier.alpha(0.62f),
+                maxLines = 1,
+            )
+        }
+        GlassSlider(
+            value = value,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            label = title,
+            modifier = Modifier.padding(start = start, end = 16.dp),
+        )
     }
 }
 
@@ -237,7 +277,7 @@ internal fun SettingsLinkRow(
                 modifier = Modifier.size(18.dp),
             )
         },
-        modifier = modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).pressable(onClick = onClick, pressedScale = 0.985f),
+        modifier = modifier.pressable(onClick = onClick, pressedScale = 0.985f),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
 }

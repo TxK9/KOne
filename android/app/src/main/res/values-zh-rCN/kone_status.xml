@@ -22,5 +22,6 @@
     <string name="kone_status_rule_other">规则</string>
     <string name="kone_status_close">关闭连接</string>
     <string name="kone_status_close_all">关闭全部连接</string>
+    <string name="kone_status_apps">应用</string>
     <string name="kone_status_speed">%1$s/秒</string>
 </resources>

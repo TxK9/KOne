@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Settings hub's group headings (SettingsScreen.kt). -->
+    <string name="kone_settings_section_connection">Connection</string>
+    <string name="kone_settings_section_access">Access &amp; control</string>
+    <string name="kone_settings_section_support">Support</string>
+    <string name="kone_settings_up_to_date">Up to date</string>
+</resources>

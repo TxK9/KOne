@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kone_settings_section_connection">連線</string>
+    <string name="kone_settings_section_access">存取與控制</string>
+    <string name="kone_settings_section_support">支援</string>
+    <string name="kone_settings_up_to_date">已是最新</string>
+</resources>

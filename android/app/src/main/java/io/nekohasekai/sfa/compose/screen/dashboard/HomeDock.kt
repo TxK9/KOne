@@ -81,6 +81,8 @@ internal fun HomeDock(
     onDetails: () -> Unit,
     onMode: (String) -> Unit,
     modifier: Modifier = Modifier,
+    nameHidden: Boolean = false,
+    onNameBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
 ) {
     val empty = uiState.profilesLoaded && !uiState.isLoading && uiState.profiles.isEmpty() && status == Status.Stopped
     AnimatedContent(targetState = choosing && !empty, modifier = modifier,
@@ -121,7 +123,7 @@ internal fun HomeDock(
             }
             // The node's name sits right under the line of state; the ring hangs from the same top line.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp))
+                NodeBlock(uiState, onChoose, onImport, Modifier.weight(1f).padding(top = 6.dp), nameHidden, onNameBounds)
                 AerialConnect(
                     status,
                     onStart,
@@ -134,6 +136,18 @@ internal fun HomeDock(
         }
     }
 }
+
+/**
+ * The node's name as the dock sets it, and the node sheet's title, which is the same name lifted.
+ * Lining figures: the serif's old-style ones sit low and small beside Chinese.
+ */
+internal fun nodeNameStyle(chinese: Boolean): TextStyle = TextStyle(
+    fontFamily = KoneSerif,
+    fontSize = if (chinese) 27.sp else 32.sp,
+    lineHeight = 36.sp,
+    letterSpacing = if (chinese) 0.6.sp else (-0.3).sp,
+    fontFeatureSettings = "lnum",
+)
 
 private val smallCaps: TextStyle
     @Composable get() = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontFeatureSettings = "tnum", fontWeight = FontWeight.Medium)
@@ -191,7 +205,7 @@ private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> 
         Row(
             Modifier.heightIn(min = 48.dp).pressable(onClick = { expanded = true },
                 onClickLabel = stringResource(R.string.kone_routing_mode))
-                .controlGlass(knineTone(), opacity = 0.80f).padding(horizontal = 13.dp),
+                .controlGlass(knineTone(), opacity = 0.40f, clear = true).padding(horizontal = 13.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             FlapText(label.uppercase(locale), smallCaps, fontWeight = FontWeight.SemiBold)
@@ -217,7 +231,14 @@ private fun ModeWord(modes: List<String>, selected: String, onMode: (String) -> 
  * latency. A tap opens the inline selector; with no node yet, it opens the ways to import.
  */
 @Composable
-private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport: (Offset) -> Unit, modifier: Modifier) {
+private fun NodeBlock(
+    uiState: DashboardUiState,
+    onChoose: () -> Unit,
+    onImport: (Offset) -> Unit,
+    modifier: Modifier,
+    nameHidden: Boolean = false,
+    onNameBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+) {
     val selected = uiState.profiles.firstOrNull { it.id == uiState.selectedProfileId }
     // Until the list has been read the block keeps its place empty, then the node rolls in: an
     // empty list at launch is not yet "no nodes", so "Import" never flashes over a full list.
@@ -252,7 +273,8 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
                 selected != null -> selected.name
                 else -> stringResource(R.string.kone_dashboard_no_node)
             }
-            // Another node rolls in over the last one, like a gate changing on the board.
+            // Another node rolls in over the last one, like a gate changing on the board. While the
+            // node sheet is up the name is its title, so here it steps out of sight, in place.
             AnimatedContent(
                 targetState = name,
                 transitionSpec = {
@@ -260,9 +282,11 @@ private fun NodeBlock(uiState: DashboardUiState, onChoose: () -> Unit, onImport:
                         (slideOutVertically(tween(260)) { -it / 2 } + fadeOut(tween(200)))
                 },
                 label = "nodeName",
+                modifier = Modifier
+                    .onGloballyPositioned { if (!empty && !waiting) onNameBounds(it.boundsInRoot()) }
+                    .graphicsLayer { alpha = if (nameHidden) 0f else 1f },
             ) { shown ->
-                // Lining figures: the serif's old-style ones sit low and small beside Chinese.
-                FitText(shown, TextStyle(fontFamily = KoneSerif, fontSize = if (chinese) 27.sp else 32.sp, lineHeight = 36.sp, letterSpacing = if (chinese) 0.6.sp else (-0.3).sp, fontFeatureSettings = "lnum"), minSp = 20f)
+                FitText(shown, nodeNameStyle(chinese), minSp = 20f)
             }
         }
         if (!empty && !waiting) {

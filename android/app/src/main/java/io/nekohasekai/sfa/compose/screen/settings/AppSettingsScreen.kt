@@ -39,6 +39,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Opacity
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.VpnLock
@@ -84,6 +85,7 @@ import io.nekohasekai.sfa.compose.base.rememberApplyServiceChangeNotifier
 import io.nekohasekai.sfa.compose.component.KnineRowGroup
 import io.nekohasekai.sfa.compose.screen.console.ConsoleActivity
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
+import io.nekohasekai.sfa.compose.theme.GlassClarity
 import io.nekohasekai.sfa.compose.theme.KnineAppearance
 import io.nekohasekai.sfa.compose.theme.KnineSwitcherStyle
 import io.nekohasekai.sfa.compose.theme.KnineThemeMode
@@ -264,6 +266,16 @@ fun AppSettingsScreen(
                 selected = KnineThemeMode.entries.indexOf(KnineAppearance.theme),
                 onSelect = { KnineAppearance.theme = KnineThemeMode.entries[it] },
             )
+            // How clear the glass is. Only the city has clear glass, so only then is there anything to set.
+            if (currentMode == WallpaperMode.City) {
+                SettingsSliderRow(
+                    title = stringResource(R.string.kone_app_glass),
+                    icon = Icons.Outlined.Opacity,
+                    value = GlassClarity.value,
+                    onValueChange = { GlassClarity.value = it },
+                    onValueChangeFinished = { GlassClarity.save() },
+                )
+            }
             // How the categories lay out when the current one is tapped again.
             SettingsPickRow(
                 title = stringResource(R.string.kone_app_category_navigation),

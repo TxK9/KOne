@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.theme.controlGlass
+import io.nekohasekai.sfa.compose.theme.cityGlass
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
 import io.nekohasekai.sfa.compose.theme.CityWallpapers
@@ -263,7 +264,7 @@ internal fun AerialConnect(
                     }
                 }, enabled = !busy, onClickLabel = label, pressedScale = 0.94f)
                 .clip(CircleShape)
-                .controlGlass(tone, opacity = 0.70f)
+                .controlGlass(tone, opacity = 0.36f, clear = true)
                 .border(ringWidth, ring, CircleShape)
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
@@ -423,27 +424,11 @@ internal fun BoxScope.NodeSheet(
                 .fillMaxWidth()
                 .graphicsLayer { translationY = pull.value }
                 .clip(shape)
-                .background(tone.copy(alpha = if (frosted) 0.78f else 0.97f))
-                // A faint grain, a fine gilt frame set just inside the edge, and light along the top
-                // rim, as on the edge of a pane of glass.
+                // A pane of glass over the city: the city behind it softened and a little richer in
+                // colour, tinted enough for the names to read, lit along the top, its rim catching
+                // light, a fine gilt line inside; then a faint grain, as frosted glass has.
+                .cityGlass(shape, dark = dark, tint = if (frosted) 0.52f else 0.62f)
                 .paperGrain(dark = dark)
-                .drawBehind {
-                    val inset = 5.dp.toPx()
-                    drawRoundRect(
-                        gilt.copy(alpha = 0.3f),
-                        topLeft = Offset(inset, inset),
-                        size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height + 48.dp.toPx()),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(23.dp.toPx()),
-                        style = Stroke(0.7.dp.toPx()),
-                    )
-                    val rim = Color.White.copy(alpha = if (dark) 0.22f else 0.85f)
-                    drawRect(
-                        androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 0.5f to rim, 1f to Color.Transparent),
-                        topLeft = Offset(28.dp.toPx(), 0f),
-                        size = androidx.compose.ui.geometry.Size(size.width - 56.dp.toPx(), 1.dp.toPx()),
-                    )
-                }
-                .border(0.7.dp, ink.copy(alpha = 0.1f), shape)
                 // Taps on the sheet's own ground stop here rather than reaching the scrim behind. A
                 // gesture, not a click, so screen readers still reach each row on its own.
                 .pointerInput(Unit) { detectTapGestures { } }
@@ -474,8 +459,12 @@ internal fun BoxScope.NodeSheet(
                 }
                 .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = bottomInset + 16.dp),
         ) {
-            Fleuron(Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
-            Spacer(Modifier.height(12.dp))
+            // The same plain grabber as the node sheet's: every sheet says "pull me" the same way.
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 2.dp).size(36.dp, 5.dp)
+                    .clip(RoundedCornerShape(3.dp)).background(ink.copy(alpha = 0.26f)),
+            )
+            Spacer(Modifier.height(14.dp))
             content()
             if (modes.size > 1) {
                 Spacer(Modifier.height(16.dp))

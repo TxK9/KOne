@@ -87,6 +87,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -823,7 +824,9 @@ class MainActivity :
         val isGroupsRoute = currentRootRoute == Screen.Groups.route
         val isLogRoute = currentRootRoute == Screen.Log.route
 
-        val isSubScreen = isSettingsSubScreen || isToolsSubScreen || isConnectionsDetail || isProfileRoute
+        // Status is no longer a tab: it opens from the connection's capsule, over the tab bar's place.
+        val isSubScreen = isSettingsSubScreen || isToolsSubScreen || isConnectionsDetail || isProfileRoute ||
+            (isLogRoute && !useNavigationRail)
         // Get LogViewModel instance if we're on the Log screen
         val logViewModel: LogViewModel? =
             if (isLogRoute) {
@@ -1013,7 +1016,10 @@ class MainActivity :
         }
 
         val topBarContent: @Composable () -> Unit = {
-            BackdropContrastScope { topBarOverride?.invoke() }
+            // A sheet rising over the bar's place fades it; the veil is read as the bar is drawn.
+            Box(Modifier.graphicsLayer { alpha = topBarController.veil() }) {
+                BackdropContrastScope { topBarOverride?.invoke() }
+            }
         }
 
         val density = LocalDensity.current
@@ -1125,9 +1131,13 @@ class MainActivity :
                                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = bottomOverlayPadding),
                             )
                         } else {
+                            val capsuleNode = dashboardUiState.profiles.firstOrNull { it.id == dashboardUiState.selectedProfileId }
                             ServiceStatusBar(
-                                // The Status page already says all the bar would; it only repeated it there.
+                                // The home page says it in its own line, and Status is what the capsule opens.
                                 visible = showStatusBar && !isSubScreen && !knineDashboard && !isLogRoute,
+                                nodeName = capsuleNode?.name.orEmpty(),
+                                nodeFlag = capsuleNode?.let { io.nekohasekai.sfa.compose.util.FlagIcons.codeFor(it.icon, it.name) },
+                                onOpen = { navController.navigate(Screen.Log.route) { launchSingleTop = true } },
                                 serviceStatus = currentServiceStatus,
                                 onHeightChanged = { pixels -> connectionBarHeight = with(density) { pixels.toDp() } },
                                 homeStatus = homeStatusText,

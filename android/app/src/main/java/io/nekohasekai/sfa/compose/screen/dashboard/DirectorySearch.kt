@@ -121,6 +121,7 @@ internal fun SearchableCityDirectory(
 
     Box(modifier) {
         // Search uses its own keyboard inset while the directory stays at its original size.
+        // Search uses its own keyboard inset while the directory stays at its original size.
         CityNodeDirectory(places, place, selectedId, onFocus,
             onSearch = { at -> trigger = at; onSearchChange(true) },
             onSelect = onSelect, onEdit = onEdit, onBack = onBack, onCategories = onCategories, coveredBySearch = covering,

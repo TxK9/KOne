@@ -92,6 +92,26 @@ private fun pageSetDown(): androidx.compose.animation.EnterTransition =
         androidx.compose.animation.slideInVertically(tween(480, easing = PageArrive)) { it / 40 } +
         androidx.compose.animation.scaleIn(tween(480, easing = PageArrive), initialScale = 0.985f)
 
+/** Status grows up out of the connection's capsule at the foot of the page... */
+private fun statusGrow(): androidx.compose.animation.EnterTransition =
+    fadeIn(tween(220, easing = PageArrive)) +
+        androidx.compose.animation.scaleIn(
+            androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 340f),
+            initialScale = 0.9f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
+        ) +
+        androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 340f)) { it / 10 }
+
+/** ...and sinks back into it. */
+private fun statusSink(): androidx.compose.animation.ExitTransition =
+    fadeOut(tween(200)) +
+        androidx.compose.animation.scaleOut(
+            tween(260, easing = FastOutSlowInEasing),
+            targetScale = 0.92f,
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f),
+        ) +
+        androidx.compose.animation.slideOutVertically(tween(260, easing = FastOutSlowInEasing)) { it / 12 }
+
 // Sub-pages move a short way and fade over the still wallpaper; see KnineMotion.
 private val slideInFromRight: AnimatedContentTransitionScope<*>.() -> androidx.compose.animation.EnterTransition = {
     io.nekohasekai.sfa.compose.theme.KnineMotion.pageOpen()
@@ -159,8 +179,13 @@ fun NavHost(
             }
         }
 
-        composable(Screen.Log.route) {
-            // The Status tab reads the dashboard's live state: the node, speeds and totals.
+        composable(
+            Screen.Log.route,
+            enterTransition = { statusGrow() },
+            popExitTransition = { statusSink() },
+        ) {
+            val back: () -> Unit = { navController.navigateUp() }
+            // The Status page reads the dashboard's live state: the node, speeds and totals.
             val live = dashboardViewModel?.uiState?.collectAsState()?.value
             // Its own connections stream, grouped by app, open only while the tab is on screen.
             val connections: ConnectionsViewModel = connectionsViewModel ?: viewModel()
@@ -177,6 +202,7 @@ fun NavHost(
                     showStartFab = showStartFab,
                     showStatusBar = showStatusBar,
                     viewModel = logViewModel,
+                    onBack = back,
                     live = live,
                     apps = traffic.apps,
                     onCloseConnections = connections::closeConnections,
@@ -186,6 +212,7 @@ fun NavHost(
                     serviceStatus = serviceStatus,
                     showStartFab = showStartFab,
                     showStatusBar = showStatusBar,
+                    onBack = back,
                     live = live,
                     apps = traffic.apps,
                     onCloseConnections = connections::closeConnections,

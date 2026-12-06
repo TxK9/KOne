@@ -130,7 +130,8 @@ fun DashboardScreen(
             actions = {
                 Row(
                     Modifier.padding(end = if (kninePanel) 10.dp else 0.dp)
-                        .then(if (kninePanel) Modifier.controlGlass(knineTone(), opacity = 0.86f) else Modifier),
+                        // Clear glass over the city, like the sheets: a faint tint and the rim, nothing frosted.
+                        .then(if (kninePanel) Modifier.controlGlass(knineTone(), opacity = 0.40f, clear = true) else Modifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (kninePanel && uiState.profiles.isNotEmpty()) {

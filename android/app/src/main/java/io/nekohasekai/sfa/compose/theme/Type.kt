@@ -64,14 +64,14 @@ val Typography =
             letterSpacing = 0.sp,
         ),
         // Title styles
-        // The sub-pages' titles (their top bars use titleLarge) in the serif the city, the node and
-        // the top-level pages are named in, a size below those pages' own titles.
+        // The sub-pages' titles (their top bars use titleLarge): the serif's heading size, the one
+        // nodes and places are named in inside a page (KoneType.Heading).
         titleLarge =
         TextStyle(
             fontFamily = KoneSerif,
             fontWeight = FontWeight.Normal,
-            fontSize = 26.sp,
-            lineHeight = 32.sp,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
             letterSpacing = (-0.2).sp,
             fontFeatureSettings = "lnum",
         ),

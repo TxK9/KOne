@@ -103,21 +103,18 @@ fun LicensesScreen(navController: NavController) {
 
 @Composable
 private fun NoticePage(notice: Notice) {
-    val gilt = io.nekohasekai.sfa.compose.screen.dashboard.giltInk()
+    // The work named in the serif, its licence quietly over it; no gilt, no rule.
     Column {
-        Column(cascadeIn()) {
+        Column {
             if (notice.licence.isNotEmpty()) {
                 Text(
-                    notice.licence.uppercase(Locale.ROOT),
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp),
-                    color = gilt,
-                    adaptive = false,
+                    notice.licence,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.alpha(0.6f),
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
             }
-            Text(notice.name, style = KoneTitleStyle.copy(fontSize = 30.sp, lineHeight = 34.sp))
-            Spacer(Modifier.height(12.dp))
-            DoubleRule(alpha = 0.5f)
+            Text(notice.name, style = io.nekohasekai.sfa.compose.theme.KoneType.Heading)
         }
         Spacer(Modifier.height(18.dp))
         // The terms can be selected and copied, as a printed licence can be quoted.

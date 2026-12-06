@@ -23,5 +23,6 @@
     <string name="kone_status_rule_other">rule</string>
     <string name="kone_status_close">Close</string>
     <string name="kone_status_close_all">Close all</string>
+    <string name="kone_status_apps">Apps</string>
     <string name="kone_status_speed">%1$s/s</string>
 </resources>

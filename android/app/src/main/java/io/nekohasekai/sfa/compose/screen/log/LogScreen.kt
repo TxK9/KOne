@@ -1,39 +1,71 @@
 package io.nekohasekai.sfa.compose.screen.log
 
-import androidx.compose.runtime.getValue
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.ui.graphics.graphicsLayer
-import io.nekohasekai.sfa.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.background
-import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
-import io.nekohasekai.sfa.compose.theme.BackdropText as Text
-import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
-import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
-import io.nekohasekai.sfa.constant.Status
-import io.nekohasekai.sfa.compose.screen.connections.AppTraffic
-import io.nekohasekai.sfa.selfuse.PairedProfile
-import cc.txwd.kone.shared.ShareLinks
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import cc.txwd.kone.shared.ShareLinks
+import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.compose.component.KnineRowGroup
+import io.nekohasekai.sfa.compose.screen.connections.AppTraffic
+import io.nekohasekai.sfa.compose.screen.dashboard.DashboardUiState
+import io.nekohasekai.sfa.compose.screen.dashboard.StatusDot
+import io.nekohasekai.sfa.compose.screen.dashboard.rememberUptime
+import io.nekohasekai.sfa.compose.theme.KnineMotion
+import io.nekohasekai.sfa.compose.theme.KoneType
+import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
+import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
+import io.nekohasekai.sfa.compose.util.FlagGlyph
+import io.nekohasekai.sfa.compose.util.FlagIcons
+import io.nekohasekai.sfa.constant.Status
+import io.nekohasekai.sfa.database.Profile
+import io.nekohasekai.sfa.selfuse.NodeChain
+import io.nekohasekai.sfa.selfuse.PairedProfile
+import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
+import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 
-/** Raw service logs can contain node addresses and credentials. Only connection state is public. */
+/**
+ * The connection, opened from its capsule over the tab bar. Raw service logs can contain node
+ * addresses and credentials, so only the connection's state is shown, every word of it on glass
+ * with the city behind: the state and the node, then the traffic, then each app's connections.
+ */
 @Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,13 +81,13 @@ fun LogScreen(
     emptyMessage: String? = null,
     saveFilePrefix: String = "logs",
     onBack: (() -> Unit)? = null,
-    live: io.nekohasekai.sfa.compose.screen.dashboard.DashboardUiState? = null,
+    live: DashboardUiState? = null,
     apps: List<AppTraffic> = emptyList(),
     onCloseConnections: (List<String>) -> Unit = {},
 ) {
     OverrideTopBar {
         TopAppBar(
-            title = { io.nekohasekai.sfa.compose.component.KonePageTitle(stringResource(R.string.knine_connection_status)) },
+            title = { Text(stringResource(R.string.knine_connection_status)) },
             navigationIcon = {
                 if (onBack != null) {
                     IconButton(onClick = onBack) {
@@ -65,69 +97,26 @@ fun LogScreen(
             },
         )
     }
-    // The state as the dashboard says it, a weather seal and a word, on the title's own left edge;
-    // while connected, the node and the traffic going through it, then each app's connections, live.
     val connected = serviceStatus == Status.Started && live != null
     val opened = remember { mutableStateMapOf<String, Long>() }
     val selected = live?.profiles?.firstOrNull { it.id == live.selectedProfileId }
+    val via = selected?.let { NodeChain.via(it.id) }?.let { id -> live?.profiles?.firstOrNull { it.id == id } }
     val names = remember(selected?.name) {
         RouteNames(selected?.name, selected?.name?.let { mapOf(ShareLinks.NODE_TAG to it, PairedProfile.PROXY_TAG to it) } ?: emptyMap())
     }
     LazyColumn(
         Modifier.fillMaxSize().padding(LocalScaffoldPadding.current),
-        // The page reads from the title's own left edge, as Settings does.
-        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 12.dp),
+        contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
     ) {
         item(key = "state") {
-            // The state as the home page's line says it: a dot and small capitals, the clock at the end.
-            val ink = androidx.compose.material3.LocalContentColor.current
-            val started = serviceStatus == Status.Started
-            val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-            Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-                io.nekohasekai.sfa.compose.screen.dashboard.StatusDot(started = started, busy = serviceStatus == Status.Starting || serviceStatus == Status.Stopping)
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when (serviceStatus) {
-                        Status.Started -> stringResource(R.string.kone_dashboard_connected)
-                        Status.Starting -> stringResource(R.string.kone_dashboard_connecting)
-                        Status.Stopping -> stringResource(R.string.kone_dashboard_disconnecting)
-                        Status.Stopped -> stringResource(R.string.kone_dashboard_disconnected)
-                    }.uppercase(locale),
-                    style = statusCaps,
-                    color = if (started) io.nekohasekai.sfa.compose.screen.dashboard.okColor(ink) else androidx.compose.ui.graphics.Color.Unspecified,
-                    fontWeight = if (started) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.Medium,
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f),
-                )
-                if (connected && live != null) {
-                    Text(
-                        io.nekohasekai.sfa.compose.screen.dashboard.rememberUptime(live.serviceStartTime),
-                        style = statusCaps,
-                        maxLines = 1,
-                        modifier = Modifier.graphicsLayer { alpha = 0.75f },
-                    )
-                }
-            }
-        }
-        if (!connected && selected != null) {
-            item(key = "selected-node") {
-                Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 12.dp)) {
-                    Caps(stringResource(R.string.kone_status_selected_node))
-                    io.nekohasekai.sfa.compose.screen.dashboard.FitText(
-                        selected.name,
-                        io.nekohasekai.sfa.compose.component.KoneTitleStyle.copy(fontSize = 27.sp, lineHeight = 35.sp),
-                        minSp = 20f, lines = 2, modifier = Modifier.padding(top = 5.dp),
-                    )
-                }
+            KnineRowGroup(ruleStart = 16.dp) {
+                StateRow(serviceStatus, live?.serviceStartTime)
+                if (selected != null) NodeRow(selected, via, connected)
             }
         }
         item(key = "live") {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = connected,
-                enter = io.nekohasekai.sfa.compose.theme.KnineMotion.reveal(),
-                exit = io.nekohasekai.sfa.compose.theme.KnineMotion.conceal(),
-            ) {
-                if (live != null) LiveTraffic(live)
+            AnimatedVisibility(visible = connected, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
+                if (live != null) LiveTraffic(live, Modifier.padding(top = 20.dp))
             }
         }
         if (connected) {
@@ -142,137 +131,138 @@ fun LogScreen(
     }
 }
 
-/** Small capitals, as the home page's lines are set. */
-private val statusCaps: androidx.compose.ui.text.TextStyle
-    @Composable get() = MaterialTheme.typography.labelSmall.copy(
-        letterSpacing = androidx.compose.ui.unit.TextUnit(1.6f, androidx.compose.ui.unit.TextUnitType.Sp),
-        fontFeatureSettings = "tnum",
-        fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-    )
-
-/** A label in the small capitals, a little back from the ink. */
+/** The state in plain words after the dot, which alone carries the colour; the clock at the end. */
 @Composable
-private fun Caps(label: String, modifier: Modifier = Modifier) {
-    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    // A long word in a narrow column steps down a little rather than losing its end.
-    io.nekohasekai.sfa.compose.screen.dashboard.FitText(label.uppercase(locale), statusCaps, minSp = 8f, modifier = modifier.graphicsLayer { alpha = 0.6f })
+private fun StateRow(status: Status, startTime: Long?) {
+    val started = status == Status.Started
+    val uptime = rememberUptime(if (started) startTime else null)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StatusDot(started = started, busy = status == Status.Starting || status == Status.Stopping)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            stringResource(
+                when (status) {
+                    Status.Started -> R.string.kone_dashboard_connected
+                    Status.Starting -> R.string.kone_dashboard_connecting
+                    Status.Stopping -> R.string.kone_dashboard_disconnecting
+                    Status.Stopped -> R.string.kone_dashboard_disconnected
+                },
+            ),
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            modifier = Modifier.weight(1f),
+        )
+        if (uptime.isNotEmpty()) {
+            Text(uptime, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "lnum, tnum"), maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.62f })
+        }
+    }
 }
 
-/** A hairline across the page, like the rules of the node index and the connection card. */
+/** The node, named in the serif as places are; the node it goes through, if any, beneath. */
 @Composable
-private fun Rule(modifier: Modifier = Modifier) {
-    val ink = androidx.compose.material3.LocalContentColor.current
-    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().height(0.6.dp).background(ink.copy(alpha = 0.14f)))
+private fun NodeRow(node: Profile, via: Profile?, connected: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+        if (!connected) Label(stringResource(R.string.kone_status_selected_node), Modifier.padding(bottom = 4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            FlagIcons.codeFor(node.icon, node.name)?.let {
+                FlagGlyph(it, size = 18.dp)
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(node.name, style = KoneType.Heading, maxLines = 2)
+        }
+        if (via != null) {
+            Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.kone_status_through), style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.graphicsLayer { alpha = 0.62f })
+                Spacer(Modifier.width(6.dp))
+                FlagIcons.codeFor(via.icon, via.name)?.let {
+                    FlagGlyph(it, size = 14.dp)
+                    Spacer(Modifier.width(5.dp))
+                }
+                Text(via.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+            }
+        }
+    }
 }
 
-/**
- * The node in use named in the serif, as on the home page; its speeds as large serif figures over
- * one moving ink trace; the totals beneath, each part between hairlines.
- */
+/** A quiet label over a figure, in the reading face, set back from the ink. */
 @Composable
-private fun LiveTraffic(live: io.nekohasekai.sfa.compose.screen.dashboard.DashboardUiState) {
-    val selected = live.profiles.firstOrNull { it.id == live.selectedProfileId }
-    val via = selected?.let { io.nekohasekai.sfa.selfuse.NodeChain.via(it.id) }?.let { id -> live.profiles.firstOrNull { it.id == id } }
-    Column(Modifier.padding(top = 14.dp)) {
-        if (selected != null) {
-            Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(14.dp)), verticalAlignment = Alignment.CenterVertically) {
-                io.nekohasekai.sfa.compose.util.FlagIcons.codeFor(selected.icon, selected.name)?.let {
-                    io.nekohasekai.sfa.compose.util.FlagGlyph(it, size = 18.dp)
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(selected.name, style = SERIF.copy(fontSize = 28.sp, lineHeight = 34.sp), maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+private fun Label(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = modifier.graphicsLayer { alpha = 0.6f })
+}
+
+/** The speeds over one moving trace, then the totals; one pane, one hairline between the two. */
+@Composable
+private fun LiveTraffic(live: DashboardUiState, modifier: Modifier) {
+    KnineRowGroup(modifier, ruleStart = 16.dp) {
+        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp)) {
+            Row(Modifier.fillMaxWidth()) {
+                Speed(stringResource(R.string.download), live.downlink, Modifier.weight(1f))
+                Speed(stringResource(R.string.upload), live.uplink, Modifier.weight(1f))
             }
-            if (via != null) {
-                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Caps(stringResource(R.string.kone_status_through))
-                    Spacer(Modifier.width(8.dp))
-                    io.nekohasekai.sfa.compose.util.FlagIcons.codeFor(via.icon, via.name)?.let {
-                        io.nekohasekai.sfa.compose.util.FlagGlyph(it, size = 14.dp)
-                        Spacer(Modifier.width(5.dp))
-                    }
-                    Text(via.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                }
-            }
+            TrafficTrace(live.downlinkHistory, live.uplinkHistory, Modifier.fillMaxWidth().padding(top = 12.dp).height(80.dp))
         }
-        // The stationer's gilt double rule under the node, drawn out as the page is set down.
-        io.nekohasekai.sfa.compose.screen.dashboard.DoubleRule(Modifier.padding(top = 20.dp))
-        Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(14.dp)).fillMaxWidth().padding(top = 18.dp)) {
-            Speed(stringResource(R.string.download), live.downlink, Modifier.weight(1f))
-            Speed(stringResource(R.string.upload), live.uplink, Modifier.weight(1f))
-        }
-        TrafficTrace(live.downlinkHistory, live.uplinkHistory, Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).fillMaxWidth().height(96.dp).padding(top = 14.dp))
-        Row(Modifier.then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn()).fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             Detail(stringResource(R.string.kone_status_received), live.downlinkTotal, Modifier.weight(1f))
             Detail(stringResource(R.string.kone_status_sent), live.uplinkTotal, Modifier.weight(1f))
             Detail(stringResource(R.string.title_connections), live.connectionsIn, Modifier.weight(1f))
         }
-        Rule()
     }
 }
 
-/** The serif the city and the node are named in. */
-private val SERIF = androidx.compose.ui.text.TextStyle(
-    fontFamily = io.nekohasekai.sfa.compose.theme.KoneSerif,
-    fontWeight = androidx.compose.ui.text.font.FontWeight.Normal,
-    letterSpacing = (-0.3).sp,
-    // Lining figures: the serif's old-style ones sit low and small beside Chinese and in the speeds.
-    fontFeatureSettings = "lnum",
-)
-
 @Composable
 private fun Speed(label: String, value: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Caps(label)
-        // Each new reading rolls in from below, so the numbers move with the traffic.
-        androidx.compose.animation.AnimatedContent(
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Label(label)
+        // Each new reading rises a little into place, so the figures move with the traffic.
+        AnimatedContent(
             targetState = value,
             transitionSpec = {
-                (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(260)) { it / 2 } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260))) togetherWith
-                    (androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(200)) { -it / 2 } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160)))
+                (slideInVertically(tween(240)) { it / 3 } + fadeIn(tween(240))) togetherWith
+                    (slideOutVertically(tween(180)) { -it / 3 } + fadeOut(tween(140)))
             },
             label = "speed",
         ) { shown ->
-            Text(shown, style = SERIF.copy(fontSize = 34.sp, lineHeight = 40.sp, fontFeatureSettings = "lnum, tnum"), maxLines = 1)
+            Text(shown, style = KoneType.Figure, maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun Detail(label: String, value: String, modifier: Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Caps(label)
-        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"), maxLines = 1)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Label(label)
+        Text(value, style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "lnum, tnum"), maxLines = 1)
     }
 }
 
-/** Download as a soft ink wash, upload as a fine line over it, both sliding as the seconds pass. */
+/** Download as a soft ink wash, upload as a fine line over it, both in the ink alone. */
 @Composable
 private fun TrafficTrace(down: List<Float>, up: List<Float>, modifier: Modifier) {
-    val ink = androidx.compose.material3.LocalContentColor.current
-    // Upload in gilt, the one accent of the finishing, over the ink wash of download.
-    val accent = io.nekohasekai.sfa.compose.screen.dashboard.giltColor()
-    val peak by androidx.compose.animation.core.animateFloatAsState(
-        maxOf(1f, (down + up).maxOrNull() ?: 1f), androidx.compose.animation.core.tween(600), label = "tracePeak",
-    )
-    androidx.compose.foundation.Canvas(modifier) {
-        fun path(values: List<Float>, close: Boolean) = androidx.compose.ui.graphics.Path().apply {
+    val ink = LocalContentColor.current
+    val peak by animateFloatAsState(maxOf(1f, (down + up).maxOrNull() ?: 1f), tween(600), label = "tracePeak")
+    Canvas(modifier) {
+        fun path(values: List<Float>, close: Boolean) = Path().apply {
             if (values.size < 2) return@apply
             val step = size.width / (values.size - 1)
             fun y(v: Float) = size.height - (v / peak).coerceIn(0f, 1f) * size.height * 0.92f
             moveTo(0f, y(values[0]))
             for (i in 1 until values.size) {
-                val x0 = (i - 1) * step; val x1 = i * step
+                val x0 = (i - 1) * step
+                val x1 = i * step
                 val mid = (x0 + x1) / 2
                 cubicTo(mid, y(values[i - 1]), mid, y(values[i]), x1, y(values[i]))
             }
-            if (close) { lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+            if (close) {
+                lineTo(size.width, size.height)
+                lineTo(0f, size.height)
+                close()
+            }
         }
-        drawPath(
-            path(down, true),
-            androidx.compose.ui.graphics.Brush.verticalGradient(0f to ink.copy(alpha = 0.28f), 1f to ink.copy(alpha = 0.02f)),
-        )
-        drawPath(path(down, false), ink.copy(alpha = 0.75f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx()))
-        drawPath(path(up, false), accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx()))
-        drawLine(ink.copy(alpha = 0.16f), androidx.compose.ui.geometry.Offset(0f, size.height), androidx.compose.ui.geometry.Offset(size.width, size.height), strokeWidth = 0.7.dp.toPx())
+        drawPath(path(down, true), Brush.verticalGradient(0f to ink.copy(alpha = 0.22f), 1f to ink.copy(alpha = 0.02f)))
+        drawPath(path(down, false), ink.copy(alpha = 0.7f), style = Stroke(width = 1.4.dp.toPx()))
+        drawPath(path(up, false), ink.copy(alpha = 0.4f), style = Stroke(width = 1.dp.toPx()))
     }
 }

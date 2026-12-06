@@ -143,7 +143,7 @@ fun TailscaleTerminalConfigScreen(navController: NavController) {
         Spacer(modifier = Modifier.height(16.dp))
 
         KnineSectionLabel(text = stringResource(R.string.tailscale_terminal_font_config))
-        KnineRowGroup {
+        KnineRowGroup(ruleStart = 16.dp) {
             SettingsSwitchRow(
                 title = stringResource(R.string.tailscale_terminal_font_follow_theme),
                 checked = fontFollowTheme,
@@ -218,7 +218,7 @@ private fun SchemeSection(
     onEditCustomClick: () -> Unit,
 ) {
     KnineSectionLabel(text = title)
-    KnineRowGroup {
+    KnineRowGroup(ruleStart = 16.dp) {
         // A custom configuration replaces the theme, which then cannot be picked.
         ListItem(
             headlineContent = { Text(stringResource(R.string.tailscale_terminal_theme), style = MaterialTheme.typography.bodyLarge) },

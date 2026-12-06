@@ -49,10 +49,10 @@ sealed class Screen(val route: String, @StringRes val titleRes: Int, val icon: I
     )
 }
 
+// Three tabs: Status opens from the connection's capsule above them rather than taking a fourth.
 val bottomNavigationScreens =
     listOf(
         Screen.Dashboard,
-        Screen.Log,
         Screen.Tools,
         Screen.Settings,
     )

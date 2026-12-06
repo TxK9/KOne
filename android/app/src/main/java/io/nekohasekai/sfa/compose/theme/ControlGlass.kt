@@ -15,13 +15,20 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
+/**
+ * Glass for a small control. [clear] is one that stands over the open city: its [opacity] is then
+ * the designed one, and follows the user's glass setting ([GlassClarity]) as every clear pane does.
+ */
 @Composable
 internal fun Modifier.controlGlass(
     surface: Color = knineSurface(),
     opacity: Float = 0.86f,
+    clear: Boolean = false,
 ): Modifier {
     val ink = LocalContentColor.current
-    return drawBehind { drawControlGlass(Rect(Offset.Zero, size), surface, ink, opacity) }
+    return drawBehind {
+        drawControlGlass(Rect(Offset.Zero, size), surface, ink, if (clear) GlassClarity.tint(opacity) else opacity)
+    }
 }
 
 /** Shared glass for the navigation and controls, including search as its outline expands. */

@@ -83,7 +83,6 @@ private val OPEN = 200.dp
 private val SOFTEN = 12.dp
 // Long enough that a band's end reads as the sky darkening, not as the edge of a bar.
 private val FEATHER = 80.dp
-private val DEPTH_BLUR = 2.dp
 // Behind a popup the city frosts, so a menu or dialog reads as vellum laid over it.
 private val FOCUS_BLUR = 14.dp
 // The city being flown away from goes well out of focus before the next one comes in.
@@ -368,7 +367,7 @@ internal fun Modifier.cityLine(large: Boolean = false): Modifier {
     return if (own != null) onGloballyPositioned { own.put(key, it.boundsInWindow(), large) } else this
 }
 
-/** The slight depth of field, Android 12 and later: behind a page full of rows, and more behind a popup. */
+/** The depth of field, Android 12 and later: behind a popup, and behind the sheets that are still frosted. */
 @Composable
 internal fun rememberCityBlur(state: CityCanvasState, overlay: WallpaperOverlayState): State<Float> {
     val target = when {
@@ -376,7 +375,8 @@ internal fun rememberCityBlur(state: CityCanvasState, overlay: WallpaperOverlayS
         // Behind a sheet the city goes deep out of focus, so the translucent sheet reads as frosted vellum.
         CityWallpapers.sheets > 0 -> SHEET_BLUR
         overlay.windows.intValue > 0 -> FOCUS_BLUR
-        state.dense && !CityWallpapers.lively -> DEPTH_BLUR
+        // A page full of rows no longer softens the city: its panes are clear glass, and the city
+        // is seen through them as it is.
         else -> 0.dp
     }
     val px = with(LocalDensity.current) { target.toPx() }

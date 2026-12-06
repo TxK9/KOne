@@ -308,20 +308,15 @@ fun ToolsScreen(
 /** "Tailscale" when there is one, "Tailscale 2" among several. */
 private fun numbered(name: String, index: Int, count: Int): String = if (count == 1) name else "$name ${index + 1}"
 
-/** A group's heading in small capitals, on the left edge of the rows' icons and the page's title. */
+/** A group's heading: small and quiet in the page's ink, on the left edge of the rows' icons. */
 @Composable
 private fun ToolsSection(text: String) {
-    val locale = LocalConfiguration.current.locales[0]
-    // In gilt, as a catalogue heads its sections.
     Text(
-        text.uppercase(locale),
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Medium),
-        color = io.nekohasekai.sfa.compose.screen.dashboard.giltInk(),
-        adaptive = false,
+        text,
+        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 0.2.sp, fontWeight = FontWeight.Medium),
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
         maxLines = 1,
-        modifier = Modifier
-            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn(6.dp))
-            .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 3.dp),
+        modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 18.dp, bottom = 8.dp),
     )
 }
 
@@ -344,27 +339,26 @@ private fun ToolRow(
     val ink = MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
-            .then(io.nekohasekai.sfa.compose.screen.dashboard.cascadeIn())
             .fillMaxWidth()
-            .heightIn(min = 64.dp)
+            .heightIn(min = 56.dp)
             .combinedClickable(
                 role = Role.Button,
                 onClick = onClick,
                 onLongClick = onLongClick,
                 onLongClickLabel = if (onLongClick != null) onLongClickLabel else null,
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         io.nekohasekai.sfa.compose.component.KnineSeal(icon)
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp))
             }
             if (supporting.isNotEmpty()) {
                 CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                    Text(supporting, style = io.nekohasekai.sfa.compose.component.KnineRowLineStyle, modifier = Modifier.graphicsLayer { alpha = 0.8f })
+                    Text(supporting, style = io.nekohasekai.sfa.compose.component.KnineRowLineStyle, modifier = Modifier.graphicsLayer { alpha = 0.62f })
                 }
             }
         }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -61,7 +63,9 @@ import io.nekohasekai.sfa.compose.screen.connections.HostTraffic
 import io.nekohasekai.sfa.compose.screen.connections.RouteKind
 import io.nekohasekai.sfa.compose.screen.connections.RouteLabels
 import io.nekohasekai.sfa.compose.screen.connections.RuleKind
+import io.nekohasekai.sfa.compose.component.KnineRowGroup
 import io.nekohasekai.sfa.compose.theme.KnineMotion
+import io.nekohasekai.sfa.compose.theme.KnineSectionLabel
 import io.nekohasekai.sfa.selfuse.PairedProfile
 import io.nekohasekai.sfa.selfuse.RoutingSettings
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +79,10 @@ import io.nekohasekai.sfa.compose.theme.BackdropText as Text
 @Immutable
 internal data class RouteNames(val node: String?, val tags: Map<String, String>)
 
-/** Apps going through KOne, busiest first; a tap unfolds an app into its hosts and the route each one takes. */
+/**
+ * Apps going through KOne, busiest first, on one pane of glass under their label; a tap unfolds
+ * an app into its hosts and the route each one takes, inside the same pane.
+ */
 internal fun LazyListScope.statusConnections(
     apps: List<AppTraffic>,
     opened: Map<String, Long>,
@@ -84,33 +91,31 @@ internal fun LazyListScope.statusConnections(
     onClose: (List<String>) -> Unit,
 ) {
     if (apps.isEmpty()) return
-    item(key = "apps") { Spacer(Modifier.height(18.dp)) }
-    for (app in apps) {
-        item(key = "app\u0000${app.key}", contentType = "app") {
-            AppRow(app, open = app.key in opened, onToggle = { onToggle(app.key) }, modifier = Modifier.animateItem())
-        }
-        val openedAt = opened[app.key] ?: continue
-        if (app.hosts.isEmpty()) continue
-        items(app.hosts, key = { "host\u0000${app.key}\u0000${it.key}" }, contentType = { "host" }) { host ->
-            Unfolding(openedAt, Modifier.animateItem()) { HostRow(host, names, onClose) }
-        }
-        if (app.hosts.size > 1) {
-            item(key = "close\u0000${app.key}", contentType = "close") {
-                Unfolding(openedAt, Modifier.animateItem()) { CloseAll { onClose(app.ids) } }
+    item(key = "apps-label") {
+        KnineSectionLabel(stringResource(R.string.kone_status_apps), Modifier.padding(top = 12.dp))
+    }
+    item(key = "apps") {
+        // The hairline between two apps starts where their names do, past the icon.
+        KnineRowGroup(ruleStart = 16.dp + GLYPH + 12.dp) {
+            for (app in apps) {
+                key(app.key) {
+                    Column(Modifier.fillMaxWidth()) {
+                        AppRow(app, open = app.key in opened, onToggle = { onToggle(app.key) })
+                        AnimatedVisibility(app.key in opened && app.hosts.isNotEmpty(), enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) {
+                            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                                for (host in app.hosts) key(host.key) { HostRow(host, names, onClose) }
+                                if (app.hosts.size > 1) CloseAll { onClose(app.ids) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-/** Rows of an app that has just opened unfold in; rows scrolled back into view are simply there. */
 @Composable
-private fun Unfolding(openedAt: Long, modifier: Modifier, content: @Composable () -> Unit) {
-    val state = remember { MutableTransitionState(SystemClock.uptimeMillis() - openedAt > 450).apply { targetState = true } }
-    AnimatedVisibility(state, modifier, enter = KnineMotion.reveal(), exit = KnineMotion.conceal()) { content() }
-}
-
-@Composable
-private fun AppRow(app: AppTraffic, open: Boolean, onToggle: () -> Unit, modifier: Modifier) {
+private fun AppRow(app: AppTraffic, open: Boolean, onToggle: () -> Unit) {
     val installed = rememberInstalled(if (app.kind == AppKind.Package) app.name else null)
     val name = when (app.kind) {
         // Until the label is read the row stays nameless, rather than flashing the package name.
@@ -120,13 +125,13 @@ private fun AppRow(app: AppTraffic, open: Boolean, onToggle: () -> Unit, modifie
         AppKind.Unknown -> stringResource(R.string.kone_status_app_unknown)
     }
     val ink = LocalContentColor.current
-    Column(modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(0.5.dp).background(ink.copy(alpha = if (open) 0.2f else 0.12f)))
+    Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .heightIn(min = 56.dp)
                 .then(if (app.hosts.isNotEmpty()) Modifier.clickable(onClick = onToggle) else Modifier)
-                .padding(vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(GLYPH), contentAlignment = Alignment.Center) {
@@ -176,7 +181,7 @@ private fun HostRow(host: HostTraffic, names: RouteNames, onClose: (List<String>
     }
     var acting by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(start = GLYPH + 12.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp + GLYPH + 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).then(if (ways.isNotEmpty()) Modifier.clickable { acting = !acting } else Modifier)) {
                 Text(host.host, style = MaterialTheme.typography.bodyMedium)
                 Text(route, style = MaterialTheme.typography.labelSmall, modifier = Modifier.graphicsLayer { alpha = 0.7f })
@@ -204,7 +209,7 @@ private fun HostWays(host: String, ways: List<Boolean>, onDone: () -> Unit) {
     var sent by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     Crossfade(sent, animationSpec = tween(240), label = "host way") { done ->
-        Row(Modifier.fillMaxWidth().padding(start = GLYPH + 12.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp + GLYPH + 12.dp, end = 8.dp, bottom = 6.dp), horizontalArrangement = Arrangement.End) {
             if (done) {
                 Text(
                     stringResource(R.string.kone_routing_sent),
@@ -239,7 +244,7 @@ private fun HostWays(host: String, ways: List<Boolean>, onDone: () -> Unit) {
 
 @Composable
 private fun CloseAll(onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth().padding(end = 8.dp), horizontalArrangement = Arrangement.End) {
         Text(
             stringResource(R.string.kone_status_close_all),
             style = MaterialTheme.typography.labelMedium,

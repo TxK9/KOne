@@ -25,7 +25,9 @@ screen follows, so Codex and Claude can work on it side by side.
 
 - **Windows: `claude/kone-windows-perf`**, cut from `codex/windows-city-performance-20261026`
   (2e6cf4c), is in progress: lag and motion. It is not merged anywhere.
-- Nothing is pushed. The owner pushes.
+- Pushing is the owner's call. On 2026-12-06 the owner asked for `claude/home-aerial-20261118`
+  (the worktree `android-ui-20261118`) to be pushed to GitHub; the other branches above are as
+  they were.
 
 ## Working in parallel
 
@@ -63,6 +65,35 @@ Every screen follows these rules. They come from the owner's reviews, so treat t
   - The switch waits until it is clearly day or night, and fades through.
   - Shade sits only behind text, icons and fields, measured to 4.5:1 (3:1 for icons and large
     titles). There is no flat veil over a page.
+- **Glass is clear, not frosted** (owner's request, 2026-12-06; worktree `android-ui-20261118`).
+  - `cityGlass(clear = true)` draws no blurred picture: the living city shows through as it is,
+    under the pane's tone at `tint`, with a bright lip along the pane's top edge. Over any
+    wallpaper other than the city it falls back to the frosted pane.
+  - The city stays in focus behind pages of rows and behind the node sheet (no depth blur; the
+    node sheet no longer counts in `CityWallpapers.sheets`). Popups still soften it.
+  - Clear now: the node sheet, row groups (`KnineRowGroup`, Settings `GlassGroup`), the tab bar,
+    the connection bar, and the home page's controls (`controlGlass(clear = true)` at 0.36–0.40).
+  - Still frosted: `AerialHome.NodeSheet`, the directory's sticky country strip, popups.
+  - Do not turn these back to frosted without the owner asking.
+- **The owner sets how clear** (`GlassClarity.kt`; Settings → App → Glass transparency, shown only
+  with the city wallpaper).
+  - One value, 0 to 1, default 0.5, kept in the `kone_appearance` preferences. At 0.5 every pane
+    has its designed tint; towards 0 it goes solid (0.94), towards 1 it keeps an eighth of it.
+  - A pane's `tint` is therefore its design value. `cityGlass(clear = true)` and
+    `controlGlass(clear = true)` pass it through `GlassClarity.tint()` while drawing, so the
+    slider redraws without recomposing. Give a new clear pane its design tint and nothing else.
+- **Liquid glass, learnt from Apple's** (owner's request, 2026-12-06). There is no refraction: the
+  city is a web page that cannot be sampled. The look is in the edge.
+  - A clear pane: light caught along its top edge and running out down the sides, a darker lower
+    edge, a soft band just inside the edge for thickness (`cityGlass`), and a soft shadow outside
+    its outline only (`Modifier.glassLift`, set before any clip). A light pane has no line at its
+    edge; do not add borders back.
+  - `GlassSlider` (`component/GlassSlider.kt`): a paper pill at rest; held, it swells into a
+    clear lens with a bright rim, the track reads larger through it and it stretches the way it
+    is going, then springs back. An animator scale of 0 means it only follows the finger.
+  - The Settings hub: a bead of glass holds each row's icon (`GlassBead`), page names are in the
+    serif, headings are `indexCaps` after a short gilt rule, and KOne's own card heads the page.
+    Sub-pages keep the plain glyph and the reading face: they are read line by line.
 - **One tone.** Dividers, outlines, hairlines and switch tracks take the current ink at low alpha.
   No black or grey borders, no slabs, and no cards on dark scenes. Inputs keep a hairline edge.
 - **Fit.** The reference phone is 320 dp wide at 1.15 font scale. Nothing is cut mid-word or
@@ -117,6 +148,47 @@ Sharing and chaining exist only in the owner edition, and never apply to console
   - the corrected city labels ("Washington, D.C.", "Viana do Castelo"), checked in the catalog but not yet seen on the App page.
 - **Known open:**
   - every node showed the unreachable glyph while the phone was on mobile data; this is being looked at on `claude/kone-probe-fix`.
+
+## Node sheet and clear glass, 2026-12-06 (worktree `android-ui-20261118`, branch `claude/home-aerial-20261118`)
+
+- **Changed** (`NodeChooser.kt`, `CityGlass.kt`, and one-line changes where glass is used):
+  - The sheet's release rule lives in `NodeChooserState.settled` and reads the sheet's heights as
+    the finger lifts. It was a reference to a local function (`::settle`), which Compose kept from
+    the sheet's first frame, before the half height was measured; every small pull went to full
+    height. Do not pass local functions that read layout values as callable references.
+  - The top bar and the city's name fade as the sheet rises (`TopBarController.veil`,
+    `NodeChooserState.barAlpha`), and are gone a third of the way from half to full height.
+  - The half-height rows are one line each: flag, the node's name in the serif, its time
+    (`IndexTime`). Labels are the index's small capitals (`indexCaps`).
+  - The half and full contents give way to each other by the sheet's position
+    (`NodeChooserState.rise`), not by a cross-fade after release.
+- **Seen on the emulator** (720x1600, day scenes Madrid and Minneapolis, night scene Milan):
+  half and full height, Tools, Settings; pull up to full, pull down from full to half, pull down
+  from half to close, back key, the "All nodes" row.
+- **Not settled:** pulling down from half height did not close the sheet on three early tries and
+  did on two later ones. The emulator delivers few move events for a swipe, so this may be the
+  tool, not the rule. Check with a finger on a phone.
+- **Not yet on a phone:** all of the above, the feel of slow pulls, legibility of words over busy
+  scenes through clear glass, the Chinese UI.
+
+## Glass setting, liquid edges and the Settings hub, 2026-12-06 (same branch)
+
+- **Changed:**
+  - `GlassClarity.kt` (new) and the Glass transparency row on Settings → App
+    (`SettingsSliderRow` in `SettingsRows.kt`, `GlassSlider.kt`, strings in `kone_glass.xml`).
+  - `cityGlass` clear panes: the lower edge, the inner band, and `glassLift`. `KnineRowGroup`
+    and the hub's `GlassGroup` lost their hairline border and cast the soft shadow instead.
+    Design tints: hub panes 0.46 day / 0.44 night, row groups 0.54 / 0.52 (were 0.62 / 0.58).
+  - `SettingsScreen.kt`: KOne's card, glass beads, serif names, small-capital headings. The
+    version moved from the App row's right side to the card's second line.
+- **Seen on the emulator** (720x1600 at 320 dp; night scene Rome, day scene St. Louis): the hub
+  at the top and scrolled; Settings → App with the slider at 50%, dragged to 91% with the panes
+  clearing as it went, kept across a reinstall, and tapped back to 50%.
+- **Not seen:** the lens while a finger holds the thumb (the tool lifts at once); the slider with
+  animations off; a screen reader on the slider; the customer edition's Account and Feedback rows;
+  the Chinese UI; anything on a phone.
+- **Left as it was:** the Tools hub still has plain glyphs and the reading face; switches and
+  popups are not liquid glass yet.
 
 ## Next
 

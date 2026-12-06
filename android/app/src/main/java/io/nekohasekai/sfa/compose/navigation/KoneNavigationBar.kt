@@ -50,7 +50,12 @@ import io.nekohasekai.sfa.compose.screen.dashboard.giltInk
 import io.nekohasekai.sfa.compose.screen.dashboard.knineTone
 import io.nekohasekai.sfa.compose.screen.dashboard.pressable
 import io.nekohasekai.sfa.compose.screen.dashboard.rememberHaptics
-import io.nekohasekai.sfa.compose.theme.controlGlass
+import io.nekohasekai.sfa.compose.theme.cityGlass
+import kotlinx.coroutines.flow.drop
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 internal class NavigationBackdrop(val layer: GraphicsLayer) {
     var origin by mutableStateOf(Offset.Unspecified)
@@ -92,7 +97,16 @@ internal fun KoneNavigationBar(
             .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 5.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BoxWithConstraints(Modifier.widthIn(max = 404.dp).fillMaxWidth().clip(CircleShape)) {
+        // A floating capsule of glass: the city behind it softened (cityGlass), then the page itself
+        // blurred where it scrolls under, and the selected tab raised in a brighter bubble.
+        val dark = ink.luminance() > 0.5f
+        BoxWithConstraints(
+            Modifier.widthIn(max = 404.dp).fillMaxWidth()
+                .shadow(18.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.45f))
+                .clip(CircleShape)
+                // Clear glass: the city shows through it as it is; only the page scrolling under is softened.
+                .cityGlass(CircleShape, dark = dark, tint = if (backdrop != null) 0.36f else 0.6f, clear = true),
+        ) {
             if (backdrop != null) {
                 var origin by remember { mutableStateOf(Offset.Unspecified) }
                 val radius = with(LocalDensity.current) { 13.dp.toPx() }
@@ -106,20 +120,52 @@ internal fun KoneNavigationBar(
                 }
             }
             BoxWithConstraints(Modifier.fillMaxWidth()
-                .controlGlass(surface, opacity = if (backdrop != null) 0.82f else 0.97f)
-                .padding(horizontal = 4.dp, vertical = 3.dp)) {
+                .padding(horizontal = 5.dp, vertical = 5.dp)) {
                 val slot = maxWidth / bottomNavigationScreens.size
-                val x by animateDpAsState(
-                    targetValue = slot * active.coerceAtLeast(0),
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = Spring.StiffnessMedium),
-                    label = "active tab",
-                )
+                // The bubble moves like a drop of liquid: the edge it travels towards springs ahead
+                // quickly, the far edge follows more slowly, so it stretches and then draws itself
+                // back into shape on the new tab.
+                val target = active.coerceAtLeast(0)
+                var settled by remember { mutableIntStateOf(target) }
+                val heading = target - settled
+                LaunchedEffect(target) {
+                    kotlinx.coroutines.delay(520)
+                    settled = target
+                }
+                val lead = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.7f, stiffness = 760f)
+                val trail = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.8f, stiffness = 240f)
+                val left by animateDpAsState(slot * target, if (heading > 0) trail else lead, label = "bubbleLeft")
+                val right by animateDpAsState(slot * (target + 1), if (heading > 0) lead else trail, label = "bubbleRight")
+                // A soft click each time the bubble's middle passes a tab, as a crown's detents.
+                val density = LocalDensity.current
+                LaunchedEffect(slot) {
+                    snapshotFlow { with(density) { ((left + right) / 2 / slot).toInt() } }
+                        .drop(1)
+                        .collect { haptics.tick() }
+                }
                 if (active >= 0) {
                     Box(
-                        Modifier.matchParentSize().offset { androidx.compose.ui.unit.IntOffset(x.roundToPx(), 0) },
+                        Modifier.matchParentSize().offset { androidx.compose.ui.unit.IntOffset(left.roundToPx(), 0) },
                     ) {
-                        Box(Modifier.fillMaxHeight().width(slot).padding(horizontal = 2.dp)
-                            .background(ink.copy(alpha = 0.11f), CircleShape))
+                        // A bubble of brighter glass, lifted by a soft shadow and rimmed with light.
+                        Box(Modifier.fillMaxHeight().width(right - left).padding(horizontal = 2.dp)
+                            .shadow(6.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.25f), spotColor = Color.Black.copy(alpha = 0.3f))
+                            .background(
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(
+                                        Color.White.copy(alpha = if (dark) 0.22f else 0.78f),
+                                        Color.White.copy(alpha = if (dark) 0.10f else 0.48f),
+                                    ),
+                                ),
+                                CircleShape,
+                            )
+                            .border(
+                                0.8.dp,
+                                androidx.compose.ui.graphics.Brush.verticalGradient(
+                                    listOf(Color.White.copy(alpha = if (dark) 0.45f else 0.95f), Color.White.copy(alpha = 0.08f)),
+                                ),
+                                CircleShape,
+                            ))
                     }
                 }
                 Row(Modifier.fillMaxWidth().selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
@@ -129,10 +175,8 @@ internal fun KoneNavigationBar(
                         val tint = if (on) accent else ink.copy(alpha = 0.78f)
                         Column(
                             Modifier.weight(1f).heightIn(min = 49.dp).pressable(
-                                onClick = {
-                                    if (!on) haptics.tick()
-                                    onNavigate(screen)
-                                },
+                                // The bubble's detents give the clicks as it travels, so the tap itself stays quiet.
+                                onClick = { onNavigate(screen) },
                                 role = Role.Tab,
                                 pressedScale = 0.955f,
                                 pressedAlpha = 0.90f,

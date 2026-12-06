@@ -67,8 +67,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.nekohasekai.sfa.R
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.luminance
 import io.nekohasekai.sfa.compose.screen.dashboard.KnineArrive
 import io.nekohasekai.sfa.compose.screen.dashboard.StatusDot
+import io.nekohasekai.sfa.compose.screen.dashboard.pressable
+import io.nekohasekai.sfa.compose.theme.cityGlass
 import io.nekohasekai.sfa.compose.screen.dashboard.knineTone
 import io.nekohasekai.sfa.compose.screen.dashboard.rememberMotionOn
 import io.nekohasekai.sfa.compose.theme.BackdropContrastScope
@@ -214,80 +219,103 @@ fun KnineConnectionBar(
     homeStatusAlpha: Float = 1f,
     onHomeClick: () -> Unit = {},
     onHeightChanged: (Int) -> Unit = {},
+    nodeName: String = "",
+    nodeFlag: String? = null,
+    onOpen: (() -> Unit)? = null,
 ) {
+    // The connection as one small capsule of the tab bar's own glass, floating just over it, as a
+    // player's is over its tabs: the node, the state and the clock, and the power at its end. A tap
+    // anywhere else opens the Status page, which grows up out of it.
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically { it } + fadeIn(),
-        exit = slideOutVertically { it } + fadeOut(),
+        enter = slideInVertically(spring(dampingRatio = 0.82f, stiffness = 420f)) { it / 2 } +
+            fadeIn(tween(220)) +
+            androidx.compose.animation.scaleIn(spring(dampingRatio = 0.82f, stiffness = 420f), initialScale = 0.92f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)),
+        exit = slideOutVertically(tween(200)) { it / 2 } + fadeOut(tween(160)) +
+            androidx.compose.animation.scaleOut(tween(200), targetScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)),
         modifier = modifier,
     ) {
         BackdropContrastScope {
-            WallpaperGlass {
-                Column(
-                    Modifier.fillMaxWidth()
-                        .onSizeChanged { onHeightChanged(it.height) }
-                        // On the pages' own left edge, the one their titles and rows start on.
-                        .padding(start = 24.dp, end = 12.dp, top = 2.dp, bottom = 2.dp),
+            val ink = MaterialTheme.colorScheme.onSurface
+            val dark = ink.luminance() > 0.5f
+            val started = serviceStatus == Status.Started
+            val statusLabel = when (serviceStatus) {
+                Status.Started -> stringResource(R.string.kone_dashboard_connected)
+                Status.Starting -> stringResource(R.string.status_starting)
+                Status.Stopping -> stringResource(R.string.status_stopping)
+                else -> ""
+            }
+            val openLabel = stringResource(R.string.knine_connection_status)
+            Box(
+                Modifier.fillMaxWidth()
+                    .onSizeChanged { onHeightChanged(it.height) }
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    Modifier.widthIn(max = 404.dp).fillMaxWidth().heightIn(min = 56.dp)
+                        .shadow(14.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.26f), spotColor = Color.Black.copy(alpha = 0.34f))
+                        .clip(CircleShape)
+                        .cityGlass(CircleShape, dark = dark, tint = if (dark) 0.40f else 0.56f, clear = true)
+                        .then(
+                            if (onOpen != null) Modifier.pressable(onClick = onOpen, onClickLabel = openLabel, pressedScale = 0.975f, pressedAlpha = 0.94f)
+                            else Modifier,
+                        )
+                        .padding(start = 20.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HorizontalDivider(Modifier.padding(end = 12.dp), color = io.nekohasekai.sfa.compose.screen.dashboard.giltColor().copy(alpha = 0.45f), thickness = 0.6.dp)
-                    // One line, set like the home page's line of state: the dot, the state in small
-                    // capitals, the clock and Home; at the end the connections, the groups and the
-                    // power, each a figure or a glyph rather than a captioned button.
-                    val started = serviceStatus == Status.Started
-                    val ink = LocalContentColor.current
-                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-                    val statusLabel = when (serviceStatus) {
-                        Status.Started -> stringResource(R.string.kone_dashboard_connected)
-                        Status.Starting -> stringResource(R.string.status_starting)
-                        Status.Stopping -> stringResource(R.string.status_stopping)
-                        else -> ""
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // The dashboard's own dot: it breathes while connecting and pulses once connected.
-                        StatusDot(started = started, busy = !started && statusLabel.isNotEmpty())
-                        Spacer(Modifier.width(8.dp))
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // The dashboard's own dot: it breathes while connecting and pulses once connected.
+                    StatusDot(started = started, busy = !started && statusLabel.isNotEmpty())
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (nodeFlag != null) {
+                                io.nekohasekai.sfa.compose.util.FlagGlyph(nodeFlag, size = 14.dp)
+                                Spacer(Modifier.width(7.dp))
+                            }
+                            AnimatedContent(
+                                targetState = nodeName.ifBlank { statusLabel },
+                                transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
+                                label = "capsuleNode",
+                            ) { shown ->
+                                Text(shown, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val quiet = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "lnum, tnum")
                             AnimatedContent(
                                 targetState = statusLabel,
                                 transitionSpec = { fadeIn(tween(240, delayMillis = 60)) togetherWith fadeOut(tween(160)) },
-                                label = "barStatus",
+                                label = "capsuleState",
                             ) { shown ->
-                                Text(
-                                    text = shown.uppercase(locale),
-                                    style = barCaps,
-                                    color = if (started) io.nekohasekai.sfa.compose.screen.dashboard.okColor(ink) else Color.Unspecified,
-                                    fontWeight = if (started) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                )
+                                Text(shown, style = quiet, maxLines = 1, softWrap = false, modifier = Modifier.alpha(0.66f))
                             }
-                            if (startTime != null) StableUptimeText(startTime)
+                            if (startTime != null) {
+                                Text("  ·  ", style = quiet, maxLines = 1, modifier = Modifier.alpha(0.4f))
+                                StableUptimeText(startTime, quiet)
+                            }
                             if (homeStatus.isNotBlank()) {
-                                IconButton(onClick = onHomeClick, modifier = Modifier.size(40.dp)) {
-                                    Icon(Icons.Outlined.Home, contentDescription = homeStatus, modifier = Modifier.size(17.dp).alpha(homeStatusAlpha))
-                                }
+                                // Home as one small glyph, its state for screen readers: the line has no room for the words.
+                                Spacer(Modifier.width(10.dp))
+                                Icon(Icons.Outlined.Home, contentDescription = homeStatus, modifier = Modifier.size(14.dp).alpha(0.66f * homeStatusAlpha))
                             }
                         }
-                        if (started) {
-                            ConnectionMetric(Icons.Default.SwapVert, connectionsCount, stringResource(R.string.title_connections), onConnectionsClick)
-                            if (hasGroups) ConnectionMetric(Icons.Outlined.AccountTree, groupsCount, stringResource(R.string.title_groups), onGroupsClick)
-                        }
-                        StopConnectionAction(stringResource(R.string.knine_disconnect), serviceStatus != Status.Stopping, onStopClick)
                     }
+                    Spacer(Modifier.width(6.dp))
+                    StopConnectionAction(stringResource(R.string.knine_disconnect), serviceStatus != Status.Stopping, onStopClick)
                 }
             }
         }
     }
 }
 
-/** The bar's small capitals, as the home page's line of state is set. */
+/** The bar's one size: the reading face, small and plain, its figures all one width so the clock stands still. */
 private val barCaps: androidx.compose.ui.text.TextStyle
-    @Composable get() = MaterialTheme.typography.labelSmall.copy(
-        letterSpacing = androidx.compose.ui.unit.TextUnit(1.6f, androidx.compose.ui.unit.TextUnitType.Sp),
-        fontFeatureSettings = "tnum",
+    @Composable get() = MaterialTheme.typography.labelLarge.copy(
+        fontSize = androidx.compose.ui.unit.TextUnit(13.5f, androidx.compose.ui.unit.TextUnitType.Sp),
+        letterSpacing = androidx.compose.ui.unit.TextUnit(0.1f, androidx.compose.ui.unit.TextUnitType.Sp),
+        fontFeatureSettings = "lnum, tnum",
         fontWeight = FontWeight.Medium,
     )
 
@@ -321,7 +349,7 @@ private fun StopConnectionAction(label: String, enabled: Boolean, onClick: () ->
 internal fun untilNextSecond(now: Long, startTime: Long): Long = 1_000 - Math.floorMod(now - startTime, 1_000L)
 
 @Composable
-private fun StableUptimeText(startTime: Long) {
+private fun StableUptimeText(startTime: Long, style: androidx.compose.ui.text.TextStyle = barCaps) {
     var currentTime by remember(startTime) { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(startTime, lifecycle) {
@@ -341,9 +369,9 @@ private fun StableUptimeText(startTime: Long) {
     val elapsedLabel = stringResource(R.string.kone_clock_accessibility, hours, minutes, seconds)
     Text(
         text = clock,
-        style = barCaps,
+        style = style,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.alpha(0.75f).clearAndSetSemantics { contentDescription = elapsedLabel },
+        modifier = Modifier.alpha(0.66f).clearAndSetSemantics { contentDescription = elapsedLabel },
     )
 }

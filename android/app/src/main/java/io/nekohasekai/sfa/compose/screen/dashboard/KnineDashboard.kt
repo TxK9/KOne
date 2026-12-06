@@ -114,6 +114,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import io.nekohasekai.sfa.compose.component.KnineConnectAction
 import io.nekohasekai.sfa.compose.theme.BackdropContrastScope
+import io.nekohasekai.sfa.compose.theme.cityGlass
 import io.nekohasekai.sfa.compose.theme.BackdropIcon as Icon
 import io.nekohasekai.sfa.compose.theme.BackdropText as BText
 import io.nekohasekai.sfa.compose.theme.KnineAppearance
@@ -123,7 +124,9 @@ import io.nekohasekai.sfa.compose.theme.LocalBackdrop
 import io.nekohasekai.sfa.compose.theme.LocalBackdropHalo
 import io.nekohasekai.sfa.compose.theme.LocalTransparentUi
 import io.nekohasekai.sfa.compose.theme.KnineMotion
+import androidx.compose.runtime.derivedStateOf
 import io.nekohasekai.sfa.compose.topbar.LocalScaffoldPadding
+import io.nekohasekai.sfa.compose.topbar.LocalTopBarController
 import io.nekohasekai.sfa.compose.topbar.OverrideTopBar
 import io.nekohasekai.sfa.compose.util.FlagGlyph
 import io.nekohasekai.sfa.compose.util.FlagIcons
@@ -248,9 +251,26 @@ internal fun KnineDashboard(
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryMode by rememberSaveable { mutableStateOf(false) }
     var directorySearchOpen by rememberSaveable { mutableStateOf(false) }
+    // One sheet for choosing a node: half height for the quick choices (quickOpen), full height for
+    // every node (shelfOpen). It grows out of the node's name on the dock, wherever that was laid.
     var shelfOpen by rememberSaveable { mutableStateOf(false) }
     var quickOpen by rememberSaveable { mutableStateOf(false) }
-    if (shelfOpen) OverrideTopBar {}
+    val chooser = remember { NodeChooserState() }
+    var nameAnchor by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val chooserDetent = when {
+        shelfOpen -> ChooserDetent.Full
+        quickOpen -> ChooserDetent.Half
+        else -> ChooserDetent.Hidden
+    }
+    // The top bar fades as the sheet rises past half height, and is gone, taps and all, once the
+    // sheet has its place.
+    val topBar = LocalTopBarController.current
+    DisposableEffect(topBar, chooser) {
+        topBar.veil = { chooser.barAlpha }
+        onDispose { topBar.veil = { 1f } }
+    }
+    val barGone by remember { derivedStateOf { chooser.barAlpha <= 0f } }
+    if (barGone) OverrideTopBar {}
     LaunchedEffect(profiles.isEmpty()) { if (profiles.isEmpty()) quickOpen = false }
     fun closeShelf() {
         shelfOpen = false
@@ -285,8 +305,25 @@ internal fun KnineDashboard(
             else -> closeShelf()
         }
     }
+    // Back steps the sheet down a height at a time: every node, the quick choices, then the dock.
     BackHandler(enabled = shelfOpen || quickOpen) {
         if (shelfOpen) backFromDirectory() else quickOpen = false
+    }
+    fun toDetent(next: ChooserDetent) {
+        when (next) {
+            ChooserDetent.Hidden -> {
+                closeShelf()
+                quickOpen = false
+            }
+            ChooserDetent.Half -> {
+                closeShelf()
+                quickOpen = true
+            }
+            ChooserDetent.Full -> {
+                quickOpen = true
+                shelfOpen = true
+            }
+        }
     }
     // The connection card rises from the status line, and only while connected.
     var cardOpen by remember { mutableStateOf(false) }
@@ -380,17 +417,18 @@ internal fun KnineDashboard(
 
         Box(Modifier.fillMaxSize()) {
             CompositionLocalProvider(LocalBackdropHalo provides halo) {
-                if (!shelfOpen) {
-                    if (quickOpen) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { quickOpen = false } })
+                run {
                     CityCaption(
                         Modifier
                             .align(Alignment.TopStart)
                             .padding(start = 24.dp, end = 24.dp, top = topInset + 8.dp)
                             // Not before the top bar has its height, or the name would open over the wordmark.
                             .graphicsLayer {
-                                alpha = (if (topInset > 0.dp) panelAlpha else 0f) * (1f - 0.3f * recede)
-                                scaleX = 1f - 0.05f * recede
-                                scaleY = 1f - 0.05f * recede
+                                val back = maxOf(recede, chooser.openness)
+                                // It goes with the top bar as the sheet takes the whole page.
+                                alpha = (if (topInset > 0.dp) panelAlpha else 0f) * (1f - 0.3f * back) * chooser.barAlpha
+                                scaleX = 1f - 0.05f * back
+                                scaleY = 1f - 0.05f * back
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                             },
                     )
@@ -417,9 +455,12 @@ internal fun KnineDashboard(
                         onStart = actions.start,
                         onStop = actions.stop,
                         onChoose = { quickOpen = true },
-                        choosing = quickOpen,
+                        // The choices rise in the node sheet now, never in the dock's own place.
+                        choosing = false,
                         closeChoices = { quickOpen = false },
-                        openDirectory = { quickOpen = false; shelfOpen = true },
+                        openDirectory = { toDetent(ChooserDetent.Full) },
+                        nameHidden = chooser.shown,
+                        onNameBounds = { nameAnchor = it },
                         pick = ::pick,
                         onScan = imports?.scan ?: actions.import,
                         onImport = { at ->
@@ -438,14 +479,25 @@ internal fun KnineDashboard(
                             .fillMaxWidth()
                             .padding(start = 24.dp, end = 16.dp, bottom = navInset + 18.dp)
                             // Under a frosted sheet only the city should glow through, never these lines.
-                            .graphicsLayer { alpha = panelAlpha * (1f - recede) },
+                            .graphicsLayer { alpha = panelAlpha * (1f - recede) * (1f - chooser.openness) },
                     )
-                } else {
+                }
+                val statusInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                NodeChooserSheet(
+                    state = chooser,
+                    detent = chooserDetent,
+                    onDetent = ::toDetent,
+                    anchor = nameAnchor,
+                    topInset = statusInset,
+                    bottomInset = navInset,
+                    title = { ChooserTitle(uiState, lift = { chooser.openness }) },
+                    half = { ChooserQuickNodes(profiles, selectedId, onPick = ::pick, onAll = { toDetent(ChooserDetent.Full) }, lift = { chooser.openness }) },
+                ) {
                     val showPlaces = profiles.isNotEmpty() && !categoryMode && editing == null
-                    val statusInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+                    // Every node, on the sheet's own glass: the same pane as the quick choices, grown to full height.
                     NodeDirectory(onBack = ::backFromDirectory, showCategoryHeader = !showPlaces, modifier = Modifier
-                        .fillMaxSize().background(surface)
-                        .padding(top = statusInset, bottom = if (categoryMode) bottomInset else navInset)) {
+                        .fillMaxSize()
+                        .padding(bottom = if (categoryMode) (bottomInset - navInset).coerceAtLeast(0.dp) else 0.dp)) {
                         if (showPlaces) {
                             PlaceDeck(
                                 profiles = profiles,
@@ -459,7 +511,8 @@ internal fun KnineDashboard(
                                 onDirectoryBack = ::backFromDirectory,
                                 onDirectoryCategories = { directorySearchOpen = false; categoryMode = true },
                                 searchKeyboardInset = (bottomInset - navInset).coerceAtLeast(0.dp),
-                                directorySurface = surface,
+                                // Half the paper's weight, so the bands that stay put while the list moves are frosted too.
+                                directorySurface = surface.copy(alpha = 0.5f),
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {

@@ -371,6 +371,7 @@
     <string name="kone_status_rule_other">規則</string>
     <string name="kone_status_close">關閉連線</string>
     <string name="kone_status_close_all">關閉全部連線</string>
+    <string name="kone_status_apps">應用程式</string>
     <string name="kone_status_speed">%1$s/秒</string>
     <string name="kone_router_problem">無法開啟路由器</string>
     <string name="kone_action_copy">複製</string>

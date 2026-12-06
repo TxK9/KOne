@@ -41,6 +41,10 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.geometry.isSpecified
 import java.util.Random
 
 /*
@@ -149,7 +153,11 @@ internal fun entrance(delayMs: Long, durationMs: Int = 560): Animatable<Float, A
 }
 
 /**
- * A single press animation controls scale and opacity. The click retains its role and label.
+ * A press felt rather than painted. On touch the thing dips a hair and dims, a soft light blooms
+ * outward from the very point the finger met it (white on the night city, warm gold on day paper),
+ * and the phone gives the lightest tap, as a fine key does going down. Let go, it springs back up
+ * with the slightest overshoot as the light fades. No grey ripple washes over it. The click keeps
+ * its role and label for screen readers.
  */
 @Composable
 internal fun Modifier.pressable(
@@ -159,20 +167,63 @@ internal fun Modifier.pressable(
     onClickLabel: String? = null,
     pressedScale: Float = 0.985f,
     pressedAlpha: Float = 0.88f,
+    light: Boolean = true,
+    touchHaptic: Boolean = true,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val depth by animateFloatAsState(
-        targetValue = if (pressed) 1f else 0f,
-        animationSpec = tween(if (pressed) 65 else 130),
-        label = "press",
-    )
+    val haptics = rememberHaptics()
+    val depth = remember { Animatable(0f) }
+    val glow = remember { Animatable(0f) }
+    val spread = remember { Animatable(0f) }
+    val touch = remember { androidx.compose.runtime.mutableStateOf(Offset.Unspecified) }
+    val bloom = if (LocalContentColor.current.luminance() > 0.5f) Color.White else Color(0xFFB08A45)
+    LaunchedEffect(source, enabled) {
+        kotlinx.coroutines.coroutineScope {
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is androidx.compose.foundation.interaction.PressInteraction.Press -> {
+                        touch.value = interaction.pressPosition
+                        if (touchHaptic && enabled) haptics.press()
+                        launch { depth.animateTo(1f, tween(70)) }
+                        launch { glow.animateTo(1f, tween(90)) }
+                        launch {
+                            spread.snapTo(0f)
+                            spread.animateTo(1f, tween(480, easing = KnineArrive))
+                        }
+                    }
+                    is androidx.compose.foundation.interaction.PressInteraction.Release,
+                    is androidx.compose.foundation.interaction.PressInteraction.Cancel -> {
+                        launch { depth.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 520f)) }
+                        launch { glow.animateTo(0f, tween(560)) }
+                    }
+                }
+            }
+        }
+    }
     return this
         .graphicsLayer {
-            val scale = 1f - depth * (1f - pressedScale)
+            val scale = 1f - depth.value * (1f - pressedScale)
             scaleX = scale
             scaleY = scale
-            alpha = 1f - depth * (1f - pressedAlpha)
+            alpha = 1f - depth.value.coerceIn(0f, 1f) * (1f - pressedAlpha)
+        }
+        .drawWithContent {
+            val at = touch.value
+            if (light && glow.value > 0.01f && at.isSpecified) {
+                val radius = size.maxDimension * (0.25f + 0.85f * spread.value)
+                clipRect {
+                    drawCircle(
+                        androidx.compose.ui.graphics.Brush.radialGradient(
+                            listOf(bloom.copy(alpha = 0.17f * glow.value), bloom.copy(alpha = 0f)),
+                            center = at,
+                            radius = radius,
+                        ),
+                        radius = radius,
+                        center = at,
+                    )
+                }
+            }
+            drawContent()
         }
         .clickable(interactionSource = source, indication = null, enabled = enabled, onClickLabel = onClickLabel, role = role, onClick = onClick)
 }
@@ -182,6 +233,13 @@ internal class Haptics(private val view: View) {
     /** A light tick: a choice moved, a place came into view, a mode turned. */
     fun tick() {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    /** The lightest tap, as a finger goes down on something: a fine key, not a click. */
+    fun press() {
+        view.performHapticFeedback(
+            if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK,
+        )
     }
 
     /** A firmer tap: something was decided, a node chosen, a connection asked for. */

@@ -185,7 +185,7 @@ fun RoutingSettingsScreen(navController: NavController) {
 
         Spacer(Modifier.height(16.dp))
         // Three choices on their own, set apart by space alone: a heading over each only repeated it.
-        KnineRowGroup {
+        KnineRowGroup(ruleStart = 16.dp) {
             SettingsSwitchRow(stringResource(R.string.knine_routing_block_ads), choices.blockAds, { keep(choices.copy(blockAds = it)) })
             SettingsSwitchRow(stringResource(R.string.kone_settings_routing_automatic), choices.automatic, { keep(choices.copy(automatic = it)) })
             SettingsPickRow(
@@ -198,7 +198,7 @@ fun RoutingSettingsScreen(navController: NavController) {
 
         Spacer(Modifier.height(16.dp))
         KnineSectionLabel(text = stringResource(R.string.knine_routing_dns))
-        KnineRowGroup {
+        KnineRowGroup(ruleStart = 16.dp) {
             val china = Region.china(choices.region)
             SettingsPickRow(
                 title = stringResource(R.string.knine_routing_region),
@@ -406,15 +406,17 @@ private fun RulesEditor(rules: List<Rule>, lists: Map<String, ListStatus>, count
             selected = action, onSelect = { action = it; wrong = false },
         )
         if (action == through) CountryPicker(countries, country) { country = it; wrong = false }
+        // Actions in the ink, not the gilt: gold is kept for what is chosen or on.
+        val inkButton = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             said?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f)) }
-            TextButton(onClick = { said = onImport() }) { Text(stringResource(R.string.knine_routing_rule_import)) }
+            TextButton(onClick = { said = onImport() }, colors = inkButton) { Text(stringResource(R.string.knine_routing_rule_import)) }
             if (rules.isNotEmpty()) TextButton(onClick = {
                 // As Clash rule lines, which either KOne, or another client, reads back.
                 clipboardText = RuleExport.write(rules)
                 said = context.resources.getQuantityString(R.plurals.knine_routing_rules_copied, rules.size, rules.size)
-            }) { Text(stringResource(R.string.knine_routing_rule_copy)) }
-            TextButton(onClick = {
+            }, colors = inkButton) { Text(stringResource(R.string.knine_routing_rule_copy)) }
+            TextButton(colors = inkButton, onClick = {
                 val checked = OwnRules.value(KINDS[kind], value)
                 val goes = if (action == through) country?.let(Rules::through) else OwnRules.ACTIONS[action]
                 if (checked == null || goes == null || rules.size >= OwnRules.MOST) {
