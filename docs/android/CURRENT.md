@@ -91,9 +91,11 @@ Every screen follows these rules. They come from the owner's reviews, so treat t
   - `GlassSlider` (`component/GlassSlider.kt`): a paper pill at rest; held, it swells into a
     clear lens with a bright rim, the track reads larger through it and it stretches the way it
     is going, then springs back. An animator scale of 0 means it only follows the finger.
-  - The Settings hub: a bead of glass holds each row's icon (`GlassBead`), page names are in the
-    serif, headings are `indexCaps` after a short gilt rule, and KOne's own card heads the page.
-    Sub-pages keep the plain glyph and the reading face: they are read line by line.
+  - The hubs, Settings and Tools, share their pieces (`KnineRows.kt`): `KnineRowGroup(hub = true)`
+    for the pane, `KnineHubRow` (a bead of glass, `KnineGlassBead`, holds the icon; the page's
+    name is in the serif), and `KnineHubHeading` (`indexCaps` after a short gilt rule). KOne's own
+    card heads Settings. Sub-pages keep `KnineNavRow`, the plain glyph and the reading face:
+    they are read line by line.
 - **One tone.** Dividers, outlines, hairlines and switch tracks take the current ink at low alpha.
   No black or grey borders, no slabs, and no cards on dark scenes. Inputs keep a hairline edge.
 - **Fit.** The reference phone is 320 dp wide at 1.15 font scale. Nothing is cut mid-word or
@@ -187,8 +189,13 @@ Sharing and chaining exist only in the owner edition, and never apply to console
 - **Not seen:** the lens while a finger holds the thumb (the tool lifts at once); the slider with
   animations off; a screen reader on the slider; the customer edition's Account and Feedback rows;
   the Chinese UI; anything on a phone.
-- **Left as it was:** the Tools hub still has plain glyphs and the reading face; switches and
-  popups are not liquid glass yet.
+- **Left as it was:** switches and popups are not liquid glass yet.
+- **Tools hub, same day:** set from the same pieces as Settings (see the design system above).
+  `ToolsSection` and `ToolRow` are gone; the Tailscale row keeps its long press and its count or
+  warning in the arrow's place. Seen on the emulator (night scene Mumbai): Tools with the
+  Tailscale, Router, Diagnose and Network tests rows, and Settings unchanged after moving onto
+  the shared pieces. Not seen: the long press, a count or a warning on the Tailscale row, the
+  owner edition's Console and Devices rows.
 
 ## Next
 

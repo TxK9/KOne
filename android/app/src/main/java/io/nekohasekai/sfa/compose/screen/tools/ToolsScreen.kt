@@ -62,7 +62,8 @@ import androidx.navigation.NavController
 import io.nekohasekai.sfa.BuildConfig
 import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.compose.component.KnineChevron
-import io.nekohasekai.sfa.compose.component.KnineNavRow
+import io.nekohasekai.sfa.compose.component.KnineHubHeading
+import io.nekohasekai.sfa.compose.component.KnineHubRow
 import io.nekohasekai.sfa.compose.component.KnineRowGroup
 import io.nekohasekai.sfa.compose.component.RemoteControlMenuItems
 import io.nekohasekai.sfa.compose.component.rememberRemoteServers
@@ -153,9 +154,9 @@ fun ToolsScreen(
         val openVPNEndpoints = openVPNState.endpoints
         val tailscaleTags = tailscaleEntryTags(tailscaleEndpoints.map { it.endpointTag }, local = remoteServer == null)
         if (tailscaleTags.size + openConnectEndpoints.size + openVPNEndpoints.size > 0) {
-            ToolsSection(stringResource(R.string.tailscale_endpoints))
-            // The same card and rows as every other group here, so the hub reads as one list.
-            KnineRowGroup {
+            KnineHubHeading(stringResource(R.string.tailscale_endpoints))
+            // The same pane and rows as every other group here, so the hub reads as one list.
+            KnineRowGroup(hub = true) {
                 tailscaleTags.forEachIndexed { index, endpointTag ->
                     // Keyed by tag, so a menu left open belongs to its own endpoint when the list changes.
                     key(endpointTag) {
@@ -169,7 +170,7 @@ fun ToolsScreen(
                         }
                         val unread = endpoint?.unreadFileCount ?: 0
                         Box {
-                            ToolRow(
+                            KnineHubRow(
                                 title = numbered(stringResource(R.string.tailscale), index, tailscaleTags.size),
                                 icon = Icons.Outlined.Hub,
                                 supporting = if (remoteServer == null && endpointTag == PairedProfile.HOME_TAG) {
@@ -223,14 +224,14 @@ fun ToolsScreen(
                     }
                 }
                 openConnectEndpoints.forEachIndexed { index, endpoint ->
-                    KnineNavRow(
+                    KnineHubRow(
                         title = numbered(stringResource(R.string.openconnect), index, openConnectEndpoints.size),
                         icon = Icons.Outlined.Route,
                         onClick = { navController.navigate("tools/openconnect/${Uri.encode(endpoint.endpointTag)}") },
                     )
                 }
                 openVPNEndpoints.forEachIndexed { index, endpoint ->
-                    KnineNavRow(
+                    KnineHubRow(
                         title = numbered(stringResource(R.string.openvpn), index, openVPNEndpoints.size),
                         icon = Icons.Outlined.Route,
                         onClick = { navController.navigate("tools/openvpn/${Uri.encode(endpoint.endpointTag)}") },
@@ -241,10 +242,10 @@ fun ToolsScreen(
 
         val servers = usbIPState.servers
         if (servers.isNotEmpty()) {
-            ToolsSection(stringResource(R.string.title_services))
-            KnineRowGroup {
+            KnineHubHeading(stringResource(R.string.title_services))
+            KnineRowGroup(hub = true) {
                 servers.forEachIndexed { index, server ->
-                    KnineNavRow(
+                    KnineHubRow(
                         title = numbered(stringResource(R.string.title_usbip), index, servers.size),
                         icon = Icons.Default.Usb,
                         onClick = { navController.navigate("tools/usbip/${Uri.encode(server.serverTag)}") },
@@ -257,31 +258,31 @@ fun ToolsScreen(
         // shown it joins them under one heading rather than standing alone under its own.
         val consoleShown = BuildConfig.KNINE_OWNER && BuildConfig.KONE_ADMIN.isNotBlank()
         val consoleRow: @Composable () -> Unit = {
-            KnineNavRow(
+            KnineHubRow(
                 title = stringResource(R.string.kone_tools_console),
                 icon = Icons.Outlined.Apartment,
                 onClick = { context.startActivity(Intent(context, ConsoleActivity::class.java)) },
             )
         }
         if (consoleShown && !DeviceManagementGate.visible) {
-            ToolsSection(stringResource(R.string.kone_tools_management))
-            KnineRowGroup { consoleRow() }
+            KnineHubHeading(stringResource(R.string.kone_tools_management))
+            KnineRowGroup(hub = true) { consoleRow() }
         }
 
         // Devices and their engines; the edition for others gains it once the console grants it.
         if (DeviceManagementGate.visible) {
             val integrations by DeviceIntegrations.registry.integrations.collectAsState()
-            ToolsSection(stringResource(R.string.kone_devices))
-            KnineRowGroup {
+            KnineHubHeading(stringResource(R.string.kone_devices))
+            KnineRowGroup(hub = true) {
                 if (consoleShown) consoleRow()
                 if (integrations.isNotEmpty()) {
-                    KnineNavRow(
+                    KnineHubRow(
                         title = stringResource(R.string.kone_tools_devices),
                         icon = Icons.Outlined.Devices,
                         onClick = { navController.navigate(DeviceRoutes.Main) },
                     )
                 }
-                KnineNavRow(
+                KnineHubRow(
                     title = stringResource(R.string.kone_router),
                     icon = Icons.Outlined.Router,
                     onClick = { context.startActivity(Intent(context, RouterActivity::class.java)) },
@@ -289,14 +290,14 @@ fun ToolsScreen(
             }
         }
 
-        ToolsSection(stringResource(R.string.title_network))
-        KnineRowGroup {
-            KnineNavRow(
+        KnineHubHeading(stringResource(R.string.title_network))
+        KnineRowGroup(hub = true) {
+            KnineHubRow(
                 title = stringResource(R.string.knine_diagnose),
                 icon = Icons.Outlined.HealthAndSafety,
                 onClick = { navController.navigate("tools/diagnose") },
             )
-            KnineNavRow(
+            KnineHubRow(
                 title = stringResource(R.string.kone_tools_network_tests),
                 icon = Icons.Outlined.NetworkCheck,
                 onClick = { navController.navigate(NetworkTestRoutes.Main) },
@@ -307,65 +308,6 @@ fun ToolsScreen(
 
 /** "Tailscale" when there is one, "Tailscale 2" among several. */
 private fun numbered(name: String, index: Int, count: Int): String = if (count == 1) name else "$name ${index + 1}"
-
-/** A group's heading: small and quiet in the page's ink, on the left edge of the rows' icons. */
-@Composable
-private fun ToolsSection(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.5.sp, letterSpacing = 0.2.sp, fontWeight = FontWeight.Medium),
-        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-        maxLines = 1,
-        modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 18.dp, bottom = 8.dp),
-    )
-}
-
-/**
- * [KnineNavRow] for an endpoint, laid out as it is: the icon alone, the title and its line, and a
- * trailing slot, with a long press for its shortcuts and a [trailing] count or warning where the
- * chevron would be.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ToolRow(
-    title: String,
-    icon: ImageVector,
-    supporting: String,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
-    onLongClickLabel: String,
-    trailing: @Composable () -> Unit,
-) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .combinedClickable(
-                role = Role.Button,
-                onClick = onClick,
-                onLongClick = onLongClick,
-                onLongClickLabel = if (onLongClick != null) onLongClickLabel else null,
-            )
-            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        io.nekohasekai.sfa.compose.component.KnineSeal(icon)
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-                Text(title, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp))
-            }
-            if (supporting.isNotEmpty()) {
-                CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) {
-                    Text(supporting, style = io.nekohasekai.sfa.compose.component.KnineRowLineStyle, modifier = Modifier.graphicsLayer { alpha = 0.62f })
-                }
-            }
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(Modifier.defaultMinSize(24.dp, 24.dp), contentAlignment = Alignment.Center) { trailing() }
-    }
-}
 
 private val STATUS_BAR_CONTENT_PADDING = 8.dp
 

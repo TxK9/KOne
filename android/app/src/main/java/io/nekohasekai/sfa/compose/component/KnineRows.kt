@@ -19,9 +19,14 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
@@ -68,11 +73,15 @@ internal val KnineRowTextStart = 60.dp
  * line at its edge but the light on its rim and a soft shadow, and a hairline between rows from where
  * their words start, [ruleStart] in from the pane's edge (rows without icons start their words at 16). Inside
  * the bright wallpaper's reading panel the panel is already the glass, so there the group stays bare.
+ *
+ * [hub] is a group on a hub (Settings, Tools), for [KnineHubRow]s: a rounder and clearer pane, ruled
+ * from where a hub row's words start.
  */
 @Composable
 internal fun KnineRowGroup(
     modifier: Modifier = Modifier,
     ruleStart: Dp = KnineRowTextStart,
+    hub: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (io.nekohasekai.sfa.compose.theme.LocalReadingGlass.current) {
@@ -84,10 +93,12 @@ internal fun KnineRowGroup(
         }
         return
     }
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(if (hub) 26.dp else 24.dp)
     io.nekohasekai.sfa.compose.theme.BackdropContrastScope(modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         val ink = MaterialTheme.colorScheme.onSurface
         val dark = ink.luminance() > 0.5f
+        // A page of settings is read line by line, so its pane keeps a little more tone than a hub's.
+        val tint = if (hub) (if (dark) 0.44f else 0.46f) else (if (dark) 0.52f else 0.54f)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -95,10 +106,9 @@ internal fun KnineRowGroup(
                 .glassLift(shape, dark)
                 .clip(shape)
                 // Clear glass, as every pane over the city is: the city sharp behind it under the pane's tone.
-                // A page of settings is read line by line, so its pane keeps a little more tone than the hub's.
-                .cityGlass(shape, dark = dark, tint = if (dark) 0.52f else 0.54f, rim = false, clear = true),
+                .cityGlass(shape, dark = dark, tint = tint, rim = false, clear = true),
         ) {
-            RuledRows(ink.copy(alpha = 0.09f), ruleStart, content)
+            RuledRows(ink.copy(alpha = if (hub) 0.10f else 0.09f), if (hub) KnineHubTextStart else ruleStart, content)
         }
     }
 }
@@ -144,6 +154,128 @@ private fun ColumnScope.RuledRows(rule: Color, start: Dp, content: @Composable C
             val next = bottoms.dropLast(1).toIntArray()
             if (!next.contentEquals(rules.value)) rules.value = next
         }
+    }
+}
+
+/*
+ * The hubs (Settings, Tools) are set in liquid glass: each row carries a bead of glass with its
+ * icon and the page's name in the serif, which names things here as it does on the home page and
+ * the node sheet; a group's heading is the index's small capitals after a short gilt rule.
+ */
+
+/** Where a hub row's words start on its pane: the row's inset, its bead and the gap after it. */
+internal val KnineHubTextStart = 68.dp
+
+/** A page's name on a hub. */
+internal val KnineHubName = androidx.compose.ui.text.TextStyle(fontFamily = KoneSerif, fontSize = 21.sp, lineHeight = 26.sp, fontFeatureSettings = "lnum")
+
+/** A hub group's heading, over its pane: a short gilt rule and the index's small capitals. */
+@Composable
+internal fun KnineHubHeading(text: String, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    Row(
+        // On the panes' inner margin: a pane stands 16 in from the page's edge.
+        modifier.padding(start = 34.dp, end = 24.dp, top = 22.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(width = 16.dp, height = 1.dp).background(io.nekohasekai.sfa.compose.screen.dashboard.giltColor().copy(alpha = 0.9f)))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text.uppercase(locale),
+            style = io.nekohasekai.sfa.compose.screen.dashboard.indexCaps,
+            fontWeight = FontWeight.SemiBold,
+            color = ink.copy(alpha = 0.78f),
+            maxLines = 1,
+        )
+    }
+}
+
+/**
+ * A bead of clear glass that holds a hub row's icon, as a drop sits on a pane: a breath of light in
+ * it, brighter towards the upper left; a rim that catches light above and again, fainter, at the
+ * lower right; and a hairline of ink, so it is still told from pale paper.
+ */
+@Composable
+internal fun KnineGlassBead(across: Dp, content: @Composable BoxScope.() -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val dark = ink.luminance() > 0.5f
+    Box(
+        Modifier.size(across).drawBehind {
+            val radius = size.minDimension / 2f
+            val light = Offset(center.x - radius * 0.35f, center.y - radius * 0.45f)
+            drawCircle(
+                Brush.radialGradient(
+                    listOf(Color.White.copy(alpha = if (dark) 0.20f else 0.62f), Color.White.copy(alpha = if (dark) 0.05f else 0.20f)),
+                    center = light,
+                    radius = radius * 1.5f,
+                ),
+                radius = radius,
+            )
+            drawCircle(
+                Brush.linearGradient(
+                    0f to Color.White.copy(alpha = if (dark) 0.70f else 1f),
+                    0.45f to Color.White.copy(alpha = if (dark) 0.06f else 0.25f),
+                    1f to Color.White.copy(alpha = if (dark) 0.30f else 0.70f),
+                    start = Offset(center.x - radius * 0.7f, center.y - radius * 0.7f),
+                    end = Offset(center.x + radius * 0.7f, center.y + radius * 0.7f),
+                ),
+                radius = radius - 0.5.dp.toPx(),
+                style = Stroke(1.dp.toPx()),
+            )
+            drawCircle(ink.copy(alpha = 0.10f), radius = radius, style = Stroke(0.5.dp.toPx()))
+        },
+        contentAlignment = Alignment.Center,
+        content = content,
+    )
+}
+
+/**
+ * A hub's row, on a [KnineRowGroup] with `hub = true`: the icon in a bead of glass, the page's name
+ * in the serif, a line under it when there is something to say, and at the end a faint arrow, or
+ * whatever [trailing] puts in its place (a dot where something waits, a count). A long press, when
+ * given, opens the row's shortcuts.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+internal fun KnineHubRow(
+    title: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    supporting: String? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
+    trailing: @Composable () -> Unit = { KnineChevron() },
+) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val press = if (onLongClick != null) {
+        Modifier.combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel)
+    } else {
+        // Pressed, the row sinks a hair and dims rather than washing over with a ripple.
+        Modifier.pressable(onClick = onClick, pressedScale = 0.99f)
+    }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 62.dp)
+            .then(press)
+            .padding(start = 16.dp, end = 12.dp, top = 9.dp, bottom = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        KnineGlassBead(38.dp) {
+            androidx.compose.material3.Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = ink.copy(alpha = 0.86f))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            io.nekohasekai.sfa.compose.screen.dashboard.FitText(title, KnineHubName, minSp = 15f)
+            if (!supporting.isNullOrEmpty()) {
+                Text(supporting, style = KnineRowLineStyle, color = ink.copy(alpha = 0.62f))
+            }
+        }
+        Spacer(Modifier.width(8.dp))
+        // A stable trailing slot keeps dots, counts and arrows on the same edge.
+        Box(Modifier.defaultMinSize(24.dp, 24.dp), contentAlignment = Alignment.Center) { trailing() }
     }
 }
 
