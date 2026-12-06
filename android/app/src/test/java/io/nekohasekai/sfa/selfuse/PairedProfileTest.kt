@@ -34,6 +34,14 @@ class PairedProfileTest {
         PairedProfile.requirePaired(config.toString())
     }
 
+    @Test
+    fun ipv6ServerIsWrittenWithoutUriBrackets() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link.replace("node.invalid:443", "[2001:db8::1]:8443")))
+        val node = config.getJSONArray("outbounds").getJSONObject(1)
+        assertEquals("2001:db8::1", node.getString("server"))
+        assertEquals(8443, node.getInt("server_port"))
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun rejectsProxyOnlyConfiguration() {
         PairedProfile.requirePaired("{\"inbounds\":[{\"type\":\"tun\"}]}")
