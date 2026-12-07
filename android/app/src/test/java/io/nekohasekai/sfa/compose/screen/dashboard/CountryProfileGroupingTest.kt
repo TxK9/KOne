@@ -16,6 +16,13 @@ class CountryProfileGroupingTest {
         assertEquals("DE", CountryProfileGrouping.fromName("🇩🇪 \u8282\u70b9"))
     }
 
+    @Test fun lowercaseWordsAreNotCountryCodesButFullNamesIgnoreCase() {
+        assertEquals("JP", CountryProfileGrouping.fromName("Servidor de Japan"))
+        assertEquals("JP", CountryProfileGrouping.fromName("japan backup"))
+        assertEquals(CountryProfileGrouping.UNCLASSIFIED, CountryProfileGrouping.fromName("ask us ca fr"))
+        assertEquals("DE", CountryProfileGrouping.fromName("Node DE-1"))
+    }
+
     @Test fun manualCategoryWinsAndLocalProfilesKeepTheirIdentityAndOrder() {
         val profiles = listOf(Profile(id = 1, name = "US 1"), Profile(id = 2, name = "Verizon"), Profile(id = 3, name = "Neutral"))
         val groups = CountryProfileGrouping.group(profiles, mapOf(1L to "GB"))
