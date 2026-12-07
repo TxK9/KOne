@@ -54,7 +54,7 @@ Sonatype snapshot repository, so `./gradlew testOtherDebugUnitTest` cannot
 resolve the Android dependency graph. In that case, `tools/jvm-unit-harness/run.sh`
 copies the pure-JVM sources and their tests into a plain Kotlin JVM project and
 runs them using only Maven Central (`org.json` and ZXing core). Since 2026-12-04 it
-covers 17 of the 18 unit-test classes (85 tests): paired-profile import, country
+covers 17 of the 18 unit-test classes (86 tests as of 2026-12-07): paired-profile import, country
 grouping, exit-IP parsing, the QRS fountain codec, QR frame buffering and image
 decoding, and the theme geometry and palette policies. `QRCodeGeneratorTest` is
 excluded because `QRCodeGenerator` imports Android graphics and Compose. A JVM
@@ -95,3 +95,21 @@ Checks run for this consolidation: `tools/jvm-unit-harness/run.sh` (26 tests
 passed), `check_translations.py` (zh-rCN and zh-rTW complete) and
 `go build ./cmd/sing-box` in `core/`. No Android Gradle build, installation or
 device test was run.
+
+## Consolidation update (2026-12-07)
+
+Runs on 2026-12-04 to 2026-12-06 again started from `main`. Branch
+`claude/happy-lamport-700u7e` now contains `happy-lamport-04jeh1` (which includes
+`3zews5`) plus the two later branches: `jsluk2` (localized "Unsupported VLESS flow"
+error, now also translated for zh-TW) and `2ckhzf` (two- and three-letter country
+codes match only in upper case, so "de", "us" or "ca" in a name no longer group it).
+Both later branches also re-implemented IPv6 bracket stripping and flow checks;
+the existing, stricter `PairedProfile` code and tests were kept instead.
+
+Each scheduled run receives a fresh branch from `main`, so this duplication
+recurs until the consolidated branch is merged into `main`. Merging it is the
+owner's decision and has not been done by a scheduled run.
+
+Checks run: `tools/jvm-unit-harness/run.sh` 86 tests, 0 failures (one retry after
+a Maven Central HTTP 429); `check_translations.py` reports zh-rCN and zh-rTW
+complete. No Android Gradle build, installation or device test was run.
