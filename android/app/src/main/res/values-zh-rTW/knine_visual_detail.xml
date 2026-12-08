@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knine_log_paused">日誌已暫停</string>
+    <string name="knine_log_no_matches">沒有匹配的日誌</string>
+    <string name="knine_log_no_matches_hint">換個關鍵字，或清除篩選條件。</string>
+    <string name="knine_log_waiting">新日誌會顯示在這裡。</string>
+    <string name="knine_group_empty">暫無節點組</string>
+    <string name="knine_group_empty_hint">目前設定檔中的節點組會顯示在這裡。</string>
+</resources>

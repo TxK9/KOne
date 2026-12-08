@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knine_vpn_revoked_title">VPN 連線已關閉</string>
+    <string name="knine_vpn_revoked_message">系統已撤銷 Knine 的 VPN 連線權限。其他 VPN 應用程式接管連線或取消 VPN 授權時會發生這種情況。請檢查其他代理 App 和系統的「永遠開啟的 VPN」設定。</string>
+</resources>

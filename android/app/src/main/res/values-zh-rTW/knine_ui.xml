@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knine_no_search_results">沒有匹配的項目</string>
+    <string name="knine_no_search_results_hint">換個名稱試試，或清空搜尋。</string>
+    <string name="knine_taildrop_empty">還沒有檔案</string>
+    <string name="knine_taildrop_empty_hint">這台裝置收到的檔案會顯示在這裡。</string>
+    <string name="knine_reveal_link">顯示連結</string>
+    <string name="knine_conceal_link">隱藏連結</string>
+    <string name="knine_import_steps">匯入後，在儀表開啟連線。需要回家時，可前往工具登入 Tailscale。</string>
+    <string name="knine_qr_scan_hint">在接收裝置上掃描此 QR 碼。</string>
+</resources>
