@@ -75,4 +75,26 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    @Test
+    fun ipv6ServerLiteralIsStoredWithoutBrackets() {
+        val ipv6 = link.replace("@node.invalid:443", "@[2001:db8::1]:8443").replace("&sni=example.org", "")
+        val config = JSONObject(PairedProfile.fromVlessLink(ipv6))
+        val node = (0 until config.getJSONArray("outbounds").length())
+            .map { config.getJSONArray("outbounds").getJSONObject(it) }
+            .first { it.optString("type") == "vless" }
+        assertEquals("2001:db8::1", node.getString("server"))
+        assertEquals(8443, node.getInt("server_port"))
+        assertEquals("2001:db8::1", node.getJSONObject("tls").getString("server_name"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsNonObjectRuleBeforePrivateRoute() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val original = config.getJSONObject("route").getJSONArray("rules")
+        val reordered = JSONArray().put("not-a-rule")
+        for (index in 0 until original.length()) reordered.put(original.getJSONObject(index))
+        config.getJSONObject("route").put("rules", reordered)
+        PairedProfile.requirePaired(config.toString())
+    }
 }
