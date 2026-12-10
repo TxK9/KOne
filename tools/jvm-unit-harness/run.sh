@@ -6,9 +6,11 @@ set -e
 H=$(cd "$(dirname "$0")" && pwd)
 R="$H/../../android/app/src"
 rm -rf "$H/src" "$H/tests"
-# Main sources with no Android or Compose imports (android.util.Base64 is stubbed).
+# Main sources with no Android or Compose imports (android.util.Base64,
+# android.content.Context and R.string are stubbed).
 for f in \
     selfuse/PairedProfile.kt \
+    selfuse/KoneErrorMessages.kt \
     compose/screen/dashboard/CountryProfileGrouping.kt \
     compose/screen/dashboard/ExitIpParser.kt \
     qrs/ByteArrayExtensions.kt \
@@ -32,6 +34,7 @@ do
 done
 for f in \
     selfuse/PairedProfileTest.kt \
+    selfuse/KoneErrorMessagesTest.kt \
     compose/screen/dashboard/CountryProfileGroupingTest.kt \
     compose/screen/dashboard/ExitIpTest.kt \
     qrs/QRSDecoderTest.kt \
@@ -51,4 +54,14 @@ for f in \
 do
     mkdir -p "$H/tests/$(dirname "$f")"; cp "$R/test/java/io/nekohasekai/sfa/$f" "$H/tests/$f"
 done
+# R.string stand-in generated from the default string resources. The IDs are
+# arbitrary but unique; tests may compare them only with each other.
+mkdir -p "$H/src/io/nekohasekai/sfa"
+{
+    echo "package io.nekohasekai.sfa"
+    echo "object R { object string {"
+    grep -ho '<string name="[^"]*"' "$R"/main/res/values/*.xml | sed 's/.*name="//; s/"$//' | sort -u |
+        awk '{ printf "    const val %s = %d\n", $1, 2130706432 + NR }'
+    echo "} }"
+} > "$H/src/io/nekohasekai/sfa/R.kt"
 exec "$H/../../android/gradlew" --no-daemon -p "$H" test "$@"

@@ -5,7 +5,9 @@ For every locale directory under app/src/main/res this reports:
   * keys present in the default `values/` resources but missing from the locale,
   * keys present in the locale but absent from `values/` (stale translations),
   * format placeholders (`%1$s`, `%d`, ...) that differ between the default string
-    and its translation.
+    and its translation,
+  * names defined more than once in the same directory, which aapt2 rejects. This
+    catches entries a merge appends to a second file of the same locale.
 
 Plurals are compared per quantity against the default `other` item, because
 locales legitimately use different quantity sets.
@@ -15,7 +17,7 @@ check. Other locales fall back to English and are reported only.
 
 Usage: python3 config/translations/check_translations.py [path/to/res]
 Exit status is non-zero when a required locale is incomplete, a stale key exists,
-or a placeholder mismatch is found in any locale.
+a placeholder mismatch is found in any locale, or a name is defined twice.
 """
 
 import glob
@@ -31,6 +33,16 @@ PLACEHOLDER = re.compile(r"%(?:\d+\$)?[-#+ 0,(]*\d*(?:\.\d+)?[sdfxXc]")
 
 def text_of(element):
     return "".join(element.itertext())
+
+
+def duplicates(directory):
+    """Return "name (file, file)" for each resource name defined more than once."""
+    seen = {}
+    for path in sorted(glob.glob(os.path.join(directory, "*.xml"))):
+        for element in ET.parse(path).getroot():
+            if element.tag in ("string", "plurals", "string-array"):
+                seen.setdefault(element.get("name"), []).append(os.path.basename(path))
+    return [f"{name} ({', '.join(files)})" for name, files in sorted(seen.items()) if len(files) > 1]
 
 
 def load(directory):
@@ -86,6 +98,9 @@ def main():
     res = os.path.normpath(res)
     base = load(os.path.join(res, "values"))
     failed = False
+    for name in duplicates(os.path.join(res, "values")):
+        print(f"values: duplicate: {name} [FAIL]")
+        failed = True
     for directory in sorted(os.listdir(res)):
         if not LOCALE_DIR.match(directory):
             continue
@@ -100,13 +115,14 @@ def main():
                 mismatched += compare_placeholders(name, base[name], value)
             elif name in base:
                 mismatched.append(f"{name}: resource type {base[name][0]} != {value[0]}")
+        duplicated = duplicates(os.path.join(res, directory))
         required = directory in REQUIRED_COMPLETE
         status = "ok"
-        if (required and missing) or stale or mismatched:
+        if (required and missing) or stale or mismatched or duplicated:
             status = "FAIL"
             failed = True
         print(f"{directory}: {len(missing)} missing, {len(stale)} stale, "
-              f"{len(mismatched)} placeholder mismatches [{status}]")
+              f"{len(mismatched)} placeholder mismatches, {len(duplicated)} duplicates [{status}]")
         if required or stale or mismatched:
             for name in missing:
                 print(f"  missing: {name}")
@@ -114,6 +130,8 @@ def main():
             print(f"  stale: {name}")
         for problem in mismatched:
             print(f"  placeholder: {problem}")
+        for name in duplicated:
+            print(f"  duplicate: {name}")
     return 1 if failed else 0
 
 

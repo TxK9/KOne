@@ -54,7 +54,7 @@ Sonatype snapshot repository, so `./gradlew testOtherDebugUnitTest` cannot
 resolve the Android dependency graph. In that case, `tools/jvm-unit-harness/run.sh`
 copies the pure-JVM sources and their tests into a plain Kotlin JVM project and
 runs them using only Maven Central (`org.json` and ZXing core). Since 2026-12-04 it
-covers 17 of the 18 unit-test classes (86 tests as of 2026-12-07): paired-profile import, country
+covered 17 of the 18 unit-test classes; since 2026-12-10 it covers 18 of 19 (89 tests): paired-profile import, country
 grouping, exit-IP parsing, the QRS fountain codec, QR frame buffering and image
 decoding, and the theme geometry and palette policies. `QRCodeGeneratorTest` is
 excluded because `QRCodeGenerator` imports Android graphics and Compose. A JVM
@@ -113,3 +113,33 @@ owner's decision and has not been done by a scheduled run.
 Checks run: `tools/jvm-unit-harness/run.sh` 86 tests, 0 failures (one retry after
 a Maven Central HTTP 429); `check_translations.py` reports zh-rCN and zh-rTW
 complete. No Android Gradle build, installation or device test was run.
+
+## Consolidation update (2026-12-10)
+
+Runs on 2026-12-08 and 2026-12-09 again started from `main`. Branch
+`claude/happy-lamport-vay5cy` now contains `happy-lamport-700u7e` plus:
+
+- `8v5c2u`: localized QR scanner, uptime and profile-export text
+  (`knine_qr_scan.xml` in English, zh-CN and zh-TW) and `KoneErrorMessagesTest`.
+  Where both branches had translated the same zh-TW keys, the consolidated
+  wording was kept. Git's auto-merge had appended 44 zh-TW `strings.xml` entries
+  a second time; they were removed.
+- `k9y6b1`: its IPv6 and non-object-rule fixes were already present in stricter
+  form. Its IPv6 SNI fallback assertion became `usesBareIpv6ServerAsSniFallback`.
+
+Also in this update:
+
+- `KoneErrorMessages` mapped "Unsupported VLESS flow" twice. Only the second
+  entry (`knine_error_bad_flow`, which names the supported flow) was ever used, so
+  the dead entry and the unused `knine_error_flow` string were removed.
+- `check_translations.py` now fails when a string name is defined twice in one
+  resource directory, which aapt2 would reject.
+- The JVM harness runs `KoneErrorMessagesTest`, using a `Context` stub and an
+  `R.string` object generated from `values/*.xml` (18 of 19 test classes).
+
+Checks run: `tools/jvm-unit-harness/run.sh` 89 tests, 0 failures; removing one
+message mapping makes `KoneErrorMessagesTest` fail as expected.
+`check_translations.py` reports zh-rCN and zh-rTW complete with no duplicates,
+and fails on a copy of the resources with one duplicated zh-TW entry.
+`go build ./cmd/sing-box` succeeds in `core/`. No Android Gradle build,
+installation or device test was run (`jitpack.io` is still blocked).
