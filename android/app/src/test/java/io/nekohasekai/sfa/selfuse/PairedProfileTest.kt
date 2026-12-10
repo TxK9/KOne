@@ -90,6 +90,12 @@ class PairedProfileTest {
     }
 
     @Test
+    fun usesBareIpv6ServerAsSniFallback() {
+        val result = node(link.replace("node.invalid:443", "[2001:db8::1]:8443").replace("&sni=example.org", ""))
+        assertEquals("2001:db8::1", result.getJSONObject("tls").getString("server_name"))
+    }
+
+    @Test
     fun ignoresUnencodedDisplayNameFragment() {
         val result = node("$link#Tokyo 01 \uD83C\uDDEF\uD83C\uDDF5")
         assertEquals("node.invalid", result.getString("server"))
