@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="knine_qr_scan_image">圖片</string>
+    <string name="knine_qr_scan_from_image">從圖片掃描 QR 碼</string>
+    <string name="knine_qr_scan_aim_hint">對準完整的 QR 碼，或從圖片匯入節點。</string>
+    <string name="knine_qr_scan_camera_off">相機未開啟</string>
+    <string name="knine_qr_scan_camera_off_hint">開啟相機，或選擇一張 QR 碼圖片。</string>
+    <string name="knine_qr_scan_open_permission_settings">開啟應用程式權限設定</string>
+    <string name="knine_qr_scan_allow_camera">允許使用相機</string>
+    <string name="knine_qr_scan_scan_image">掃描圖片</string>
+    <string name="knine_qr_scan_scanning_image">正在掃描圖片…</string>
+    <string name="knine_qr_scan_opening_camera">正在開啟相機…</string>
+    <string name="knine_qr_scan_animated">動態 QR 碼</string>
+    <string name="knine_qr_scan_animated_hint">請讓完整的動態 QR 碼保持在取景框內。</string>
+    <string name="knine_qr_scan_incomplete">掃描未完成</string>
+    <string name="knine_qr_scan_continue">繼續掃描</string>
+    <string name="knine_qr_scan_got_it">知道了</string>
+    <string name="knine_qr_scan_choose_image">選擇圖片</string>
+    <string name="knine_qr_scan_zoom_out">縮小</string>
+    <string name="knine_qr_scan_zoom_in">放大</string>
+
+    <string name="knine_qr_error_interrupted">QR 碼掃描已中斷。請重試，或掃描圖片。</string>
+    <string name="knine_qr_error_camera_start">相機無法啟動。請重新開啟掃描器，或掃描圖片。</string>
+    <string name="knine_qr_error_camera_connect">無法連線至相機。請檢查相機權限，或掃描圖片。</string>
+    <string name="knine_qr_error_picker">無法開啟圖片選擇器，請稍後再試。</string>
+    <string name="knine_qr_error_image_unreadable">無法讀取此圖片。請選擇其他圖片，或先將其儲存到裝置。</string>
+    <string name="knine_qr_error_no_code">找不到 QR 碼。請選擇一張包含完整節點 QR 碼的清晰圖片。</string>
+    <string name="knine_qr_error_single_frame">此圖片只包含動態 QR 碼的一格。請用相機掃描完整動畫。</string>
+    <string name="knine_qr_error_animated_verify">動態 QR 碼驗證失敗。請重新掃描完整動畫，或重新匯出設定 QR 碼。</string>
+    <string name="knine_qr_error_bad_config">無法讀取 QR 碼中的設定。請重新匯出完整的 sing-box 設定 QR 碼。</string>
+    <string name="knine_qr_error_unsupported">不支援的 QR 碼。請使用 VLESS TCP TLS/Reality 節點或 sing-box 遠端設定 QR 碼。</string>
+    <string name="knine_qr_error_transport">QR 碼匯入僅支援使用 TLS 或 Reality 的 VLESS TCP。其他傳輸方式請以完整設定匯入。</string>
+    <string name="knine_qr_error_encryption">此 VLESS 節點使用不受支援的加密方式。支援 TLS 與 Reality。</string>
+    <string name="knine_qr_error_invalid_parameters">QR 碼包含無效的節點或設定參數。</string>
+
+    <string name="knine_profile_not_found">找不到設定檔</string>
+    <string name="knine_config_file_not_found">找不到設定檔案</string>
+    <string name="knine_config_exported">設定匯出成功</string>
+    <string name="knine_config_export_failed">匯出失敗：%s</string>
+
+    <string name="knine_running_duration">已執行 %1$d 小時 %2$d 分 %3$d 秒</string>
+</resources>

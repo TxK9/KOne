@@ -271,6 +271,7 @@ private fun StableUptimeText(startTime: Long) {
     val hours = elapsed / 3_600
     val minutes = elapsed % 3_600 / 60
     val seconds = elapsed % 60
+    val durationLabel = stringResource(R.string.knine_running_duration, hours, minutes, seconds)
     val clock = "${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
     Text(
         text = clock,
@@ -278,6 +279,6 @@ private fun StableUptimeText(startTime: Long) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         softWrap = false,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "Running for $hours h $minutes m $seconds s" },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = durationLabel },
     )
 }

@@ -34,7 +34,13 @@ object KoneErrorMessages {
         "Private-network rules must precede global proxy rules." to R.string.knine_error_global_order,
         "Built-in rule-set verification failed" to R.string.knine_error_ruleset_verify,
         "Cannot save the built-in rule set" to R.string.knine_error_ruleset_save,
+        "QR import supports VLESS TCP with TLS or Reality. Import other transports as a complete configuration." to R.string.knine_qr_error_transport,
+        "This VLESS node uses unsupported encryption. TLS and Reality are supported." to R.string.knine_qr_error_encryption,
+        "The QR code contains invalid node or configuration parameters." to R.string.knine_qr_error_invalid_parameters,
     )
+
+    /** Returns the string resource for a known [message], or null when it is not mapped. */
+    internal fun resourceFor(message: String): Int? = messageToResource[message]
 
     /** Returns the localized form of [message], or [message] itself when unknown. Null stays null. */
     fun resolve(context: Context, message: String?): String? {
