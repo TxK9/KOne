@@ -3,10 +3,10 @@ package io.nekohasekai.sfa.compose.screen.qrscan
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import io.nekohasekai.sfa.R
 import io.nekohasekai.sfa.selfuse.PairedProfile
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,13 +45,15 @@ class QRImageDecoderTest {
 
     @Test fun unsupportedTransportExplainsTheLimitWithoutTheLink() {
         val failure = runCatching { PairedProfile.fromVlessLink(link.replace("type=tcp", "type=ws")) }.exceptionOrNull() as Exception
-        val message = QRImportErrors.controlledMessage(failure)
-        assertTrue(message.contains("TCP"))
-        assertFalse(message.contains("node.invalid"))
-        assertFalse(message.contains("vless://"))
+        assertEquals(R.string.knine_qr_error_transport, QRImportErrors.controlledMessage(failure))
+    }
+
+    @Test fun knownParameterErrorsUseTheirLocalizedMessage() {
+        val failure = runCatching { PairedProfile.fromVlessLink(link.replace(":443", ":70000")) }.exceptionOrNull() as Exception
+        assertEquals(R.string.knine_error_invalid_port, QRImportErrors.controlledMessage(failure))
     }
 
     @Test fun unexpectedDecoderErrorsCannotEchoCredentials() {
-        assertEquals("The QR code contains invalid node or configuration parameters.", QRImportErrors.controlledMessage(IllegalArgumentException(link)))
+        assertEquals(R.string.knine_qr_error_invalid_parameters, QRImportErrors.controlledMessage(IllegalArgumentException(link)))
     }
 }

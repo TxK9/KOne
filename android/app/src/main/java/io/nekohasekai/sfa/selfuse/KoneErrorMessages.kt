@@ -1,6 +1,7 @@
 package io.nekohasekai.sfa.selfuse
 
 import android.content.Context
+import androidx.annotation.StringRes
 import io.nekohasekai.sfa.R
 
 /**
@@ -34,10 +35,14 @@ object KoneErrorMessages {
         "Cannot save the built-in rule set" to R.string.knine_error_ruleset_save,
     )
 
+    /** Returns the string resource for a known [message], or null when it is unknown. */
+    @StringRes
+    fun resourceFor(message: String?): Int? = message?.let(messageToResource::get)
+
     /** Returns the localized form of [message], or [message] itself when unknown. Null stays null. */
     fun resolve(context: Context, message: String?): String? {
         if (message == null) return null
-        val resId = messageToResource[message] ?: return message
+        val resId = resourceFor(message) ?: return message
         return context.getString(resId)
     }
 }
