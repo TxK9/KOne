@@ -143,3 +143,26 @@ message mapping makes `KoneErrorMessagesTest` fail as expected.
 and fails on a copy of the resources with one duplicated zh-TW entry.
 `go build ./cmd/sing-box` succeeds in `core/`. No Android Gradle build,
 installation or device test was run (`jitpack.io` is still blocked).
+
+## Consolidation update (2026-12-12)
+
+The 2026-12-11 run (`claude/happy-lamport-myx657`) again started from `main` and
+re-implemented the QR scanner, uptime and export localization already present
+here from `8v5c2u`, under different resource names. It is recorded as merged with
+the `ours` strategy, so its duplicate resources are not imported. Its
+`LocalizationParityTest` is not imported either; `check_translations.py` already
+covers the same parity checks. Branch `claude/happy-lamport-rcsmbj` continues from
+`happy-lamport-vay5cy`.
+
+The one idea from `myx657` not yet present is ported: `QRImportErrors.controlledMessage`
+returns a string resource ID instead of English text. Exception text therefore
+cannot reach the scanner UI by construction, and the three English pass-through
+entries in `KoneErrorMessages` were removed. `KoneErrorMessagesTest` now checks
+that every known VLESS parameter failure keeps its specific message rather than
+falling back to the generic one.
+
+Checks run: `tools/jvm-unit-harness/run.sh` 91 tests, 0 failures (retried after a
+Maven Central HTTP 429); removing the "Invalid connection port" mapping makes two
+`KoneErrorMessagesTest` cases fail as expected. `check_translations.py` reports
+zh-rCN and zh-rTW complete. `QRScanViewModel` is Android-bound and was not
+compiled; no Android Gradle build, installation or device test was run.

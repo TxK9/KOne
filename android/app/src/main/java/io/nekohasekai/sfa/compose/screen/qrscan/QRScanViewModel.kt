@@ -22,7 +22,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.viewModelScope
 import io.nekohasekai.libbox.Libbox
 import io.nekohasekai.sfa.R
-import io.nekohasekai.sfa.selfuse.KoneErrorMessages
 import io.nekohasekai.sfa.selfuse.PairedProfile
 import io.nekohasekai.sfa.qrs.QRSDecoder
 import io.nekohasekai.sfa.qrs.readIntLE
@@ -565,7 +564,7 @@ class QRScanViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(result = QRScanResult.RemoteProfile(uri)) }
             return true
         } catch (e: Exception) {
-            showScanError(KoneErrorMessages.resolve(getApplication(), QRImportErrors.controlledMessage(e)).orEmpty())
+            showScanError(QRImportErrors.controlledMessage(e))
         }
         return false
     }

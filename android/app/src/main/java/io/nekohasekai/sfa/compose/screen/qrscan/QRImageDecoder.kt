@@ -7,6 +7,8 @@ import com.google.zxing.ReaderException
 import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import io.nekohasekai.sfa.R
+import io.nekohasekai.sfa.selfuse.KoneErrorMessages
 
 /** Local image pixels only; camera and gallery share the node import path. */
 internal object QRImageDecoder {
@@ -43,16 +45,22 @@ internal object QRImageDecoder {
     }
 }
 
+/**
+ * Maps a node-import failure to a fixed string resource. The result is always a
+ * resource ID, never exception text, so a malformed link or credential cannot be
+ * echoed back into the UI, and every outcome is translated.
+ */
 internal object QRImportErrors {
     private val knownParameters = setOf(
         "Invalid connection link", "Invalid connection identifier", "Connection server is missing", "Invalid connection port",
         "Connection contains duplicate parameters", "Reality public key is missing", "Invalid Reality public key format", "Invalid Reality short ID format",
     )
 
-    fun controlledMessage(failure: Exception): String = when (val message = failure.message.orEmpty()) {
-        "Import this transport using a complete configuration" -> "QR import supports VLESS TCP with TLS or Reality. Import other transports as a complete configuration."
-        "The paired configuration requires an encrypted VLESS connection" -> "This VLESS node uses unsupported encryption. TLS and Reality are supported."
-        in knownParameters -> message
-        else -> "The QR code contains invalid node or configuration parameters."
+    /** Returns a string resource ID for [failure]. */
+    fun controlledMessage(failure: Exception): Int = when (val message = failure.message.orEmpty()) {
+        "Import this transport using a complete configuration" -> R.string.knine_qr_error_transport
+        "The paired configuration requires an encrypted VLESS connection" -> R.string.knine_qr_error_encryption
+        in knownParameters -> KoneErrorMessages.resourceFor(message) ?: R.string.knine_qr_error_invalid_parameters
+        else -> R.string.knine_qr_error_invalid_parameters
     }
 }
