@@ -7,10 +7,13 @@ H=$(cd "$(dirname "$0")" && pwd)
 R="$H/../../android/app/src"
 rm -rf "$H/src" "$H/tests"
 # Main sources with no Android or Compose imports (android.util.Base64,
-# android.content.Context and R.string are stubbed).
+# android.content.Context, AssetManager and R.string are stubbed).
 for f in \
     selfuse/PairedProfile.kt \
     selfuse/KoneErrorMessages.kt \
+    selfuse/InitialRuleSets.kt \
+    compose/util/AnsiSgr.kt \
+    qrs/QRSFileFormat.kt \
     compose/screen/dashboard/CountryProfileGrouping.kt \
     compose/screen/dashboard/ExitIpParser.kt \
     qrs/ByteArrayExtensions.kt \
@@ -35,6 +38,11 @@ done
 for f in \
     selfuse/PairedProfileTest.kt \
     selfuse/KoneErrorMessagesTest.kt \
+    selfuse/InitialRuleSetsTest.kt \
+    compose/util/AnsiSgrTest.kt \
+    qrs/LubyLoopTest.kt \
+    qrs/QRSFileFormatTest.kt \
+    qrs/QRSFrameValidationTest.kt \
     compose/screen/dashboard/CountryProfileGroupingTest.kt \
     compose/screen/dashboard/ExitIpTest.kt \
     qrs/QRSDecoderTest.kt \
