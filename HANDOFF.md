@@ -166,3 +166,49 @@ Maven Central HTTP 429); removing the "Invalid connection port" mapping makes tw
 `KoneErrorMessagesTest` cases fail as expected. `check_translations.py` reports
 zh-rCN and zh-rTW complete. `QRScanViewModel` is Android-bound and was not
 compiled; no Android Gradle build, installation or device test was run.
+
+## Consolidation update (2026-12-13)
+
+An earlier consolidation chain, ending at `claude/happy-lamport-mw2540`
+(2026-11-15, 34 commits from 2026-10-24 on), was never included in the December
+chain, which restarted from `main` on 2026-11-16. Branch
+`claude/happy-lamport-p7imzm` continues from `happy-lamport-rcsmbj` and ports the
+parts of that chain that were still missing:
+
+- Update checks never offer upstream SFA releases to KOne editions (`43324a4`).
+- The log viewer decodes 256-colour SGR sequences through `AnsiSgr` (`d4c518d`).
+- Malformed animated QR frames are rejected instead of crashing the scanner,
+  QRS file metadata is UTF-8 with a bounds-checked envelope (`QRSFileFormat`),
+  the frame loop is sized so the receiver can decode it, and frames are encoded
+  off the main thread (`025cb00`, `da571c6`, `1f60767`, `5f4646a`).
+- Built-in rule-set installation is serialized and cleans up its temporary file
+  (`88a444a`).
+- Exit-IP detection retries after 1.5 s and 4 s while a new tunnel comes up
+  (`35ea180`); `detectWithRetry` lives in `ExitIpParser.kt` for the JVM harness.
+- Country grouping recognises city, airport and Traditional Chinese names, reads
+  flag emoji pairwise, and sanitizes custom category names. The current
+  `label(key, localLabel, locale)` contract is kept.
+- Paired profiles reject an inverted or non-routing Home rule and VLESS
+  encryption modes other than `none`; ALPN entries are de-duplicated.
+
+Not ported, because the December chain already covers them under other names:
+`PairedProfileMessages` and the `knine_paired.xml` / `knine_qr.xml` resources
+(see `KoneErrorMessages` and `knine_qr_scan.xml`), and the chain's own VLESS
+parsing changes (the current `PairedProfile` is stricter and better tested).
+Also not ported: `PairedProfileStore` (`963c538`), one serialized save path
+shared by the import dialog and the debug bootstrap. It touches
+`MainActivity`, `PairedProfileDialog` and `PrivateBootstrap`, which cannot be
+compiled here; port it with a full Android build. `mw2540` is recorded as merged
+with the `ours` strategy so later runs see it as included. The single-commit
+branches from 2026-11-16 to 2026-12-02 (`incqze` to `ykhyxm`) contain VLESS,
+country-label and QR-localization work already present here.
+
+Checks run: `tools/jvm-unit-harness/run.sh` 140 tests in 23 classes, 0 failures
+(the harness now includes `InitialRuleSetsTest`, `AnsiSgrTest`, `LubyLoopTest`,
+`QRSFileFormatTest` and `QRSFrameValidationTest`, with `Context.filesDir`,
+`Context.assets` and `AssetManager` stubs and kotlinx-coroutines-core 1.11.0).
+Removing the invert check or the encryption check makes the new tests fail.
+`check_translations.py` reports zh-rCN and zh-rTW complete. Android-bound files
+(`QRSDialog`, `QRScanViewModel`, `ExitIpState`, `CountryProfileDeck`, the update
+checker and `Vendor`) were not compiled; `jitpack.io` and `api.xposed.info` are
+still blocked. No Android Gradle build, installation or device test was run.
