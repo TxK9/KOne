@@ -126,6 +126,41 @@ class PairedProfileTest {
     }
 
     @Test
+    fun deduplicatesAlpnEntries() {
+        val alpn = node("$link&alpn=h2%2C%20http%2F1.1,h2").getJSONObject("tls").getJSONArray("alpn")
+        assertEquals(listOf("h2", "http/1.1"), (0 until alpn.length()).map { alpn.getString(it) })
+    }
+
+    @Test
+    fun acceptsPlainEncryptionAndRejectsVlessEncryptionModes() {
+        for (value in listOf("none", "")) assertEquals(false, node("$link&encryption=$value").has("encryption"))
+        assertEquals("Unsupported VLESS encryption mode", rejection("$link&encryption=mlkem768x25519plus.native.0rtt.abc"))
+    }
+
+    private fun withHomeRule(change: (JSONObject) -> Unit): String {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val rules = config.getJSONObject("route").getJSONArray("rules")
+        change((0 until rules.length()).map { rules.getJSONObject(it) }.first { it.optString("outbound") == PairedProfile.HOME_TAG })
+        return config.toString()
+    }
+
+    @Test
+    fun explicitRouteActionOnHomeRuleIsAccepted() {
+        PairedProfile.requirePaired(withHomeRule { it.put("action", "route").put("invert", false) })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsInvertedHomeRule() {
+        // Inverted, the rule would send all non-tailnet traffic to Home and tailnet traffic to the proxy.
+        PairedProfile.requirePaired(withHomeRule { it.put("invert", true) })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsHomeRuleThatDoesNotRoute() {
+        PairedProfile.requirePaired(withHomeRule { it.put("action", "reject") })
+    }
+
+    @Test
     fun acceptsVisionAndRejectsUnknownFlows() {
         assertEquals("xtls-rprx-vision", node(link).getString("flow"))
         assertEquals(false, node(link.replace("&flow=xtls-rprx-vision", "&flow=")).has("flow"))

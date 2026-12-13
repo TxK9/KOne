@@ -61,10 +61,12 @@ object PairedProfile {
         require(parameters["security"] in setOf("reality", "tls")) { "The paired configuration requires an encrypted VLESS connection" }
         val flow = parameters["flow"].orEmpty()
         require(flow in SUPPORTED_FLOWS) { "Unsupported VLESS flow" }
+        // The pinned core's VLESS client has no encryption option; dropping one would yield a node that never connects.
+        require(parameters["encryption"].orEmpty() in setOf("", "none")) { "Unsupported VLESS encryption mode" }
         val serverName = parameters["sni"]?.takeIf { it.isNotBlank() } ?: host
         val tls = obj("enabled" to true, "server_name" to serverName,
             "utls" to obj("enabled" to true, "fingerprint" to (parameters["fp"]?.takeIf { it.isNotBlank() } ?: "chrome")))
-        parameters["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.takeIf { it.isNotEmpty() }?.let {
+        parameters["alpn"]?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.distinct()?.takeIf { it.isNotEmpty() }?.let {
             tls.put("alpn", JSONArray(it))
         }
         if (parameters["security"] == "reality") {
@@ -154,7 +156,9 @@ object PairedProfile {
             val rule = routes.optJSONObject(index)
             val cidrs = rule?.optJSONArray("ip_cidr") ?: JSONArray()
             val entries = (0 until cidrs.length()).map { cidrs.optString(it) }
-            rule != null && rule.optString("outbound") in tags && "100.64.0.0/10" in entries && rule.optString("clash_mode").isBlank() && rule.optString("type") != "logical"
+            // An inverted rule matches everything except the tailnet, and only the route action delivers to the endpoint.
+            rule != null && rule.optString("outbound") in tags && "100.64.0.0/10" in entries && rule.optString("clash_mode").isBlank() &&
+                rule.optString("type") != "logical" && !rule.optBoolean("invert") && rule.optString("action", "route") == "route"
         }
         require(privateIndex != null) { "Configuration has no Tailscale private-network rule" }
         for (index in 0 until privateIndex) {

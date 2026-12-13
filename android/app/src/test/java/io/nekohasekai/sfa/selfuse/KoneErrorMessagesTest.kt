@@ -14,6 +14,7 @@ class KoneErrorMessagesTest {
         val messages = listOf(
             "Invalid connection link", "Invalid connection identifier", "Connection server is missing", "Invalid connection port",
             "Connection contains duplicate parameters", "Reality public key is missing", "Invalid Reality public key format", "Invalid Reality short ID format",
+            "Unsupported VLESS flow", "Unsupported VLESS encryption mode",
         )
         for (message in messages) {
             val resId = QRImportErrors.controlledMessage(IllegalArgumentException(message))
@@ -34,6 +35,7 @@ class KoneErrorMessagesTest {
             vlessLink.replace("00000000-0000-0000-0000-000000000001", "not-a-uuid"),
             vlessLink.replace("security=tls", "security=reality"),
             vlessLink.replace(":443", ":70000"),
+            "$vlessLink&encryption=mlkem768x25519plus.native.0rtt.abc",
         )
         for (link in links) {
             val failure = runCatching { PairedProfile.fromVlessLink(link) }.exceptionOrNull() as? Exception

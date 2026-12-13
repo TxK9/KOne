@@ -54,6 +54,7 @@ internal object QRImportErrors {
     private val knownParameters = setOf(
         "Invalid connection link", "Invalid connection identifier", "Connection server is missing", "Invalid connection port",
         "Connection contains duplicate parameters", "Reality public key is missing", "Invalid Reality public key format", "Invalid Reality short ID format",
+        "Unsupported VLESS flow", "Unsupported VLESS encryption mode",
     )
 
     /** Returns a string resource ID for [failure]. */
