@@ -75,4 +75,58 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    private fun node(config: String) = JSONObject(config).getJSONArray("outbounds")
+        .let { outbounds -> (0 until outbounds.length()).map { outbounds.getJSONObject(it) }.first { it.optString("tag") == "node" } }
+
+    @Test
+    fun acceptsUnencodedDisplayName() {
+        val node = node(PairedProfile.fromVlessLink("$link#Example node 01 \uD83D\uDE80"))
+        assertEquals("node.invalid", node.getString("server"))
+    }
+
+    @Test
+    fun stripsBracketsFromIpv6Server() {
+        val node = node(PairedProfile.fromVlessLink(link.replace("node.invalid:443", "[2001:db8::1]:8443")))
+        assertEquals("2001:db8::1", node.getString("server"))
+        assertEquals(8443, node.getInt("server_port"))
+    }
+
+    @Test
+    fun defaultsBlankFingerprintAndKeepsAlpn() {
+        val tlsLink = "vless://00000000-0000-0000-0000-000000000001@node.invalid?security=tls&fp=&alpn=h2%2Chttp%2F1.1"
+        val tls = node(PairedProfile.fromVlessLink(tlsLink)).getJSONObject("tls")
+        assertEquals("chrome", tls.getJSONObject("utls").getString("fingerprint"))
+        val alpn = tls.getJSONArray("alpn")
+        assertEquals(listOf("h2", "http/1.1"), (0 until alpn.length()).map { alpn.getString(it) })
+        assertEquals(false, tls.has("reality"))
+    }
+
+    @Test
+    fun omitsEmptyFlow() {
+        assertEquals(false, node(PairedProfile.fromVlessLink(link.replace("flow=xtls-rprx-vision", "flow="))).has("flow"))
+    }
+
+    @Test
+    fun rejectsUnsupportedFlow() {
+        val failure = runCatching { PairedProfile.fromVlessLink(link.replace("xtls-rprx-vision", "xtls-rprx-direct")) }.exceptionOrNull()
+        assertEquals("Unsupported VLESS flow", failure?.message)
+    }
+
+    @Test
+    fun mapsMalformedEscapeToLinkError() {
+        val failure = runCatching { PairedProfile.fromVlessLink("$link&sni=%zz") }.exceptionOrNull()
+        assertEquals("Invalid connection link", failure?.message)
+    }
+
+    @Test
+    fun rejectsNonObjectRuleBeforePrivateRoute() {
+        val config = JSONObject(PairedProfile.fromVlessLink(link))
+        val original = config.getJSONObject("route").getJSONArray("rules")
+        val reordered = JSONArray().put("not-a-rule")
+        for (index in 0 until original.length()) reordered.put(original.getJSONObject(index))
+        config.getJSONObject("route").put("rules", reordered)
+        val failure = runCatching { PairedProfile.requirePaired(config.toString()) }.exceptionOrNull()
+        assertEquals("Invalid configuration format", failure?.message)
+    }
 }
