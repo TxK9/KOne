@@ -75,4 +75,35 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    private fun node(link: String) = JSONObject(PairedProfile.fromVlessLink(link)).getJSONArray("outbounds").getJSONObject(1)
+
+    @Test
+    fun ipv6LiteralServerHasNoBrackets() {
+        val ipv6 = node(link.replace("node.invalid", "[2001:db8::1]"))
+        assertEquals("2001:db8::1", ipv6.getString("server"))
+        assertEquals(443, ipv6.getInt("server_port"))
+    }
+
+    @Test
+    fun blankFingerprintFallsBackToChromeAndCaseIsNormalized() {
+        assertEquals("chrome", node("$link&fp=").getJSONObject("tls").getJSONObject("utls").getString("fingerprint"))
+        assertEquals("firefox", node("$link&fp=Firefox").getJSONObject("tls").getJSONObject("utls").getString("fingerprint"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownFingerprint() {
+        PairedProfile.fromVlessLink("$link&fp=netscape")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnsupportedFlow() {
+        PairedProfile.fromVlessLink(link.replace("flow=xtls-rprx-vision", "flow=xtls-rprx-direct"))
+    }
+
+    @Test
+    fun emptyFlowIsOmitted() {
+        assertEquals(false, node(link.replace("flow=xtls-rprx-vision", "flow=")).has("flow"))
+        assertEquals("xtls-rprx-vision", node(link).getString("flow"))
+    }
 }

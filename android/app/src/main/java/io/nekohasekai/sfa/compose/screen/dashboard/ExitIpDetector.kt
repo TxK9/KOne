@@ -96,7 +96,8 @@ internal fun parseExitIp(response: String): String? {
     if (bytes.size == 4) {
         val a = bytes[0].toInt() and 0xff
         val b = bytes[1].toInt() and 0xff
-        if (a == 0 || a >= 240 || (a == 100 && b in 64..127)) return null
+        // 198.18.0.0/15 is the benchmarking range that sing-box also uses for fake-IP answers.
+        if (a == 0 || a >= 240 || (a == 100 && b in 64..127) || (a == 198 && b in 18..19)) return null
     }
     return value
 }
