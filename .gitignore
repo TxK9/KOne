@@ -14,3 +14,7 @@
 **/private/
 **/device/
 **/backups/
+
+# Pinned core source packages whose names collide with the private-data rules above.
+!/core/transport/device/
+!/core/cmd/internal/build/
