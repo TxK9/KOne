@@ -75,4 +75,64 @@ class PairedProfileTest {
         config.put("outbounds", JSONArray().put(JSONObject().put("type", "direct").put("tag", "direct")))
         PairedProfile.requirePaired(config.toString())
     }
+
+    private fun node(config: String): JSONObject {
+        val outbounds = JSONObject(config).getJSONArray("outbounds")
+        return (0 until outbounds.length()).map { outbounds.getJSONObject(it) }.first { it.getString("type") == "vless" }
+    }
+
+    @Test
+    fun ignoresUnescapedDisplayName() {
+        val result = node(PairedProfile.fromVlessLink("$link#Example node 01 \uD83D\uDE80"))
+        assertEquals("node.invalid", result.getString("server"))
+    }
+
+    @Test
+    fun stripsIpv6LiteralBrackets() {
+        val result = node(PairedProfile.fromVlessLink(link.replace("node.invalid:443", "[2001:db8::1]:8443")))
+        assertEquals("2001:db8::1", result.getString("server"))
+        assertEquals(8443, result.getInt("server_port"))
+    }
+
+    @Test
+    fun blankFingerprintFallsBackToChromeAndKnownOnesAreNormalized() {
+        val blank = node(PairedProfile.fromVlessLink("$link&fp="))
+        assertEquals("chrome", blank.getJSONObject("tls").getJSONObject("utls").getString("fingerprint"))
+        val firefox = node(PairedProfile.fromVlessLink("$link&fp=Firefox"))
+        assertEquals("firefox", firefox.getJSONObject("tls").getJSONObject("utls").getString("fingerprint"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownFingerprint() {
+        PairedProfile.fromVlessLink("$link&fp=netscape")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun rejectsUnknownFlow() {
+        PairedProfile.fromVlessLink(link.replace("flow=xtls-rprx-vision", "flow=xtls-rprx-direct"))
+    }
+
+    @Test
+    fun emptyFlowIsOmitted() {
+        val result = node(PairedProfile.fromVlessLink(link.replace("flow=xtls-rprx-vision", "flow=")))
+        assertEquals(false, result.has("flow"))
+    }
+
+    @Test
+    fun tlsLinkCarriesAlpnWithoutReality() {
+        val tlsLink = "vless://00000000-0000-0000-0000-000000000001@node.invalid?security=tls&sni=example.org&alpn=h2%2Chttp%2F1.1"
+        val tls = node(PairedProfile.fromVlessLink(tlsLink)).getJSONObject("tls")
+        assertEquals(false, tls.has("reality"))
+        assertEquals("[\"h2\",\"http/1.1\"]", tls.getJSONArray("alpn").toString())
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun malformedPercentEncodingIsAnInvalidLink() {
+        try {
+            PairedProfile.fromVlessLink("$link&sid=%zz")
+        } catch (failure: IllegalArgumentException) {
+            assertEquals("Invalid connection link", failure.message)
+            throw failure
+        }
+    }
 }

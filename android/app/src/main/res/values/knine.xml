@@ -35,6 +35,8 @@
     <string name="knine_error_no_pbk">Reality public key is missing</string>
     <string name="knine_error_bad_pbk">Invalid Reality public key format</string>
     <string name="knine_error_bad_sid">Invalid Reality short ID format</string>
+    <string name="knine_error_bad_fingerprint">Unsupported TLS fingerprint</string>
+    <string name="knine_error_bad_flow">Unsupported VLESS flow</string>
     <string name="knine_error_no_node">An actual proxy node is required.</string>
     <string name="knine_error_bad_config">Invalid configuration format</string>
     <string name="knine_error_no_tailscale">Tailscale is disabled in this profile. Create a paired Proxy and Home profile first.</string>

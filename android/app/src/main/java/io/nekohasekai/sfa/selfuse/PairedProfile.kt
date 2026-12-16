@@ -14,27 +14,48 @@ object PairedProfile {
     private fun obj(vararg values: Pair<String, Any>) = JSONObject().apply { values.forEach { put(it.first, it.second) } }
     private fun array(vararg values: Any) = JSONArray().apply { values.forEach { put(it) } }
 
+    /** uTLS fingerprints accepted by the pinned core (`common/tls/utls_client.go`). */
+    private val utlsFingerprints = setOf(
+        "chrome", "firefox", "edge", "safari", "360", "qq", "ios", "android", "random", "randomized",
+        "chrome_psk", "chrome_psk_shuffle", "chrome_padding_psk_shuffle", "chrome_pq", "chrome_pq_psk",
+    )
+
+    /** VLESS flows accepted by the pinned core; an empty flow is omitted from the outbound. */
+    private val vlessFlows = setOf("xtls-rprx-vision")
+
     fun fromVlessLink(link: String, rulesDirectory: String = "rules"): String {
-        val uri = try { URI(link.trim()) } catch (_: Exception) { throw IllegalArgumentException("Invalid connection link") }
+        // Share links often carry an unescaped display name (spaces, emoji) after '#'.
+        // The name is not used, so drop it before strict URI parsing.
+        val withoutName = link.trim().substringBefore('#')
+        val uri = try { URI(withoutName) } catch (_: Exception) { throw IllegalArgumentException("Invalid connection link") }
         require(uri.scheme.equals("vless", true)) { "Import a VLESS link; use a complete sing-box configuration for other protocols" }
         val uuid = try { UUID.fromString(uri.userInfo).toString() } catch (_: Exception) { throw IllegalArgumentException("Invalid connection identifier") }
-        val host = uri.host?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("Connection server is missing")
+        // java.net.URI keeps the brackets of an IPv6 literal; sing-box expects the bare address.
+        val host = uri.host?.removeSurrounding("[", "]")?.takeIf { it.isNotBlank() } ?: throw IllegalArgumentException("Connection server is missing")
         val port = if (uri.port == -1) 443 else uri.port
         require(port in 1..65535) { "Invalid connection port" }
         val parameters = mutableMapOf<String, String>()
         uri.rawQuery.orEmpty().split('&').filter { it.isNotBlank() }.forEach {
             val pieces = it.split('=', limit = 2)
-            val key = URLDecoder.decode(pieces[0], "UTF-8")
+            val key = decodeComponent(pieces[0])
             require(!parameters.containsKey(key)) { "Connection contains duplicate parameters" }
-            parameters[key] = URLDecoder.decode(pieces.getOrElse(1) { "" }, "UTF-8")
+            parameters[key] = decodeComponent(pieces.getOrElse(1) { "" })
         }
         require(parameters["type"].orEmpty() in setOf("", "tcp")) { "Import this transport using a complete configuration" }
         require(parameters["security"] in setOf("reality", "tls")) { "The paired configuration requires an encrypted VLESS connection" }
         val serverName = parameters["sni"]?.takeIf { it.isNotBlank() } ?: host
+        val fingerprint = parameters["fp"]?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: "chrome"
+        require(fingerprint in utlsFingerprints) { "Unsupported TLS fingerprint" }
+        val flow = parameters["flow"]?.trim().orEmpty()
+        require(flow.isEmpty() || flow in vlessFlows) { "Unsupported VLESS flow" }
         val tls = obj("enabled" to true, "server_name" to serverName,
-            "utls" to obj("enabled" to true, "fingerprint" to (parameters["fp"] ?: "chrome")))
+            "utls" to obj("enabled" to true, "fingerprint" to fingerprint))
+        if (parameters["security"] == "tls") {
+            val alpn = parameters["alpn"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            if (alpn.isNotEmpty()) tls.put("alpn", JSONArray(alpn))
+        }
         if (parameters["security"] == "reality") {
-            val publicKey = parameters["pbk"] ?: throw IllegalArgumentException("Reality public key is missing")
+            val publicKey = parameters["pbk"]?.trim()?.takeIf { it.isNotEmpty() } ?: throw IllegalArgumentException("Reality public key is missing")
             val decoded = try { Base64.getUrlDecoder().decode(publicKey) } catch (_: Exception) { ByteArray(0) }
             require(decoded.size == 32) { "Invalid Reality public key format" }
             val shortId = parameters["sid"].orEmpty()
@@ -43,8 +64,15 @@ object PairedProfile {
         }
         val node = obj("type" to "vless", "tag" to "node", "server" to host, "server_port" to port,
             "uuid" to uuid, "tls" to tls)
-        parameters["flow"]?.takeIf { it.isNotBlank() }?.let { node.put("flow", it) }
+        if (flow.isNotEmpty()) node.put("flow", flow)
         return build(node, rulesDirectory)
+    }
+
+    private fun decodeComponent(value: String): String = try {
+        // Query values are percent-encoded; '+' is literal in URIs and appears in base64 keys.
+        URLDecoder.decode(value.replace("+", "%2B"), "UTF-8")
+    } catch (_: IllegalArgumentException) {
+        throw IllegalArgumentException("Invalid connection link")
     }
 
     fun build(node: JSONObject, rulesDirectory: String = "rules"): String {
